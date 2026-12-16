@@ -1447,6 +1447,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "items": {
             "default": [],
             "items": {
@@ -1492,6 +1504,18 @@
             "default": false,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
           },
           "items": {
             "default": [],
@@ -2402,6 +2426,7 @@
             "default": "temporary",
             "enum": [
               "temporary",
+              "permanent",
               "war"
             ],
             "title": "Kind",

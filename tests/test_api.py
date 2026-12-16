@@ -452,6 +452,27 @@ def test_demand_order_admin_only(member):
     assert member.put(I + "/demand/order", json=[]).status_code == 403
 
 
+def test_demand_lifetime(admin):
+    path = I + "/demand"
+    permanent = {"name": "P", "enabled": True, "schedule": {"kind": "permanent"}}
+    first = admin.post(path, json=permanent).json()
+    assert first["schedule"]["kind"] == "permanent" and first["expires_at"] is None
+    url = path + "/" + first["id"]
+    temporary = {**permanent, "schedule": {"kind": "temporary"}, "version": 1}
+    for year in (2090, 2091):
+        temporary["expires_at"] = f"{year}-02-01T12:00:00+09:00"
+        item = admin.put(url, json=temporary).json()
+        assert datetime.fromisoformat(item["expires_at"]) == datetime.fromisoformat(
+            temporary["expires_at"]
+        )
+        temporary["version"] = item["version"]
+    item = admin.put(url, json={**permanent, "version": 3}).json()
+    assert item["enabled"] and item["expires_at"] is None
+    assert admin.post(path, json={**permanent, "expires_at": temporary["expires_at"]}).status_code == 422
+    temporary.update(version=4, expires_at="2000-01-01T00:00:00Z")
+    assert admin.put(url, json=temporary).status_code == 422
+
+
 def test_war_days(monkeypatch):
     from io import BytesIO
     from types import SimpleNamespace

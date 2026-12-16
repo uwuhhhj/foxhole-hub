@@ -33,7 +33,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /inventory/templates 返回核对表（网页已不再使用，接口保留）；管理员 POST 创建，PUT /inventory/templates/{tid} 带 version 修改，DELETE ?version= 软删除。核对在前端按 item_key 合计。
 - GET /inventory/trends?item=&days= 返回新版全团总量阶梯曲线 points 与旧站同名曲线 legacy，二者分开展示。仓库写入时同一事务记录变化。
 - GET /inventory/demand 返回需求模板，基础（base）必选且排最前。items 每项为 item（game-data 物品 id，未收录的用原名）、need、front、prio。合计 = 基础 + enabled 的模板。管理员 POST 创建，PUT /inventory/demand/{lid} 带 version 修改，DELETE ?version= 软删除；基础不能停用或删除（409 base_required）。基础的优先级存于 /inventory/priorities，其余模板存于自身 prio。
-- 新建需求模板默认 schedule.kind 为 temporary，创建或从其他类型切入时起算 42 天。expires_at 为到期时间，expired 为真时仍保留模板。旧模板和基础模板的 schedule 为 null。更新时省略 schedule 保留原规则。
+- 新建需求模板默认 schedule.kind 为 temporary，创建或从其他类型切入时起算 42 天。expires_at 为到期时间，expired 为真时仍保留模板。长期模板（含原手动模板）为 permanent，基础模板的 schedule 为 null。临时模板可同时提交 schedule 和带时区的 expires_at 指定未来到期时间。更新时省略 schedule 保留原规则。
 - 战局模板传 `{"schedule":{"kind":"war","after_day":2,"before_day":5}}`，上下限至少提供一项，均不含边界。war_day 从开战第 1 天起每 24 小时递增。短暂断网时沿用最近 15 分钟内取得的开战时间，战争结束或无有效缓存且请求失败时返回 null。enabled 为服务端计算的生效状态，战局模板和已过期模板禁用手动勾选。
 - 管理员 PUT /inventory/demand/order 按目标顺序传全部非基础模板的 [{id,version}]。成功返回 204，重新获取列表和版本。
 - GET /tasks 返回管理员任务，POST 提交标题 text、内容 body、level 1 至 3 和可选地图标记 mark（hex 与 points，坐标 0 到 1，次序即编号，最多 20 个），PUT /tasks/{id} 带 version 修改，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。

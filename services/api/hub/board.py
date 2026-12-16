@@ -41,7 +41,7 @@ class Demand(Input):
 
 
 class Schedule(Input):
-    kind: Literal["temporary", "war"] = "temporary"
+    kind: Literal["temporary", "permanent", "war"] = "temporary"
     after_day: int | None = Field(None, ge=0, le=100000)
     before_day: int | None = Field(None, ge=2, le=100001)
 
@@ -60,9 +60,15 @@ class LayerInput(Input):
     items: list[Demand] = Field(default=[], max_length=1000)
     enabled: bool = False
     schedule: Schedule | None = None
+    expires_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def tidy(self):
+        if self.expires_at is not None:
+            if not self.schedule or self.schedule.kind != "temporary":
+                raise ValueError("expiry requires temporary schedule")
+            if self.expires_at.timestamp() <= time.time():
+                raise ValueError("expiry must be in the future")
         self.name = self.name.strip()
         if not self.name:
             raise ValueError("blank name")
@@ -150,6 +156,8 @@ def evaluate(rows):
         elif row["expires_at"]:
             row["schedule"] = Schedule()
             row["enabled"] = row["enabled"] and not row["expired"]
+        elif not row["base"]:
+            row["schedule"] = Schedule(kind="permanent")
     return rows
 
 
@@ -205,7 +213,7 @@ def create_layer(body: LayerInput, user: User):
     with connect() as db:
         lid = db.execute(
             """INSERT INTO demand_layers(name,items,enabled,updated_by,expires_at,after_day,before_day,sort_index)
-               VALUES(%s,%s,%s,%s,CASE WHEN %s THEN now()+interval '1008 hours' END,%s,%s,
+               VALUES(%s,%s,%s,%s,CASE WHEN %s THEN coalesce(%s::timestamptz,now()+interval '1008 hours') END,%s,%s,
                (SELECT coalesce(max(sort_index),0)+1 FROM demand_layers WHERE NOT deleted)) RETURNING id""",
             (
                 body.name,
@@ -213,6 +221,7 @@ def create_layer(body: LayerInput, user: User):
                 body.enabled,
                 user["id"],
                 rule.kind == "temporary",
+                body.expires_at,
                 rule.after_day,
                 rule.before_day,
             ),
@@ -231,9 +240,9 @@ def update_layer(lid: UUID, body: LayerChange, user: User):
         if rule:
             db.execute(
                 """UPDATE demand_layers SET after_day=%s,before_day=%s,
-                expires_at=CASE WHEN %s THEN coalesce(expires_at,now()+interval '1008 hours') END
+                expires_at=CASE WHEN %s THEN coalesce(%s::timestamptz,expires_at,now()+interval '1008 hours') END
                 WHERE id=%s""",
-                (rule.after_day, rule.before_day, rule.kind == "temporary", lid),
+                (rule.after_day, rule.before_day, rule.kind == "temporary", body.expires_at, lid),
             )
         db.execute(
             """UPDATE demand_layers SET name=%s,items=%s,enabled=%s,updated_by=%s,updated_at=now(),

@@ -289,3 +289,15 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .mini footer{position:sticky;bottom:0;padding:0 12px;background:var(--panel)}.mini footer h2{margin-top:8px}.mini footer li{min-height:30px;padding:2px 0;border:0}.mini footer li small{display:inline;margin-left:8px}
 .mini-none{padding:24px 0;color:var(--soft)}.mini-warn{padding:8px 0}
 @media(max-width:760px){.calc .mini-open{display:none}}
+
+.layer .layer-grip{position:absolute;left:3px;top:4px;z-index:2;width:20px;height:24px;padding:0;border:0;background:transparent;color:var(--soft);cursor:grab}
+.layer-grip::before{content:"";display:block;width:12px;height:14px;margin:auto;background:repeating-linear-gradient(currentColor 0 2px,transparent 2px 4px)}
+.layer-grip:hover,.layer-grip:focus-visible{color:var(--ink)}
+.layer-grip:active{cursor:grabbing}
+.layer.drop-top{border-top:2px solid var(--ink)}
+.layer.drop-bottom{border-bottom:2px solid var(--ink)}
+.strip:has([data-rule]){flex-wrap:wrap;gap:8px 16px;padding-block:10px}
+.strip:has([data-rule]) .push{flex-wrap:wrap;gap:8px 16px}
+.layer.wh input{left:25px}
+.layer .pick.sub{padding-left:50px}
+@media(max-width:760px){.layer .layer-grip{top:10px}}

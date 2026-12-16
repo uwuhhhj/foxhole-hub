@@ -207,7 +207,8 @@ def export(user: User) -> dict:
         "priorities": "SELECT item,level,at FROM item_priorities",
         "templates": """SELECT id::text,name,items,note,all_warehouses,warehouse_ids,version,updated_at
                         FROM check_templates WHERE NOT deleted""",
-        "demand": """SELECT id::text,name,items,base,enabled,version,updated_at
+        "demand": """SELECT id::text,name,items,base,enabled,version,updated_at,
+                     expires_at,after_day,before_day,sort_index
                      FROM demand_layers WHERE NOT deleted""",
         "tasks": """SELECT t.id,t.text,t.body,t.level,t.mark,t.at,
             a.game_name AS author FROM board_tasks t

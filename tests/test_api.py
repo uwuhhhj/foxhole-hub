@@ -411,6 +411,71 @@ def test_demand_layers(admin):
         assert admin.post(d, json=bad).status_code == 422
 
 
+def test_demand_schedule(admin, monkeypatch):
+    from hub import board
+
+    path = I + "/demand"
+    body = {"name": "extra", "enabled": True}
+    first = admin.post(path, json=body).json()
+    url = path + "/" + first["id"]
+    assert first["schedule"]["kind"] == "temporary"
+    assert (
+        datetime.fromisoformat(first["expires_at"]) - datetime.fromisoformat(first["updated_at"])
+    ).total_seconds() == 42 * 86400
+    edited = admin.put(url, json={**body, "version": 1}).json()
+    assert edited["expires_at"] == first["expires_at"]
+    with connect() as db:
+        db.execute("UPDATE demand_layers SET expires_at=now() WHERE NOT base")
+    expired = admin.get(path).json()[1]
+    assert expired["expired"] and not expired["enabled"]
+
+    rule = {"kind": "war", "after_day": 2, "before_day": 5}
+    monkeypatch.setattr(board, "war_day", lambda: None)
+    war = admin.put(url, json={**body, "version": 2, "schedule": rule}).json()
+    assert not war["enabled"] and war["expires_at"] is None
+    for day in (2, 3, 4, 5):
+        monkeypatch.setattr(board, "war_day", lambda day=day: day)
+        assert admin.get(path).json()[1]["enabled"] == (day in (3, 4))
+    for invalid in ({"kind": "war"}, {**rule, "before_day": 3}):
+        assert admin.post(path, json={**body, "schedule": invalid}).status_code == 422
+    later = admin.post(path, json={**body, "schedule": {"kind": "war", "after_day": 30}}).json()
+    assert not later["enabled"]
+    monkeypatch.setattr(board, "war_day", lambda: 31)
+    assert admin.get(path).json()[2]["enabled"]
+    order = [{"id": r["id"], "version": r["version"]} for r in (later, war)]
+    assert admin.put(path + "/order", json=order).status_code == 204
+    assert admin.put(path + "/order", json=order).status_code == 409
+    assert [r["id"] for r in admin.get(path).json()[1:]] == [later["id"], war["id"]]
+
+
+def test_demand_order_admin_only(member):
+    assert member.put(I + "/demand/order", json=[]).status_code == 403
+
+
+def test_war_days(monkeypatch):
+    from io import BytesIO
+    from types import SimpleNamespace
+
+    from hub import board
+
+    monkeypatch.setattr(board, "war_cache", {})
+    clock = SimpleNamespace(monotonic=lambda: 0, time=lambda: 1000)
+    monkeypatch.setattr(board, "time", clock)
+    data = {"conquestStartTime": 1000000, "conquestEndTime": None}
+
+    def fetch(url, timeout):
+        assert url.endswith("/worldconquest/war")
+        return BytesIO(json.dumps(data).encode())
+
+    monkeypatch.setattr(board.urllib.request, "urlopen", fetch)
+    assert board.war_day() == 1
+    clock.time = lambda: 1000 + 86400
+    assert board.war_day() == 2
+    data["conquestEndTime"] = 1000001
+    clock.monotonic = lambda: 61
+    assert board.war_day() is None
+
+
 def test_tasks_and_claims(admin):
     t, c = "/api/v1/tasks", "/api/v1/tasks/claims"
     task = admin.post(t, json={"text": " 去前线厂填料 ", "level": 1}).json()

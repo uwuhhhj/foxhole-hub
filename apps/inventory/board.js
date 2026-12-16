@@ -366,15 +366,16 @@ function needsView(){
     return list.length?block(c,`<span class="cols"><span>前线</span><span>${!t||base?'总需求':'增加'}</span></span>`,list.map(row).join('')):''
   }
   const pick=x=>{
-    const must=x.base
-    return `<div class="wh layer ${x.enabled?'':'idle'}"><input type="checkbox" data-layer="${x.id}" ${x.enabled?'checked':''} ${must||!edit?'disabled':''} aria-label="启用 ${esc(x.name)}" title="${must?'必选':edit?'勾选后累加到合计，对所有人生效':'由管理员启用'}">
-      <button class="pick sub ${x===t?'on':''}" data-tpl="${x.id}"><span>${esc(x.name)}</span><small>${must?'必选':x.enabled?'已启用':''}</small></button></div>`
+    const must=x.base, auto=x.schedule?.kind==='war'
+    const grip=edit&&!must?`<button class="layer-grip" draggable="true" data-grip="${x.id}" aria-label="排序 ${esc(x.name)}" title="拖动排序，或按上下键移动"></button>`:''
+    return `<div class="wh layer ${x.enabled?'':'idle'}" data-row-id="${x.id}">${grip}<input type="checkbox" data-layer="${x.id}" ${x.enabled?'checked':''} ${must||auto||x.expired||!edit?'disabled':''} aria-label="启用 ${esc(x.name)}" title="${must?'必选':auto?'随战局自动启用':x.expired?'已过期':edit?'勾选后累加到合计，对所有人生效':'由管理员启用'}">
+      <button class="pick sub ${x===t?'on':''}" data-tpl="${x.id}"><span>${esc(x.name)}</span><small>${must?'必选':auto?'战局':x.expired?'已过期':x.schedule?'临时':x.enabled?'已启用':''}</small></button></div>`
   }
   const left=`${layers.map(pick).join('')}${edit?'<button class="pick sub add" data-new title="新建一套只写增加量的模板，勾选后累加到合计"><span>新建模板</span></button>':''}
     <button class="pick sum ${t?'':'on'}" data-tpl="all"><span>合计</span><small>${items.filter(i=>i.need).length} 种</small></button>
     `
-  const changed=t?draft(t).size:0, hint=t?.enabled?'已启用，累加到合计':'未启用，勾选后才计入合计'
-  const bar=t?`${base||!edit?`<h1 class="heading">${esc(t.name)}</h1><span class="using">${base?'必选，始终计入合计':hint}</span>`:`<input class="heading" data-name value="${esc(t.name)}" maxlength="20" aria-label="模板名称"><span class="using">${hint}</span>`}
+  const changed=t?draft(t).size:0, hint=t?.schedule?.kind==='war'?warHint(t):t?.expired?'已过期，不计入合计':t?.enabled?'已启用，累加到合计':'未启用，勾选后才计入合计'
+  const bar=t?`${base||!edit?`<h1 class="heading">${esc(t.name)}</h1><span class="using">${base?'必选，始终计入合计':hint}</span>`:`<input class="heading" data-name value="${esc(t.name)}" maxlength="20" aria-label="模板名称"><button class="quiet" data-rule>${t.schedule?.kind==='war'?'战局条件':t.schedule?'临时 · 42 天':'设置类型'}</button><span class="using">${hint}</span>`}
     ${edit?`<div class="push"><select class="sortby ${showRear?'wide':''}" data-sorter aria-label="排序方式">${Object.entries(sorts).map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>按${l}</option>`).join('')}</select><button class="quiet" data-rear aria-pressed="${showRear}">${showRear?'隐藏':'显示'}后勤储备</button><span class="save" id="save" ${changed?'':'hidden'}><span id="changed">改了 ${changed} 种</span><button class="quiet" data-undo>撤销</button><button class="solid" data-save>保存</button></span>
     ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">合计</h1><span class="using">由「${esc(names())}」组成，点物品看构成</span>`
   const empty=!view.cat&&!items.some(i=>target(i).need)
@@ -497,6 +498,7 @@ export async function openBoard(show){
 }
 /** 心跳后的静默刷新。正在输入时不重绘；任务页每次都重绘以更新剩余分钟。 */
 export async function refreshBoard(){
+  if(movingLayer)return
   if(ready&&miniOpen()&&(!pages[state.page]||dialog.open||writing())){await load();return drawMini()}
   if(!ready||!pages[state.page]||dialog.open||writing())return
   const changed=await load()
@@ -575,6 +577,42 @@ const removeLayer=t=>modal('删除模板 · '+t.name,`<form><p>删除后不再�
   render()
 })
 
+function warHint(t){
+  const {after_day:a,before_day:b}=t.schedule
+  const range=[a!=null&&'大于 '+a+' 天',b!=null&&'小于 '+b+' 天'].filter(Boolean).join(' 且 ')
+  return range+' · '+(t.war_day==null?'暂无战局数据':`第 ${t.war_day} 天`)+(t.enabled?'，已启用':'，未启用')
+}
+function editRule(t){
+  const rule=t.schedule||{}
+  modal('模板类型 · '+t.name,`<form>
+    <label>类型<select name="kind"><option value="temporary">临时需求 · 42 天</option><option value="war" ${rule.kind==='war'?'selected':''}>按战争天数启用</option></select></label>
+    <p data-expiry>${t.expires_at?new Date(t.expires_at).toLocaleString()+(t.expired?' 已过期':' 到期'):'从切换时起有效 42 天'}，到期后保留模板并停止计入合计。</p>
+    <div data-range><p>开战当天为第 1 天，每 24 小时增加一天。至少填写一项，边界当天不启用。</p>
+    <label>大于（天）<input type="number" min="0" max="100000" name="after" value="${rule.after_day??''}" placeholder="例如 2"></label>
+    <label>小于（天）<input type="number" min="2" max="100001" name="before" value="${rule.before_day??''}" placeholder="例如 5"></label>
+    <p>满足条件时自动勾选，无需手动启用。</p></div>${foot('保存类型')}</form>`,async({kind,after,before})=>{
+    const schedule={kind}
+    if(kind==='war'){
+      if(!after&&!before)throw Error('请填写至少一个天数条件。')
+      if(before&&+before<=+after+1)throw Error('两个条件之间至少要有一个完整的战争日。')
+      if(after)schedule.after_day=+after
+      if(before)schedule.before_day=+before
+    }
+    await amend(t,{schedule})
+    dialog.close()
+    await load()
+    render()
+  })
+  const select=dialog.querySelector('select')
+  select.onchange=()=>{
+    const war=select.value==='war'
+    dialog.querySelector('[data-expiry]').hidden=war
+    dialog.querySelector('[data-range]').hidden=!war
+    dialog.querySelectorAll('[data-range] input').forEach(el=>el.disabled=!war)
+  }
+  select.onchange()
+}
+
 function click(e){
   const b=e.target.closest('button,.car'), d=b?.dataset
   if(!d||!pages[state.page])return
@@ -614,6 +652,7 @@ function click(e){
     const t=await api('/inventory/demand','POST',{name:'新模板'})
     Object.assign(view,{layer:t.id,cat:'',open:''})
   },'已新建，先起个名字，再选分类加物品。').then(()=>$('[data-name]')?.select())
+  if('rule' in d)return editRule(tpl())
   if('remove' in d)return removeLayer(tpl())
   if('save' in d){
     const t=tpl(), {version,map}=view.drafts.get(t.id)
@@ -649,6 +688,51 @@ function click(e){
 }
 page.addEventListener('click',click)
 $('#drawer').addEventListener('click',click)
+const sortable=()=>layers.filter(x=>!x.base)
+function moveLayer(id,index){
+  const list=sortable(), from=list.findIndex(x=>x.id===id)
+  if(from<0||index<0||index>=list.length||from===index)return
+  list.splice(index,0,list.splice(from,1)[0])
+  return commit(()=>api('/inventory/demand/order','PUT',list.map(({id,version})=>({id,version})))).then(()=>{
+    for(const l of layers){
+      const draft=view.drafts.get(l.id), old=list.find(x=>x.id===l.id)
+      if(old&&draft?.version===old.version&&l.version===old.version+1)draft.version=l.version
+    }
+    page.querySelector(`[data-grip="${id}"]`)?.focus()
+  })
+}
+let movingLayer=''
+function clearLayerDrop(){
+  page.querySelectorAll('.drop-top,.drop-bottom').forEach(el=>el.classList.remove('drop-top','drop-bottom'))
+}
+page.addEventListener('keydown',e=>{
+  const id=e.target.dataset.grip
+  if(!id||!['ArrowUp','ArrowDown'].includes(e.key))return
+  e.preventDefault()
+  moveLayer(id,sortable().findIndex(x=>x.id===id)+(e.key==='ArrowUp'?-1:1))
+})
+page.addEventListener('dragstart',e=>{
+  movingLayer=e.target.dataset.grip||''
+  if(!movingLayer)return
+  e.dataTransfer.effectAllowed='move'
+  e.dataTransfer.setData('text/plain',movingLayer)
+})
+function layerDrop(e){
+  if(!movingLayer)return
+  clearLayerDrop()
+  const row=e.target.closest('[data-row-id]')
+  if(!row?.querySelector('[data-grip]'))return
+  e.preventDefault()
+  const box=row.getBoundingClientRect(), after=e.clientY>box.top+box.height/2
+  if(e.type==='dragover')return row.classList.add(after?'drop-bottom':'drop-top')
+  const list=sortable().map(x=>x.id), at=list.indexOf(row.dataset.rowId)+Number(after)
+  moveLayer(movingLayer,at-Number(list.indexOf(movingLayer)<at))
+  movingLayer=''
+}
+page.addEventListener('dragover',layerDrop)
+page.addEventListener('drop',layerDrop)
+page.addEventListener('dragend',()=>{movingLayer='';clearLayerDrop()})
+
 // 拖动平板：放在卡片左半边插到它前面，右半边插到后面，放在空白处接到这一列末尾。只能在同一个出发地之间移动。
 let dragged=null
 const spotAt=e=>{

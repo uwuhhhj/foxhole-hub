@@ -351,10 +351,10 @@ export function plan(){
 }
 
 /** 保存一套模板。version 是开始编辑时的版本，其他人先改过会返回冲突。 */
-export async function saveLayer(layer,{version=layer.version,name=layer.name,enabled=layer.enabled,drafts=new Map()}={}){
+export async function saveLayer(layer,{version=layer.version,name=layer.name,enabled=layer.enabled,schedule,drafts=new Map()}={}){
   const values=new Map([...layer.values,...drafts])
   const list=[...values].filter(([,v])=>v.need||!layer.base&&v.prio).map(([item,{need,front,prio}])=>({item,need,front,prio:layer.base?0:prio}))
-  const saved=await api('/inventory/demand/'+layer.id,'PUT',{name,enabled,version,items:list})
+  const saved=await api('/inventory/demand/'+layer.id,'PUT',{name,enabled,version,schedule,items:list})
   if(layer.base)for(const [id,v] of drafts){
     if((layer.values.get(id)?.prio||0)===v.prio)continue
     const i=byId.get(id), keys=i.keys.length?i.keys:[nameKey(i.raw)]

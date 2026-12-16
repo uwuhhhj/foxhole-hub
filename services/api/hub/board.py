@@ -1,6 +1,11 @@
 """后勤看板：可叠加的需求模板、管理员发布的任务、60 分钟有效的领取和临时的完成标记。"""
 
-from typing import Annotated
+import json
+import os
+import time
+import urllib.request
+from threading import Lock
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -10,6 +15,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from .auth import User, admin
 from .db import connect
 from .inventory import Input, Position
+from .maps import WAR_API
 
 router = APIRouter(tags=["board"])
 CLAIM_MINUTES = 60
@@ -32,10 +38,26 @@ class Demand(Input):
         return self
 
 
+class Schedule(Input):
+    kind: Literal["temporary", "war"] = "temporary"
+    after_day: int | None = Field(None, ge=0, le=100000)
+    before_day: int | None = Field(None, ge=2, le=100001)
+
+    @model_validator(mode="after")
+    def bounds(self):
+        has_bounds = self.after_day is not None or self.before_day is not None
+        if (self.kind == "war") != has_bounds:
+            raise ValueError("only war templates require day bounds")
+        if self.before_day and self.before_day <= (self.after_day or 0) + 1:
+            raise ValueError("empty day range")
+        return self
+
+
 class LayerInput(Input):
     name: str = Field(min_length=1, max_length=20)
     items: list[Demand] = Field(default=[], max_length=1000)
     enabled: bool = False
+    schedule: Schedule | None = None
 
     @model_validator(mode="after")
     def tidy(self):
@@ -55,6 +77,10 @@ class Layer(BaseModel):
     id: str
     name: str
     items: list[Demand]
+    schedule: Schedule | None
+    expires_at: AwareDatetime | None
+    expired: bool
+    war_day: int | None
     base: bool
     enabled: bool
     version: int
@@ -62,8 +88,52 @@ class Layer(BaseModel):
     username: str | None
 
 
-LAYERS = """SELECT d.id::text,d.name,d.items,d.base,d.enabled,d.version,d.updated_at,a.username
+LAYERS = """SELECT d.id::text,d.name,d.items,d.base,d.enabled,d.version,d.updated_at,a.username,
+ d.expires_at,d.after_day,d.before_day,coalesce(d.expires_at<=now(),false) AS expired
  FROM demand_layers d LEFT JOIN accounts a ON a.id=d.updated_by WHERE NOT d.deleted"""
+
+
+ORDER = " ORDER BY d.base DESC,d.sort_index,d.created_at,d.id"
+war_lock = Lock()
+war_cache = {}
+
+
+def war_day():
+    base = os.getenv("HUB_WAR_API", WAR_API)
+    with war_lock:
+        until, start = war_cache.get(base, (0, None))
+        if time.monotonic() >= until:
+            try:
+                with urllib.request.urlopen(base + "/worldconquest/war", timeout=4) as r:
+                    data = json.load(r)
+                start = (
+                    None if data["conquestEndTime"] is not None else int(data["conquestStartTime"])
+                )
+            except OSError, KeyError, TypeError, ValueError:
+                start = None
+            war_cache[base] = (time.monotonic() + 60, start)
+    now = int(time.time() * 1000)
+    if start and 0 < start <= now:
+        return (now - start) // 86400000 + 1
+    return None
+
+
+def evaluate(rows):
+    day = (
+        war_day()
+        if any(r["after_day"] is not None or r["before_day"] is not None for r in rows)
+        else None
+    )
+    for row in rows:
+        lo, hi = row.pop("after_day"), row.pop("before_day")
+        row.update(schedule=None, war_day=day)
+        if lo is not None or hi is not None:
+            row["schedule"] = Schedule(kind="war", after_day=lo, before_day=hi)
+            row["enabled"] = day is not None and day > (lo or 0) and (hi is None or day < hi)
+        elif row["expires_at"]:
+            row["schedule"] = Schedule()
+            row["enabled"] = row["enabled"] and not row["expired"]
+    return rows
 
 
 def locked(db, lid: UUID, version: int):
@@ -79,35 +149,82 @@ def locked(db, lid: UUID, version: int):
 
 @router.get("/inventory/demand", response_model=list[Layer])
 def layers(user: User):
-    """基础模板排在最前，其余按创建先后。合计 = 基础 + 已启用的模板。"""
+    """基础固定首位。enabled 为计入合计的实际状态，战争天数从 1 开始。"""
     with connect() as db:
-        return db.execute(LAYERS + " ORDER BY d.base DESC,d.created_at,d.id").fetchall()
+        rows = db.execute(LAYERS + ORDER).fetchall()
+    return evaluate(rows)
+
+
+class LayerRef(Input):
+    id: UUID
+    version: int = Field(ge=1)
+
+
+@router.put("/inventory/demand/order", status_code=204)
+def reorder_layers(body: list[LayerRef], user: User):
+    """按新顺序提交全部非基础模板。"""
+    admin(user)
+    with connect() as db:
+        rows = db.execute("""SELECT id,version,sort_index FROM demand_layers
+            WHERE NOT base AND NOT deleted ORDER BY id FOR UPDATE""").fetchall()
+        current = {r["id"]: r for r in rows}
+        if len(rows) != len(body) or {r.id: r.version for r in body} != {
+            r["id"]: r["version"] for r in rows
+        }:
+            raise HTTPException(409, "version_conflict")
+        for index, ref in enumerate(body):
+            if current[ref.id]["sort_index"] != index:
+                db.execute(
+                    """UPDATE demand_layers SET sort_index=%s,version=version+1,
+                    updated_at=now(),updated_by=%s WHERE id=%s""",
+                    (index, user["id"], ref.id),
+                )
 
 
 @router.post("/inventory/demand", response_model=Layer, status_code=201)
 def create_layer(body: LayerInput, user: User):
     admin(user)
+    rule = body.schedule or Schedule()
     with connect() as db:
         lid = db.execute(
-            """INSERT INTO demand_layers(name,items,enabled,updated_by)
-               VALUES(%s,%s,%s,%s) RETURNING id""",
-            (body.name, Jsonb([i.model_dump() for i in body.items]), body.enabled, user["id"]),
+            """INSERT INTO demand_layers(name,items,enabled,updated_by,expires_at,after_day,before_day,sort_index)
+               VALUES(%s,%s,%s,%s,CASE WHEN %s THEN now()+interval '1008 hours' END,%s,%s,
+               (SELECT coalesce(max(sort_index),0)+1 FROM demand_layers WHERE NOT deleted)) RETURNING id""",
+            (
+                body.name,
+                Jsonb([i.model_dump() for i in body.items]),
+                body.enabled,
+                user["id"],
+                rule.kind == "temporary",
+                rule.after_day,
+                rule.before_day,
+            ),
         ).fetchone()["id"]
-        return db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+        row = db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+    return evaluate([row])[0]
 
 
 @router.put("/inventory/demand/{lid}", response_model=Layer)
 def update_layer(lid: UUID, body: LayerChange, user: User):
     admin(user)
+    rule = body.schedule
     with connect() as db:
-        if locked(db, lid, body.version)["base"] and not body.enabled:
+        if locked(db, lid, body.version)["base"] and (not body.enabled or rule):
             raise HTTPException(409, "base_required")
+        if rule:
+            db.execute(
+                """UPDATE demand_layers SET after_day=%s,before_day=%s,
+                expires_at=CASE WHEN %s THEN coalesce(expires_at,now()+interval '1008 hours') END
+                WHERE id=%s""",
+                (rule.after_day, rule.before_day, rule.kind == "temporary", lid),
+            )
         db.execute(
             """UPDATE demand_layers SET name=%s,items=%s,enabled=%s,updated_by=%s,updated_at=now(),
                version=version+1 WHERE id=%s""",
             (body.name, Jsonb([i.model_dump() for i in body.items]), body.enabled, user["id"], lid),
         )
-        return db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+        row = db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+    return evaluate([row])[0]
 
 
 @router.delete("/inventory/demand/{lid}", status_code=204)

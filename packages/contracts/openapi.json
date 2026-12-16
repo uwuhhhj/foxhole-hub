@@ -1349,6 +1349,22 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1363,6 +1379,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated_at": {
             "format": "date-time",
@@ -1383,12 +1409,27 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "war_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "War Day"
           }
         },
         "required": [
           "id",
           "name",
           "items",
+          "schedule",
+          "expires_at",
+          "expired",
+          "war_day",
           "base",
           "enabled",
           "version",
@@ -1420,6 +1461,16 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
             "minimum": 1.0,
@@ -1456,12 +1507,43 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "name"
         ],
         "title": "LayerInput",
+        "type": "object"
+      },
+      "LayerRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "LayerRef",
         "type": "object"
       },
       "LegacyLog": {
@@ -2285,6 +2367,48 @@
           "qty"
         ],
         "title": "Row",
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "after_day": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Day"
+          },
+          "before_day": {
+            "anyOf": [
+              {
+                "maximum": 100001.0,
+                "minimum": 2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Day"
+          },
+          "kind": {
+            "default": "temporary",
+            "enum": [
+              "temporary",
+              "war"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "Schedule",
         "type": "object"
       },
       "Section": {
@@ -3917,7 +4041,7 @@
     },
     "/api/v1/inventory/demand": {
       "get": {
-        "description": "基础模板排在最前，其余按创建先后。合计 = 基础 + 已启用的模板。",
+        "description": "基础固定首位。enabled 为计入合计的实际状态，战争天数从 1 开始。",
         "operationId": "layers_api_v1_inventory_demand_get",
         "responses": {
           "200": {
@@ -3985,6 +4109,50 @@
           }
         ],
         "summary": "Create Layer",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/api/v1/inventory/demand/order": {
+      "put": {
+        "description": "按新顺序提交全部非基础模板。",
+        "operationId": "reorder_layers_api_v1_inventory_demand_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/LayerRef"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reorder Layers",
         "tags": [
           "board"
         ]

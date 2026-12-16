@@ -130,6 +130,10 @@ dialog .item{min-height:36px;padding:8px 12px}
 .preview .panel{border:none;border-radius:0}
 .preview .item{padding-block:6px}
 .mono{font-family:var(--mono)}
+.name{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.glyph{width:30px;height:30px;flex-shrink:0;object-fit:contain;border-radius:5px;background:#33464f;padding:2px}
+span.glyph{display:inline-block}
+dialog .glyph{width:24px;height:24px}
 .badge.tier{color:#2f4f82;background:#e8eef9}
 .badge.tier:before{display:none}
 .region{margin-bottom:30px}

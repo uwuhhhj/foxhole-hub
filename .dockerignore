@@ -20,5 +20,11 @@
 !apps/inventory/*.css
 !apps/inventory/*.js
 !apps/inventory/*.svg
+!packages/
+!packages/game-data/
+!packages/game-data/**/*.json
+!packages/game-data/**/*.js
+!packages/game-data/**/*.webp
+!packages/game-data/**/*.png
 **/__pycache__
 **/*.pyc

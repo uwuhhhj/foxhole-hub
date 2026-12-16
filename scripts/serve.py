@@ -7,4 +7,5 @@ from fastapi.staticfiles import StaticFiles
 from hub.main import app
 
 mimetypes.add_type("text/javascript", ".js")
+app.mount("/game", StaticFiles(directory=Path("packages/game-data")))
 app.mount("/", StaticFiles(directory=Path("apps/inventory"), html=True))

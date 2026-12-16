@@ -1,6 +1,7 @@
 import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foot,
   mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
 import {warehouses,summary,detail,labels} from './inventory.js'
+import {ready} from './game.js'
 
 let registering=false
 const form=$('#login'), fields=form.elements
@@ -157,7 +158,7 @@ function navigate(name,id){
   window.scrollTo(0,0)
   show(empty('读取中…'))
   const render={list:warehouses,detail,summary,archive,accounts}[name]
-  render(show,navigate,id).catch(e=>{
+  ready.then(()=>render(show,navigate,id)).catch(e=>{
     if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
   })
 }

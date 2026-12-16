@@ -22,6 +22,7 @@ sudo bash /opt/foxhole-hub/runner/control.sh install
 | [接口契约](packages/contracts/openapi.json) | FastAPI 生成，客户端可直接导入 |
 | [业务与迁移](docs/operations.md) | 权限、迁移、发布、备份和恢复 |
 | [开发约定](AGENTS.md) | 模块边界与验证命令 |
+| [游戏数据](packages/game-data/README.md) | 物品、别名、分类、地区、配方、同步映射与图标，网页从 /game/ 读取 |
 
 ## 本地启动
 

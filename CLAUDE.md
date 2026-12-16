@@ -27,4 +27,6 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 管理员 GET /inventory/events?limit= 返回全站仓库与地点的最近操作，新的在前。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
 
+游戏静态数据位于 packages/game-data，由 scripts/import_game_data.py 从旧工程生成，网页镜像发布到 /game/。网页用 /game/normalize.js 与 /game/aliases.json 归一物品名并查图标，加载失败时照常显示。
+
 新版桌面存档同步和设备授权尚未接入。

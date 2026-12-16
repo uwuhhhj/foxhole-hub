@@ -442,6 +442,24 @@ def test_tasks_and_claims(admin):
     assert admin.delete(f"{t}/{task['id']}").status_code == 404
 
 
+def test_task_detail_and_mark(admin):
+    t = "/api/v1/tasks"
+    mark = {"hex": "TerminusHex", "points": [{"x": 0.5, "y": 0.25}, {"x": 0.1, "y": 0.9}]}
+    task = admin.post(t, json={"text": "填料", "body": " 带基础材料\n到 1 号点 ", "level": 1, "mark": mark}).json()
+    assert (task["body"], task["mark"], task["version"]) == ("带基础材料\n到 1 号点", mark, 1)
+    plain = admin.post(t, json={"text": "只有标题", "level": 2}).json()
+    assert plain["body"] == "" and plain["mark"] is None
+    for bad in [{**mark, "points": []}, {**mark, "hex": "../x"}, {**mark, "points": [{"x": 2, "y": 0}]}]:
+        assert admin.post(t, json={"text": "x", "level": 1, "mark": bad}).status_code == 422
+    url = f"{t}/{task['id']}"
+    new = {"text": "填料改", "level": 3, "version": 1}
+    done = admin.put(url, json=new).json()
+    assert (done["text"], done["body"], done["level"], done["mark"], done["version"]) == ("填料改", "", 3, None, 2)
+    assert admin.put(url, json=new).status_code == 409
+    assert admin.put(f"{t}/999999", json=new).status_code == 404
+    assert admin.get(I + "/export").json()["tasks"][0]["text"] == "填料改"
+
+
 def test_claim_done(admin):
     c, key = "/api/v1/tasks/claims", "大工厂:Sample:0"
     post = lambda **b: admin.post(c, json={"key": key, "claimed": True, **b})
@@ -509,6 +527,19 @@ def test_frontline_guide(admin):
     assert admin.get("/api/v1/guides/other").status_code == 422
 
 
+def test_guide_mark(admin):
+    g = "/api/v1/guides/source"
+    mark = {"hex": "TerminusHex", "points": [{"x": 0.5, "y": 0.25}]}
+    made = admin.put(g, json={"text": "", "version": 0, "mark": mark}).json()
+    assert (made["text"], made["mark"], made["version"]) == ("", mark, 1)
+    assert admin.get(g).json()["mark"] == mark
+    assert admin.get("/api/v1/guides/frontline").json() is None
+    bad = {"text": "x", "version": 1, "mark": {"hex": "TerminusHex", "points": []}}
+    assert admin.put(g, json=bad).status_code == 422
+    assert admin.put(g, json={"text": "x", "version": 1}).json()["mark"] is None
+    assert admin.put(g, json={"text": "", "version": 2}).json() is None
+
+
 def test_notice_feedback_presence(admin):
     n = "/api/v1/notice"
     assert admin.put(n, json={"text": "集合", "version": 0}).json()["author"] == "Tester"
@@ -523,6 +554,25 @@ def test_notice_feedback_presence(admin):
     online = admin.post("/api/v1/presence").json()
     assert [o["game_name"] for o in online] == ["Tester"]
     assert admin.post("/api/v1/presence").json()[0]["since"] == online[0]["since"]
+
+
+def test_aims(member):
+    a = "/api/v1/aims"
+    assert member.get(a).json() == []
+    first = member.put(a + "/me", json={"distance": 845, "azimuth": 127.5, "note": " 碉堡 "}).json()
+    assert [(x["distance"], x["azimuth"], x["note"], x["mine"]) for x in first] == [
+        (845, 127.5, "碉堡", True)
+    ]
+    again = member.put(a + "/me", json={"distance": 860.04, "azimuth": 360}).json()[0]
+    assert (again["id"], again["distance"], again["azimuth"]) == (first[0]["id"], 860, 0)
+    assert again["version"] == 2 and again["age"] < 5
+    for bad in ({"distance": -1, "azimuth": 0}, {"distance": 1, "azimuth": 361}):
+        assert member.put(a + "/me", json=bad).status_code == 422
+    assert member.delete(a + "/me").json() == []
+    assert member.put(a + "/me", json={"distance": 1, "azimuth": 359.96}).json()[0]["azimuth"] == 0
+    with connect() as db:
+        db.execute("UPDATE aims SET at=now()-interval '13 hours'")
+    assert member.get(a).json() == []
 
 
 def test_changes(member):

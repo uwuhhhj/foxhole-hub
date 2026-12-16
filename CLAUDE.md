@@ -33,11 +33,12 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /inventory/templates 返回核对表（网页已不再使用，接口保留）；管理员 POST 创建，PUT /inventory/templates/{tid} 带 version 修改，DELETE ?version= 软删除。核对在前端按 item_key 合计。
 - GET /inventory/trends?item=&days= 返回新版全团总量阶梯曲线 points 与旧站同名曲线 legacy，二者分开展示。仓库写入时同一事务记录变化。
 - GET /inventory/demand 返回需求模板，基础（base）必选且排最前。items 每项为 item（game-data 物品 id，未收录的用原名）、need、front、prio。合计 = 基础 + enabled 的模板。管理员 POST 创建，PUT /inventory/demand/{lid} 带 version 修改，DELETE ?version= 软删除；基础不能停用或删除（409 base_required）。基础的优先级存于 /inventory/priorities，其余模板存于自身 prio。
-- GET /tasks 返回管理员任务，POST 提交 text、level 1 至 3，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
-- GET /notice 返回公告或 null，管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
-- GET /guides/frontline 返回前线厂说明或 null，管理员 PUT 提交 text、version，规则同公告。任务页「我的任务」在领取改装任务后显示。
+- GET /tasks 返回管理员任务，POST 提交标题 text、内容 body、level 1 至 3 和可选地图标记 mark（hex 与 points，坐标 0 到 1，次序即编号，最多 20 个），PUT /tasks/{id} 带 version 修改，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
+- GET /notice 返回公告或 null（网页已不再使用，接口保留），管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
+- GET /guides/{key} 返回固定说明或 null，key 为 frontline（改装厂）或 source（没有配方的物资从哪里来）。管理员 PUT 提交 text、version 和可选 mark（格式同任务），内容和标记都为空即撤下。显示在任务页对应任务上，领取后也出现在「怎么做」。
 - GET /maps/{hex}/structures 返回地区图上的海港、仓库、工厂、大规模生产工厂和精炼厂，hex 为官方代号（如 TerminusHex），坐标 0 到 1，原点在左上角。数据由服务器从官方 War API 的 Live-1 读取（HUB_WAR_API 可改），缓存 10 分钟，读取失败返回旧数据并标记 stale。底图和图标由 scripts/import_maps.py 写入 packages/game-data/maps，许可 CC BY-NC 4.0，弹窗须保留来源说明。
 - 表头坐标经 /inventory/parse 的 header.position 返回，创建、快照和重新同步可带 position（x、y）更新地点位置；仅在表头与目标是同一地点时传。地点改名后坐标清空。
+- GET /aims 返回 12 小时内各成员写的炮击距离（米）和方位角（度，正北为 0），含 id、mine、version 和服务器算出的 age 秒数。PUT /aims/me 提交 distance、azimuth、note，每人一条，重写即覆盖；DELETE /aims/me 撤下。网页在「炮击」页和置顶小窗里约 2 秒读取一次。
 - GET/POST /feedback 查看和提交反馈；管理员 PATCH /feedback/{id} 改 status；管理员或作者 DELETE 软删除。
 - POST /presence 为心跳，前台页面约 30 秒一次，返回 75 秒内在线成员。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
@@ -48,5 +49,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 
 - GET /inventory/item-custom 返回物品自定义；管理员 PUT 提交 original、name、可选 icon_png（PNG base64，≤64KB）或 clear_icon，名称和图标都为空即删除。图标由 /inventory/item-icons/{md5}.png 公开读取。
 - 管理员 PUT /auth/accounts/{username}/status 提交 disabled、current_password 停用或启用账号，停用立即撤销会话和设备；登录返回 403 account_disabled。GET /auth/accounts 含 last_login、disabled。
+
+置顶小窗由 apps/inventory/pinned.js 用文档画中画打开，mini.js 为需求单与挑选，aim.js 为炮击；小窗的样式也只能来自 style.css 和 board.css。
 
 网页页面为任务、库存、需求、制造、运输，由 apps/inventory/board.js 渲染，数据与算法在 board-data.js，样式在 board.css（根元素类 hub）。其余页面与弹窗使用 style.css，两份样式的类名不要重复。地点标签「前线」归前线仓库，「后勤」「中转」归后勤仓库，其余归其他仓库。

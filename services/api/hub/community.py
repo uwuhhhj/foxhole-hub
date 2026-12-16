@@ -3,9 +3,11 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
+from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
 from .auth import User, admin
+from .board import Mark
 from .db import connect
 from .inventory import Input
 
@@ -58,35 +60,45 @@ def set_notice(body: NoticeChange, user: User):
         return db.execute(NOTICE).fetchone()
 
 
-# 前线厂说明：告诉成员改装载具去哪里、怎么做。
-Guide = Literal["frontline"]
-GUIDE = """SELECT g.text,g.version,g.at,a.game_name AS author
+# 任务页上的固定说明：frontline 为改装厂，source 为没有配方的物资从哪里来。可附地图标记。
+Guide = Literal["frontline", "source"]
+
+
+class GuideNote(Notice):
+    mark: Mark | None
+
+
+class GuideChange(NoticeChange):
+    mark: Mark | None = None
+
+
+GUIDE = """SELECT g.text,g.mark,g.version,g.at,a.game_name AS author
  FROM site_guides g JOIN accounts a ON a.id=g.actor WHERE g.key=%s"""
 
 
-@router.get("/guides/{key}", response_model=Notice | None)
+@router.get("/guides/{key}", response_model=GuideNote | None)
 def guide(key: Guide, user: User):
     with connect() as db:
         return db.execute(GUIDE, (key,)).fetchone()
 
 
-@router.put("/guides/{key}", response_model=Notice | None)
-def set_guide(key: Guide, body: NoticeChange, user: User):
-    """version 为 0 表示当前没有说明。内容留空即撤下。"""
+@router.put("/guides/{key}", response_model=GuideNote | None)
+def set_guide(key: Guide, body: GuideChange, user: User):
+    """version 为 0 表示当前没有说明。内容和标记都为空即撤下。"""
     admin(user)
     with connect() as db:
         db.execute("LOCK TABLE site_guides IN EXCLUSIVE MODE")
         row = db.execute("SELECT version FROM site_guides WHERE key=%s", (key,)).fetchone()
         if (row["version"] if row else 0) != body.version:
             raise HTTPException(409, "version_conflict")
-        if not body.text.strip():
+        if not body.text.strip() and not body.mark:
             db.execute("DELETE FROM site_guides WHERE key=%s", (key,))
             return None
         db.execute(
-            """INSERT INTO site_guides(key,text,actor) VALUES(%s,%s,%s)
-               ON CONFLICT(key) DO UPDATE SET text=excluded.text,actor=excluded.actor,at=now(),
-               version=site_guides.version+1""",
-            (key, body.text, user["id"]),
+            """INSERT INTO site_guides(key,text,mark,actor) VALUES(%s,%s,%s,%s)
+               ON CONFLICT(key) DO UPDATE SET text=excluded.text,mark=excluded.mark,
+               actor=excluded.actor,at=now(),version=site_guides.version+1""",
+            (key, body.text.strip(), body.mark and Jsonb(body.mark.model_dump()), user["id"]),
         )
         return db.execute(GUIDE, (key,)).fetchone()
 
@@ -186,3 +198,63 @@ def presence(user: User):
                WHERE p.seen>now()-make_interval(secs=>%s) ORDER BY p.since""",
             (ONLINE_SECONDS,),
         ).fetchall()
+
+
+class AimInput(Input):
+    """distance 为米，azimuth 为度，正北为 0，顺时针。"""
+
+    distance: float = Field(ge=0, le=5000)
+    azimuth: float = Field(ge=0, le=360)
+    note: str = Field("", max_length=60)
+
+
+class Aim(BaseModel):
+    id: int
+    game_name: str
+    mine: bool
+    distance: float
+    azimuth: float
+    note: str
+    version: int
+    at: AwareDatetime
+    age: int
+
+
+# 只列 12 小时内的。age 为服务器算出的秒数，避免各人电脑时钟不准。
+AIMS = """SELECT m.id,a.game_name,m.account_id=%s AS mine,m.distance,m.azimuth,m.note,m.version,m.at,
+ greatest(0,extract(epoch FROM now()-m.at))::int AS age FROM aims m JOIN accounts a ON a.id=m.account_id
+ WHERE m.active AND a.disabled_at IS NULL AND m.at>now()-interval '12 hours' ORDER BY m.at DESC"""
+
+
+@router.get("/aims", response_model=list[Aim])
+def aims(user: User):
+    with connect() as db:
+        return db.execute(AIMS, (user["id"],)).fetchall()
+
+
+@router.put("/aims/me", response_model=list[Aim])
+def set_aim(body: AimInput, user: User):
+    """每人只有一条，重写即覆盖。"""
+    with connect() as db:
+        db.execute(
+            """INSERT INTO aims(account_id,distance,azimuth,note) VALUES(%s,%s,%s,%s)
+               ON CONFLICT(account_id) DO UPDATE SET distance=excluded.distance,
+               azimuth=excluded.azimuth,note=excluded.note,active=true,at=now(),
+               version=aims.version+1""",
+            (
+                user["id"],
+                round(body.distance, 1),
+                round(body.azimuth, 1) % 360,
+                body.note.strip(),
+            ),
+        )
+        return db.execute(AIMS, (user["id"],)).fetchall()
+
+
+@router.delete("/aims/me", response_model=list[Aim])
+def clear_aim(user: User):
+    with connect() as db:
+        db.execute(
+            "UPDATE aims SET active=false,version=version+1 WHERE account_id=%s", (user["id"],)
+        )
+        return db.execute(AIMS, (user["id"],)).fetchall()

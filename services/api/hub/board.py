@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from .auth import User, admin
 from .db import connect
-from .inventory import Input
+from .inventory import Input, Position
 
 router = APIRouter(tags=["board"])
 CLAIM_MINUTES = 60
@@ -123,21 +123,39 @@ def delete_layer(lid: UUID, version: int, user: User):
         )
 
 
+class Mark(Input):
+    """地图标记：一张地区图和若干个点，次序就是显示的编号。"""
+
+    hex: str = Field(pattern=r"^[A-Za-z]{3,40}$")
+    points: list[Position] = Field(min_length=1, max_length=20)
+
+
 class TaskInput(Input):
+    """text 为标题，body 为内容，可留空。"""
+
     text: str = Field(min_length=1, max_length=120)
+    body: str = Field("", max_length=2000)
     level: int = Field(ge=1, le=3)
+    mark: Mark | None = None
+
+
+class TaskChange(TaskInput):
+    version: int = Field(ge=1)
 
 
 class Task(BaseModel):
     id: int
     text: str
+    body: str
     level: int
+    mark: Mark | None
+    version: int
     author: str
     at: AwareDatetime
 
 
-TASKS = """SELECT t.id,t.text,t.level,a.game_name AS author,t.at FROM board_tasks t
- JOIN accounts a ON a.id=t.author WHERE NOT t.deleted"""
+TASKS = """SELECT t.id,t.text,t.body,t.level,t.mark,t.version,a.game_name AS author,t.at
+ FROM board_tasks t JOIN accounts a ON a.id=t.author WHERE NOT t.deleted"""
 
 
 @router.get("/tasks", response_model=list[Task])
@@ -146,17 +164,41 @@ def tasks(user: User):
         return db.execute(TASKS + " ORDER BY t.level,t.id").fetchall()
 
 
-@router.post("/tasks", response_model=Task, status_code=201)
-def post_task(body: TaskInput, user: User):
-    admin(user)
+def task_values(body):
     text = body.text.strip()
     if not text:
         raise HTTPException(422, "blank_task")
+    return text, body.body.strip(), body.level, body.mark and Jsonb(body.mark.model_dump())
+
+
+@router.post("/tasks", response_model=Task, status_code=201)
+def post_task(body: TaskInput, user: User):
+    admin(user)
+    values = task_values(body)
     with connect() as db:
         tid = db.execute(
-            "INSERT INTO board_tasks(text,level,author) VALUES(%s,%s,%s) RETURNING id",
-            (text, body.level, user["id"]),
+            """INSERT INTO board_tasks(text,body,level,mark,author)
+               VALUES(%s,%s,%s,%s,%s) RETURNING id""",
+            (*values, user["id"]),
         ).fetchone()["id"]
+        return db.execute(TASKS + " AND t.id=%s", (tid,)).fetchone()
+
+
+@router.put("/tasks/{tid}", response_model=Task)
+def edit_task(tid: int, body: TaskChange, user: User):
+    """修改任务，已有的领取不受影响。"""
+    admin(user)
+    values = task_values(body)
+    with connect() as db:
+        row = db.execute(TASKS + " AND t.id=%s FOR UPDATE OF t", (tid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "task_missing")
+        if row["version"] != body.version:
+            raise HTTPException(409, "version_conflict")
+        db.execute(
+            "UPDATE board_tasks SET text=%s,body=%s,level=%s,mark=%s,version=version+1 WHERE id=%s",
+            (*values, tid),
+        )
         return db.execute(TASKS + " AND t.id=%s", (tid,)).fetchone()
 
 

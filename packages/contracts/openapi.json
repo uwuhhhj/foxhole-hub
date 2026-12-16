@@ -172,6 +172,90 @@
         "title": "Activity",
         "type": "object"
       },
+      "Aim": {
+        "properties": {
+          "age": {
+            "title": "Age",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "azimuth": {
+            "title": "Azimuth",
+            "type": "number"
+          },
+          "distance": {
+            "title": "Distance",
+            "type": "number"
+          },
+          "game_name": {
+            "title": "Game Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "game_name",
+          "mine",
+          "distance",
+          "azimuth",
+          "note",
+          "version",
+          "at",
+          "age"
+        ],
+        "title": "Aim",
+        "type": "object"
+      },
+      "AimInput": {
+        "additionalProperties": false,
+        "description": "distance 为米，azimuth 为度，正北为 0，顺时针。",
+        "properties": {
+          "azimuth": {
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "title": "Azimuth",
+            "type": "number"
+          },
+          "distance": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Distance",
+            "type": "number"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "distance",
+          "azimuth"
+        ],
+        "title": "AimInput",
+        "type": "object"
+      },
       "Archive": {
         "properties": {
           "logs": {
@@ -1101,6 +1185,84 @@
         "title": "FeedbackInput",
         "type": "object"
       },
+      "GuideChange": {
+        "additionalProperties": false,
+        "properties": {
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "version"
+        ],
+        "title": "GuideChange",
+        "type": "object"
+      },
+      "GuideNote": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "version",
+          "at",
+          "author",
+          "mark"
+        ],
+        "title": "GuideNote",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1529,6 +1691,32 @@
           "username"
         ],
         "title": "MapNote",
+        "type": "object"
+      },
+      "Mark": {
+        "additionalProperties": false,
+        "description": "地图标记：一张地区图和若干个点，次序就是显示的编号。",
+        "properties": {
+          "hex": {
+            "pattern": "^[A-Za-z]{3,40}$",
+            "title": "Hex",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hex",
+          "points"
+        ],
+        "title": "Mark",
         "type": "object"
       },
       "Member": {
@@ -2370,6 +2558,10 @@
             "title": "Author",
             "type": "string"
           },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2378,29 +2570,108 @@
             "title": "Level",
             "type": "integer"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "text",
+          "body",
           "level",
+          "mark",
+          "version",
           "author",
           "at"
         ],
         "title": "Task",
         "type": "object"
       },
-      "TaskInput": {
+      "TaskChange": {
         "additionalProperties": false,
         "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Body",
+            "type": "string"
+          },
           "level": {
             "maximum": 3.0,
             "minimum": 1.0,
             "title": "Level",
             "type": "integer"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "level",
+          "version"
+        ],
+        "title": "TaskChange",
+        "type": "object"
+      },
+      "TaskInput": {
+        "additionalProperties": false,
+        "description": "text 为标题，body 为内容，可留空。",
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Body",
+            "type": "string"
+          },
+          "level": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mark"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "text": {
             "maxLength": 120,
@@ -2728,6 +2999,115 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/aims": {
+      "get": {
+        "operationId": "aims_api_v1_aims_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Aim"
+                  },
+                  "title": "Response Aims Api V1 Aims Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Aims",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/aims/me": {
+      "delete": {
+        "operationId": "clear_aim_api_v1_aims_me_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Aim"
+                  },
+                  "title": "Response Clear Aim Api V1 Aims Me Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Aim",
+        "tags": [
+          "community"
+        ]
+      },
+      "put": {
+        "description": "每人只有一条，重写即覆盖。",
+        "operationId": "set_aim_api_v1_aims_me_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AimInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Aim"
+                  },
+                  "title": "Response Set Aim Api V1 Aims Me Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Aim",
+        "tags": [
+          "community"
+        ]
       }
     },
     "/api/v1/auth/accounts": {
@@ -3391,7 +3771,10 @@
             "name": "key",
             "required": true,
             "schema": {
-              "const": "frontline",
+              "enum": [
+                "frontline",
+                "source"
+              ],
               "title": "Key",
               "type": "string"
             }
@@ -3404,7 +3787,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/Notice"
+                      "$ref": "#/components/schemas/GuideNote"
                     },
                     {
                       "type": "null"
@@ -3438,7 +3821,7 @@
         ]
       },
       "put": {
-        "description": "version 为 0 表示当前没有说明。内容留空即撤下。",
+        "description": "version 为 0 表示当前没有说明。内容和标记都为空即撤下。",
         "operationId": "set_guide_api_v1_guides__key__put",
         "parameters": [
           {
@@ -3446,7 +3829,10 @@
             "name": "key",
             "required": true,
             "schema": {
-              "const": "frontline",
+              "enum": [
+                "frontline",
+                "source"
+              ],
               "title": "Key",
               "type": "string"
             }
@@ -3456,7 +3842,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoticeChange"
+                "$ref": "#/components/schemas/GuideChange"
               }
             }
           },
@@ -3469,7 +3855,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/Notice"
+                      "$ref": "#/components/schemas/GuideNote"
                     },
                     {
                       "type": "null"
@@ -5623,6 +6009,62 @@
           }
         ],
         "summary": "Drop Task",
+        "tags": [
+          "board"
+        ]
+      },
+      "put": {
+        "description": "修改任务，已有的领取不受影响。",
+        "operationId": "edit_task_api_v1_tasks__tid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tid",
+            "required": true,
+            "schema": {
+              "title": "Tid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Task",
         "tags": [
           "board"
         ]

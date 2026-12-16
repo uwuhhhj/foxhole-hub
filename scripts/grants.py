@@ -24,7 +24,7 @@ def grant():
             GRANT SELECT, INSERT, DELETE ON locations TO foxhole_app;
             GRANT UPDATE (region,town,structure,tier,note,note_at,version,x,y) ON locations TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE, DELETE ON map_notes, item_priorities, site_notice, site_guides, item_custom TO foxhole_app;
-            GRANT SELECT, INSERT, UPDATE ON check_templates, feedback, presence TO foxhole_app;
+            GRANT SELECT, INSERT, UPDATE ON check_templates, feedback, presence, aims TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON map_structures TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON stock_history TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON demand_layers, board_tasks TO foxhole_app;

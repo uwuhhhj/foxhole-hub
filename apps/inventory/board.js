@@ -1,15 +1,17 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
-import {$, page, state, api, admin, dialog, modal, notify, foot, esc} from './ui.js'
+import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,orders,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
-import {openMap} from './map.js'
+  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
+import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
+import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
 import {showTrend} from './trends.js'
 
 const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
-const trains={large:['大火车',14],small:['小火车',4]}
-const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',layer:'',writing:'',newPrio:1,train:'large',cars:14,loaded:new Set(),drafts:new Map()})
+// [名称, 最多几节, 默认挂几节平板]
+const trains={large:['大火车',14,11],small:['小火车',4,4]}
+const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
 // 后勤储备列默认收起，是否展开记在本机。
 let showRear=localStorage.getItem('needs-rear')==='1'
 // 下单表的排序：[列, 方向]，方向 1 为从大到小。
@@ -36,7 +38,8 @@ const catBar=packs=>`<div class="cats" role="group" aria-label="分类"><button 
 const makeupOf=(crates,units)=>[units&&`未打包 ${num(units)} 件`,crates&&`打包 ${num(crates)} 箱`].filter(Boolean).join('，')
 const haulText=i=>{const {crates,units}=haul(i);return [crates&&`打包 ${num(crates)} 箱`,units&&`未打包 ${num(units)} 件`].filter(Boolean).join(' + ')}
 
-/* 任务：按优先级告诉成员先做什么、去哪做。公告和手写任务由管理员在本页发布。 */
+/* 任务：按优先级告诉成员先做什么、去哪做。手写任务由管理员在本页发布。 */
+const verbs={改装:'要改',其他来源:'还缺'}
 const bands={1:'先做这些',2:'然后',3:'有余力再做'}
 const SHOWN=5, PARTS=24
 const hue=who=>[...who].reduce((h,c)=>(h*31+c.codePointAt())%360,7)
@@ -49,8 +52,8 @@ const claim=(key,label,about,extra='')=>{
     got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
 }
 const refining=key=>key.startsWith('精炼厂:')
-/** 精炼不分份：每个在做的人占一块，后面总有一个「我来精炼」，来的人越多越好。 */
-const join=i=>`<button class="claim" data-claim="${esc(refineKey(i))}" aria-label="我来精炼${esc(i.name)}" title="点击告诉大家你在精炼，60 分钟后自动结束"><b>我来精炼</b></button>`
+/** 精炼不分份：每个在做的人占一块，后面总有一个「正在生产」，来的人越多越好。 */
+const join=i=>`<button class="claim" data-claim="${esc(refineKey(i))}" aria-label="正在生产${esc(i.name)}" title="点击告诉大家你正在生产，60 分钟后自动结束"><b>正在生产</b></button>`
 function crew(i){
   const got=claimsOf(refineKey(i))
   return got.map(c=>{
@@ -100,6 +103,9 @@ function press(key){
     await commit(()=>setClaim(key,false))
   })
 }
+const folded=()=>localStorage.getItem('guide-folded')==='1'
+/** 地图标记的链接，像超链接一样放在文字里；target 说明点开的是哪个标记。 */
+const markLink=(mark,target)=>`<button type="button" class="term" data-mark="${esc(target)}">${esc(regionName(mark.hex))}，${mark.points.length} 处标记</button>`
 /** 我的任务：把自己领取的任务排成照着做的步骤，领取或取消后马上更新。 */
 function myCard(){
   const {rows,mats,crowded}=plan(), of=k=>rows.filter(r=>r.kind===k), home=hub()
@@ -119,13 +125,16 @@ function myCard(){
     const {from,short}=sources(i,crates)
     return `<li><button data-item="${esc(i.id)}">${thing(i,'')}<b>${num(crates)} 箱</b></button><p class="exact"><span>${from.map(({w,have})=>`${term(`${w.short} ${w.name}`,w)}，有 ${num(have)} 箱`).join('<br>')}${short?`<span class="warn">${from.length?'还':''}差 ${num(short)} 箱，要先精炼</span>`:''}</span><span>${num(n)}</span></p></li>`
   }).join('')
+  const carried=()=>`<p class="carry">${carry(load).map(c=>`<span title="每${c.id==='TruckC'?'趟':'个'} ${c.of} 箱"><b>${num(c.n)}×</b>${icon(byId.get(c.id)||{})}${c.name}</span>`).join('<i>或</i>')}</p>`
+  const supplies=`<section class="supplies">${load?`<h3>备料<b>总计 ${num(load)} 箱</b></h3>${carried()}<ul>${taking}</ul>`
+    :`<h3>备料</h3><p class="idle">${rows.length?'领取的任务不用从仓库取料。':'点左侧的一份就是领取，这里会列出要带的材料。鼠标指着一份可以先看。'}</p>`}</section>`
   const locked=mats.some(({i,crates})=>sources(i,crates).from.some(({w})=>w.access==='Reserve'))
-  const carried=load?`<p class="carry">${carry(load).map(c=>`<span title="每${c.id==='TruckC'?'趟':'个'} ${c.of} 箱"><b>${num(c.n)}×</b>${icon(byId.get(c.id)||{})}${c.name}</span>`).join('<i>或</i>')}<small>卡车要先拆包，拆开后不能存回私人仓库</small></p>`:''
+  const bulkHint=load>0?'<p>用集装箱可以整箱运。用卡车的话，取出的原料要先拆包，拆开后不能再存回私人仓库。</p>':''
   const cost=r=>[...r.cost].map(([m,n])=>`${esc(byId.get(matName[m])?.name||m)} ${num(n)}${r.saved.get(m)?`<em>减免 ${num(r.saved.get(m))}</em>`:''}`).join('，')||'没有配方数据'
   const ordering=plants.map(kind=>`<p>在${kind}下单${kind==='大工厂'?'，每单内逐箱减免 10% 到 50%':`，每单最多 4 箱，一共分 ${Math.ceil(sum(of(kind),r=>r.n)/4)} 单`}：</p><ul>${of(kind).map(r=>line(r,size(r),`${cost(r)}${kind==='大工厂'&&r.orders.length>1?`<br>分 ${r.orders.length} 单：${r.orders.join('、')} 箱`:''}`)).join('')}</ul>`).join('')
     +crowded.map(c=>`<p class="warn">${c.name}有 ${c.n} 单，每人每类同时只能下一单，需要分次下或请人帮忙。</p>`).join('')
   const making=plants.length?trip('制造',[step('先看队列',queue),
-    step('取料',`${carried}<ul>${taking}</ul>${locked?'<p>储备仓要密码，不知道就问管理员。</p>':''}`,load?`总计 ${num(load)} 箱`:''),
+    step('取料',`<p>按「备料」里的仓库和箱数取，大字是箱数，小字是精确数量。</p>${bulkHint}${locked?'<p>储备仓要密码，不知道就问管理员。</p>':''}`),
     step('下单',ordering),back('做好后取出来，')]):''
 
   const refined=of('精炼厂')
@@ -136,21 +145,21 @@ function myCard(){
     const b=byId.get(r.i.base)
     return b?`底车 ${esc(b.name)} ${num(r.n)} 件，现有未打包 ${num(b.singles)} 件${b.packs?`、打包 ${num(b.packs)} 箱`:''}${b.singles<r.n?`<br><span class="warn">${b.packs?'未打包的不够，先拆箱':'底车不够，先去制造'}</span>`:''}`:'底车没有记录，请按游戏内提示准备'
   }
-  const note=`<p class="briefing">${frontline?esc(frontline.text):`还没有说明${admin()?'，成员领取改装任务后会在这里看到':'，请向管理员询问位置'}`}</p>`
-  const edit=admin()?`<button class="quiet" data-write="frontline">${frontline?'编辑':'填写说明'}</button>`:''
-  const form=`<form class="place" data-guide><textarea name="text" rows="4" maxlength="4000" aria-label="前线厂说明" placeholder="写清前线厂的位置、怎么进、要带什么，留空即撤下">${esc(frontline?.text)}</textarea><div><button class="solid">保存说明</button><button type="button" class="quiet" data-write="">取消</button></div></form>`
-  const place=view.writing==='frontline'?form:note, upgrade=of('改装')
-  const upgrading=upgrade.length?trip('改装',[step('开上底车',`<ul>${upgrade.map(r=>line(r,`${num(r.n)} 件`,base(r))).join('')}</ul>`),step('到前线厂改装'+edit,place),
+  const upgrade=of('改装')
+  const upgrading=upgrade.length?trip('改装',[step('开上底车',`<ul>${upgrade.map(r=>line(r,`${num(r.n)} 件`,base(r))).join('')}</ul>`),step('到改装厂升级',guideText('frontline')),
     step('停回 '+esc(home.short),`<p>改好后停到 ${term(home.short,home.w)}${home.full?`（${esc(home.full)}）`:''}的后勤仓库。</p>`)]):''
 
   const other=of('其他来源')
-  const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'没有配方，来源请问老玩家')).join('')}</ul></section>`:''
-  const idle=rows.length?'':starterCard()+kitCard()
+  const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'')).join('')}</ul>${guideText('source')}</section>`:''
+  const idle=rows.length?'':starterCard()||'<p class="idle">领取左侧的任意一份，这里会列出照着做的步骤。</p>'
   const own=held().filter(c=>c.mine).map(c=>({c,name:claimName(c.key)})).filter(x=>x.name).sort((a,b)=>a.c.done-b.c.done)
   const tally=own.length?`<section class="tally"><h3>我领取的</h3><ul>${own.map(({c,name})=>`<li class="${c.done?'over':''}"><span>${esc(name)}<small>${c.done?`完成，${left(c)}后消失`:refining(c.key)?`${left(c)}后自动结束`:`${left(c)}后自动完成`}</small></span>${
     c.done||refining(c.key)?'':`<button class="solid" data-finish="${esc(c.key)}" aria-label="完成 ${esc(name)}">完成</button>`}<button class="quiet" data-claim="${esc(c.key)}" aria-label="${c.done?'撤销完成':'取消领取'} ${esc(name)}">${c.done?'撤销':refining(c.key)?'退出':'取消'}</button></li>`).join('')}</ul>
     ${own.some(x=>!refining(x.c.key))?'<p class="idle">没做成要记得取消，否则到时会自动算完成。完成只是临时减去需求，库存一变就以库存为准。</p>':''}</section>`:''
-  return `<aside class="calc" aria-label="我的任务"><h2>我的任务<button class="quiet" data-tour>新手教程</button></h2>${idle}${making}${smelting}${upgrading}${finding}${tally}${admin()&&!upgrade.length?`<div class="place"><h3>前线厂${edit}</h3>${place}</div>`:''}</aside>`
+  // 老玩家只看备料；新人看右边完整的步骤，默认打开，收起后记住。窄屏上下叠放，有任务在身就不显示推荐。
+  const guide=folded()?'':`<section class="calc also ${rows.length?'busy':''}" aria-label="怎么做"><h2>怎么做<span><button class="quiet" data-tour>新手教程</button><button class="quiet" data-fold>收起</button></span></h2>
+    ${idle}${making}${smelting}${upgrading}${finding}${kitCard()}</section>`
+  return `<div class="rail"><aside class="calc" aria-label="我的任务"><h2>我的任务<span><button class="quiet mini-open" data-mini title="打开置顶小窗，边玩边看。游戏要用无边框窗口模式">置顶小窗</button>${folded()?'<button class="quiet" data-fold>展开步骤</button>':''}</span></h2>${supplies}${tally}</aside>${guide}</div>`
 }
 const onMap={大工厂:'大规模生产工厂',普通工厂:'工厂'}
 /** 给新人推荐一小份：先找精炼，不用先取料；没有再找普通工厂。领过三次就不再推荐。 */
@@ -169,20 +178,19 @@ function starterCard(){
   if(!p)return ''
   const raw=!p.size&&rawOf(p.i,1)
   return `<div class="starter"><b>第一次来？先做这个</b><div>${thing(p.i,'')}<strong>${raw?'做多少都行':p.size+' 箱'}</strong></div>
-    <p>${raw?`采集${raw[0]}送进精炼厂就行，每 ${num(raw[1])} 个做 1 箱，不用先去仓库取料。`:'量小，用普通工厂就能做。'}领取后这里会告诉你每一步怎么做。</p><button class="solid" data-claim="${esc(p.key)}">${raw?'我来精炼':'领取这一份'}</button></div>`
+    <p>${raw?`采集${raw[0]}送进精炼厂就行，每 ${num(raw[1])} 个做 1 箱，不用先去仓库取料。`:'量小，用普通工厂就能做。'}领取后这里会告诉你每一步怎么做。</p><button class="solid" data-claim="${esc(p.key)}">${raw?'正在生产':'领取这一份'}</button></div>`
 }
 /** 没领任务时总有活可做：两份常用的，不看缺口。 */
 const kitCard=()=>`<section class="kits"><h3>没想好做什么？<small>这些随时都用得上</small></h3>${Object.entries(kits).map(([k,{name,kind}])=>{
   const {key,doing}=kitState(k), parts=kitParts(k), raw=kind==='精炼厂'&&rawOf(parts[0].i,parts[0].size)
   return `<div class="kit"><div><b>${name}</b><p>${parts.map(({i,size})=>`<span title="${esc(i.name)}，现有 ${num(i.total)} 箱">${icon(i)}${size} 箱</span>`).join('')}</p>
-    <small>${raw?`采集${raw[0]} ×${num(raw[1])} 正好一卡车，多做少做都行`:`要带${kitNeed(k).map(({i,n})=>`${esc(i.name)} ${num(n)} 箱`).join('、')}，在小工厂下单`}${doing.length?`。${esc([...new Set(doing.map(c=>c.game_name))].join('、'))} 在做`:''}</small></div>${raw?join(parts[0].i):`<button class="claim" data-claim="${key}" aria-label="领取 ${name}"><b>领取</b></button>`}</div>`}).join('')}
-  <p class="idle">也可以点左侧的任意一份，这里会列出照着做的步骤。</p></section>`
-/** 新手教程：第一次打开任务页时出现一次，之后从「我的任务」重新打开。 */
+    <small>${raw?`采集${raw[0]} ×${num(raw[1])} 正好一卡车，多做少做都行`:`要带${kitNeed(k).map(({i,n})=>`${esc(i.name)} ${num(n)} 箱`).join('、')}，在小工厂下单`}${doing.length?`。${esc([...new Set(doing.map(c=>c.game_name))].join('、'))} 在做`:''}</small></div>${raw?claimsOf(refineKey(parts[0].i)).some(c=>c.mine)?'<small>你正在做</small>':join(parts[0].i):`<button class="claim" data-claim="${key}" aria-label="领取 ${name}"><b>领取</b></button>`}</div>`}).join('')}</section>`
+/** 新手教程：第一次打开任务页时出现一次，之后从「怎么做」重新打开。 */
 const lessons=[
-  ['挑一份',()=>`<div class="demo"><span class="claim"><b>9 箱</b></span><i>→</i><span class="claim taken mine"><b>9 箱</b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
-    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「我来精炼」就行，做多少都算帮忙。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
+  ['挑一份',()=>`<div class="demo"><span class="claim"><b>9<small>箱</small></b></span><i>→</i><span class="claim taken mine"><b>9<small>箱</small></b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
+    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「正在生产」就行，做多少都算帮忙。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
   ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${esc(hub().short)}</h4></li></ol>
-    <p>领取后，「我的任务」会列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
+    <p>领取后，「我的任务」列出要带的材料，「怎么做」列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
   ['更新库存',()=>`<p>东西送到后，网站不会自己知道。在游戏里打开仓库，复制库存，回到网站按 <b>Ctrl+V</b>，核对后确认。</p><p>库存更新后，做完的任务会自动变少。不会导入也没关系，告诉管理员一声就行。</p>`]]
 function tour(at=0){
   localStorage.setItem('tour-seen','1')
@@ -192,32 +200,44 @@ function tour(at=0){
   paint()
   dialog.querySelector('.solid').focus()
 }
+/** 管理员填写的固定说明：改装厂在哪、没有配方的物资从哪里来。显示在对应任务上，领取后也出现在「怎么做」。 */
+const guideOf={改装:['frontline','改装厂','改装厂在哪、怎么进、要带什么'],其他来源:['source','来源','从哪里拿、找谁、怎么运回来']}
+const guideBody=g=>(g.text?esc(g.text):'')+(g.mark?`${g.text?'\n':''}${markLink(g.mark,'guide:'+Object.keys(guides).find(k=>guides[k]===g))}`:'')
+const guideText=key=>`<p class="briefing">${guides[key]?guideBody(guides[key]):'管理员还没有填写说明，请先问一下。'}</p>`
+const markRow=mark=>mark?`<span>${markLink(mark,'draft')}<button type="button" class="quiet" data-pin>修改</button><button type="button" class="quiet" data-unpin>去掉</button></span>`:'<button type="button" class="add-mark" data-pin>加地图标记</button>'
+const guideForm=([key,name,hint])=>`<form class="compose" data-guide="${key}"><textarea name="text" rows="3" maxlength="4000" aria-label="${name}说明" placeholder="${hint}。可以只加地图标记，全部留空就是撤下。">${esc(view.draft.text)}</textarea>
+    <div class="compose-row">${markRow(view.draft.mark)}<span><button type="button" class="quiet" data-write="">取消</button><button class="solid">保存</button></span></div></form>`
 const unset=what=>`<div class="none"><p>还没有设定${what}，暂时算不出缺口。${admin()?'':'请管理员到「需求」页设定。'}</p>${admin()?'<button class="solid" data-go="needs">去设定需求</button>':''}</div>`
 function tasksView(){
-  const posted=notice&&new Date(notice.at)
-  const top=view.writing==='notice'?`<form class="bulletin" data-notice><textarea name="text" rows="4" maxlength="4000" aria-label="公告内容" placeholder="写给全体成员的话，留空即撤下公告">${esc(notice?.text)}</textarea>
-      <div><button class="solid">发布公告</button><button type="button" class="quiet" data-write="">取消</button></div></form>`
-    :`<div class="bulletin"><p>${notice?esc(notice.text):'暂无公告'}</p><div>${posted?`<small>${esc(notice.author||'')} ${posted.getMonth()+1}月${posted.getDate()}日发布</small>`:''}${admin()?'<button class="quiet" data-write="notice">编辑公告</button><button class="quiet" data-write="order">发布任务</button>':''}</div></div>`
-  const compose=view.writing!=='order'?'':`<form class="compose" data-order><input name="text" maxlength="120" required aria-label="任务内容" placeholder="发布一条任务，例如：去前线厂填料">
-    <div class="seg" role="group" aria-label="优先级">${[1,2,3].map(p=>`<button type="button" data-level="${p}" aria-pressed="${view.newPrio===p}">${prios[p]}</button>`).join('')}</div><button class="solid">发布任务</button><button type="button" class="quiet" data-write="">取消</button></form>`
+  const top=admin()&&view.writing!=='order'?'<div class="post-bar"><button class="add-mark" data-write="order">发布任务</button></div>':''
+  const dr=view.draft
+  const compose=view.writing!=='order'?'':`<form class="compose" data-order><input name="text" maxlength="120" required aria-label="任务标题" placeholder="标题，例如：去前线厂填料" value="${esc(dr.text)}">
+    <textarea name="body" rows="3" maxlength="2000" aria-label="任务内容" placeholder="内容，可以不填：要带什么、送到哪里。加了地图标记，可以写“送到 1 号圈”。">${esc(dr.body)}</textarea>
+    <div class="compose-row"><div class="seg" role="group" aria-label="优先级">${[1,2,3].map(p=>`<button type="button" data-level="${p}" aria-pressed="${dr.level===p}">${prios[p]}</button>`).join('')}</div>
+    ${markRow(dr.mark)}
+    <span><button type="button" class="quiet" data-write="">取消</button><button class="solid">${dr.id?'保存修改':'发布任务'}</button></span></div></form>`
   const needAttr=(name,need)=>need?.length?`data-for="${esc(name)}" data-need="${esc(JSON.stringify(need.map(x=>[x.i.id,x.n,x.exact])))}"`:''
-  const needs=t=>t.need?.length?`<dl class="stuff" data-all="全部备料"><dt>全部备料</dt>${t.need.map(({i,n,exact})=>`<dd class="${i.total<n?'low':''}" data-mat="${esc(i.id)}" data-n="${n}" data-exact="${exact}">${icon(i)}<span>${esc(i.name)}</span><b>${num(n)} 箱</b><i>${num(exact)}</i><small>现有 ${num(i.total)}</small></dd>`).join('')}</dl>`:''
-  const spend=t=>t.extra?.length?`<dl class="stuff"><dt>补齐全部制造缺口还要用掉</dt>${t.extra.map(({i,n})=>`<dd>${icon(i)}<span>${esc(i.name)}</span><b>${num(n)}</b><small>箱</small></dd>`).join('')}</dl>`:''
   const good=(t,{i,n,need})=>{
-    const crated=t.kind.endsWith('工厂'), unit=bulky.has(i.cat)&&!crated?[' 件','件']:[' 箱','箱'], parts=split(t.kind,i,i.make), done=doneOf(i)
-    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${t.kind==='精炼厂'?crew(i)+(rawOf(i,1)?`<small>${rawOf(i,1)[0]} ${num(rawOf(i,1)[1])} 做 1 箱</small>`:''):
-      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${t.kind!=='精炼厂'&&parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
+    const crated=t.kind.endsWith('工厂'), unit=bulky.has(i.cat)&&!crated?'件':'箱', parts=split(t.kind,i,i.make), done=doneOf(i)
+    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${n?`<small>${verbs[t.kind]||'要做'}</small>${num(n)}<small>${bulky.has(i.cat)?'件':'箱'}</small>`:'已完成'}</b></button><div class="claims">${t.kind==='精炼厂'?crew(i)+(rawOf(i,1)?`<small>${rawOf(i,1)[0]} ${num(rawOf(i,1)[1])} 做 1 箱</small>`:''):
+      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,`${size}<small>${unit}</small>`,`${t.title}，${i.name} ${size} ${unit}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${t.kind!=='精炼厂'&&parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
   }
-  const lot=(t,g)=>`<div class="${g.name?'lot':''}">${g.name?`<div class="lot-name" title="补齐缺口要下 ${g.orders} 单">${icon(g.icon||{})}<span>${esc(g.name)}</span><small>${num(g.orders)} 单</small></div>`:''}<div>${g.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${
+  const lot=(t,g)=>`<div class="${g.name?'lot':''}" data-color="${g.color||category(g.list[0].i.cat).color}">${g.name?`<div class="lot-name" title="补齐缺口要下 ${g.orders} 单">${icon(g.icon||{})}<span>${esc(g.name)}</span><small>${num(g.orders)} 单</small></div>`:''}<div>${g.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${
     g.list.length>SHOWN?`<button class="quiet" data-go="${t.go}">另有 ${g.list.length-SHOWN} 种，去${pages[t.go][0]}页看</button>`:''}</div></div>`
-  const task=(t,n)=>`<li class="task"><b class="no">${n}</b><div><h3>${esc(t.title)}</h3><p>${linked(t.guide)}</p>${needs(t)}${spend(t)}</div>
-    <div class="goods">${byLine(t.kind,t.list).map(g=>lot(t,g)).join('')}</div></li>`
-  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3><p>${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'':'领取',o.text)}${admin()?`<button class="quiet" data-drop="${o.id}">撤下</button>`:''}</li>`
+  let opened=false
+  const task=(t,n)=>{
+    // 同一种任务可能在几个优先级里都有，编辑框只放在第一处。
+    const lots=byLine(t.kind,t.list), g=guideOf[t.kind], own=g&&guides[g[0]], edit=g&&view.writing===g[0]&&!opened
+    if(edit)opened=true
+    return `<li class="task"><b class="no">${n}</b><div class="brief"><h3>${esc(t.title)}</h3><p>${linked(t.guide)}</p>${g&&admin()&&!edit?`<button class="quiet" data-write="${g[0]}">${own?'编辑'+g[1]:'填写'+g[1]}</button>`:''}</div>
+    ${edit?guideForm(g):own?`<p class="words">${guideBody(own)}</p>`:''}<div class="goods ${lots.length>1?'many':''}">${lots.map(g=>lot(t,g)).join('')}</div></li>`
+  }
+  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3>${o.body?`<p class="words">${esc(o.body)}</p>`:''}<p>${o.mark?`${markLink(o.mark,o.id)} · `:''}${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'':'领取',o.text)}${admin()?`<span class="acts"><button class="quiet" data-redo="${o.id}">编辑</button><button class="quiet" data-drop="${o.id}">撤下</button></span>`:''}</li>`
   let n=0
   const list=tasks().filter(b=>b.orders.length||b.list.length).map(b=>`<section class="band b${b.level}"><h2>${bands[b.level]}<small>${b.level===3?'三级和普通':prios[b.level]+'优先'}</small></h2>
     <ol>${b.orders.map(o=>order(o,++n)).join('')}${b.list.map(t=>task(t,++n)).join('')}</ol></section>`).join('')
   const planned=items.some(i=>i.need)
-  return `<div class="tasks with-calc"><div>${top}${compose}</div>${myCard()}<div>${list}${planned?list?'':none(items.some(i=>i.ship)?'没有要制造的，待运物资见运输页':'需求都已满足，暂时没有任务'):unset('需求')}</div></div>`
+  return `<div class="tasks with-calc ${folded()?'folded':''}"><div>${top}${compose}</div>${myCard()}<div>${list}${planned?list?'':none(items.some(i=>i.ship)?'没有要制造的，待运物资见运输页':'需求都已满足，暂时没有任务'):unset('需求')}</div></div>`
 }
 
 /* 库存：默认是真实数量，「对比需求」才显示差额、目标和缺货状态。选分类时列出该类全部物品。 */
@@ -243,9 +263,9 @@ function stockView(){
     return list.length||!p&&['Vehicles','Modified','FieldGun'].includes(c)?block(c,'',list.map(row).join('')||none('没有库存')):''
   }
   const line=x=>{
-    const seen=x.observed_at&&new Date(x.observed_at), old=!seen||(Date.now()-seen)/864e5>3, on=!skipped.has(x.id)
+    const seen=x.observed_at&&new Date(x.observed_at), [ago,tone]=age(seen), on=!skipped.has(x.id)
     return `<div class="wh ${on?'':'off'}"><input type="checkbox" data-count="${x.id}" ${on?'checked':''} aria-label="${esc(x.name)} 计入汇总" title="计入汇总，只影响你自己的页面">
-    <button class="pick sub ${p===x.id?'on':''}" data-place="${x.id}" title="${seen?'采集于 '+seen.toLocaleString('zh-CN'):'没有采集时间'}${x.status==='paused'?'，已暂停同步':''}"><span>${esc(x.name)}</span><small class="${old?'old':''}">${seen?`${seen.getMonth()+1}月${seen.getDate()}日`:'未采集'}</small></button></div>`
+    <button class="pick sub ${p===x.id?'on':''}" data-place="${x.id}" title="${seen?'采集于 '+seen.toLocaleString('zh-CN'):'没有采集时间'}${x.status==='paused'?'，已暂停同步':''}"><span>${esc(x.name)}</span><small class="${tone}">${ago}</small></button></div>`
   }
   const places=`<button class="pick ${p?'':'on'}" data-place="">全部仓库</button>${Object.entries(zones).map(([z,l])=>{
     const ws=warehouses.filter(x=>x.zone===z), spots=[...new Set(ws.map(x=>x.place))]
@@ -378,32 +398,56 @@ function makeView(){
     <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`
 }
 
-/* 运输：60 箱一个集装箱，一节平板一个集装箱，按火车分组。 */
+/** 各地点的平板怎样分到每列火车，内容是箱子的原始序号。默认按顺序排，拖动后用自己排的；物资或节数变了就恢复默认。 */
+function lineup(routes){
+  const sig=JSON.stringify([view.cars,routes.map(r=>[r.id,r.boxes.map(b=>b.big?b.big.id:b.load.map(l=>[l.i.id,l.n]))])])
+  if(view.plan?.sig!==sig)view.plan={sig,moved:false,routes:Object.fromEntries(routes.map(r=>{
+    const all=r.boxes.map((_,k)=>k), out=[]
+    while(all.length)out.push(all.splice(0,view.cars))
+    return [r.id,out]
+  }))}
+  return view.plan.routes
+}
+/** 把一节平板移到第 t 列的第 at 位。别的列已经挂满时，和目标位置的那一节对调。 */
+function moveCar(rid,box,t,at){
+  const list=view.plan.routes[rid], from=list.findIndex(l=>l.includes(box)), k=list[from].indexOf(box)
+  if(t===list.length)list.push([])
+  const to=list[t]
+  if(from!==t&&to.length>=view.cars){
+    const spot=Math.min(at,to.length-1);
+    [list[from][k],to[spot]]=[to[spot],box]
+  }else{
+    list[from].splice(k,1)
+    to.splice(from===t&&at>k?at-1:at,0,box)
+  }
+  view.plan.routes[rid]=list.filter(l=>l.length)
+  view.plan.moved=true
+}
+/* 运输：60 箱一个集装箱，一节平板放一个集装箱或一箱打包的大件，按火车分组。 */
 function shipView(){
   if(!items.some(i=>i.frontNeed))return `<div class="tasks">${unset('前线需求')}</div>`
-  const {routes,loose}=loading(), boxes=sum(routes,r=>r.boxes.length), lack=items.filter(i=>i.frontGap>i.ship).sort(byPrio)
+  const {routes,loose}=loading(), boxes=sum(routes,r=>r.boxes.length), bigs=sum(routes,r=>r.boxes.filter(b=>b.big).length), lack=items.filter(i=>i.frontGap>i.ship).sort(byPrio)
   const to=placesIn('front')||'前线'
-  const car=(r,b,n)=>{
-    const id=`${r.id}-${n}`, done=view.loaded.has(id)
-    return `<button class="car ${done?'done':''}" data-car="${id}" aria-pressed="${done}" title="点击标记已装车，只在你自己的页面有效"><span class="car-head"><b>${n} 号箱</b><span>${done?'已装车':`${b.used} / ${CAPACITY}`}</span></span>
-      <span class="fill">${b.load.map(l=>`<i data-w="${l.n/CAPACITY*100}" data-color="${category(l.i.cat).color}"></i>`).join('')}</span>
-      ${b.load.map(l=>`<span class="load">${icon(l.i)}<span>${esc(l.i.name)}</span>${rank(l.i.prio)}<b>${l.n}</b></span>`).join('')}</button>`
+  const plan=lineup(routes)
+  const car=(r,box,n)=>{
+    const b=r.boxes[box], id=`${r.id}-${box}`, done=view.loaded.has(id), big=b.big
+    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件']]:b.load.map(l=>[l.i,l.n])
+    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已装车，拖动可以换位置或换一列火车。只在你自己的页面有效"><span class="car-head"><b>${n} 号平板</b><span>${done?'已装车':big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
+      <span class="fill">${fill.map(([w,i])=>`<i data-w="${w}" data-color="${category(i.cat).color}"></i>`).join('')}</span>
+      ${rows.map(([i,amount])=>`<span class="load">${icon(i)}<span>${esc(i.name)}</span>${rank(i.prio)}<b>${amount}</b></span>`).join('')}</div>`
   }
+  const cargo=list=>{const big=list.filter(b=>b.big).length, n=list.length-big;return [n&&`${n} 个集装箱，${num(sum(list,b=>b.used))} 箱`,big&&`${big} 箱大件`].filter(Boolean).join('，')}
   let total=0
   const runs=routes.map(r=>{
-    const out=[]
-    for(let a=0;a<r.boxes.length;a+=view.cars){
-      const part=r.boxes.slice(a,a+view.cars)
-      out.push(`<section class="train"><header><h2>第 ${++total} 列</h2><span>${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} 个集装箱，${num(sum(part,b=>b.used))} 箱</span></header>
-        <div class="cars">${part.map((b,k)=>car(r,b,a+k+1)).join('')}</div></section>`)
-    }
-    return out.join('')
+    let n=0
+    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} 列</h2><span>${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} 节：${cargo(part.map(k=>r.boxes[k]))}</span></header>
+        <div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>`).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一列</p></section>`
   }).join('')
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} 节货</small></button>`).join('')}
-    <label class="cars-input">每列挂 <input type="number" min="1" max="${trains[view.train][1]}" value="${view.cars}" data-cars> 节平板</label>`
+    <label class="cars-input">每列挂 <input type="number" min="1" max="${trains[view.train][1]}" value="${view.cars}" data-cars> 节平板</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
   const short=lack.map(i=>`<button class="pick" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small class="low">差 ${num(i.frontGap-i.ship)}</small></button>`).join('')
-  const big=loose.length?`<section class="train"><header><h2>大件</h2><span>不进集装箱。打包的整箱运，未打包的单独运</span></header><div class="loose">${loose.map(i=>`<button data-item="${esc(i.id)}">${thing(i)}<b>${haulText(i)}</b></button>`).join('')}</div></section>`:''
-  return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'个集装箱'],[sum(routes,r=>sum(r.boxes,b=>b.used)),'箱'],[view.loaded.size,'个已装车','ok']]),(runs+big)||none('前线不缺货'))
+  const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进火车，要单独运</span></header><div class="loose">${loose.map(({i,n})=>`<button data-item="${esc(i.id)}">${thing(i)}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
+  return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
 }
 
 function openItem(i){
@@ -453,16 +497,19 @@ export async function openBoard(show){
 }
 /** 心跳后的静默刷新。正在输入时不重绘；任务页每次都重绘以更新剩余分钟。 */
 export async function refreshBoard(){
+  if(ready&&miniOpen()&&(!pages[state.page]||dialog.open||writing())){await load();return drawMini()}
   if(!ready||!pages[state.page]||dialog.open||writing())return
   const changed=await load()
   if(changed)view.loaded.clear()
-  if((changed||state.page==='tasks')&&!dialog.open&&!writing())render()
+  drawMini()
+  if(!dragged&&(changed||['tasks','stock'].includes(state.page))&&!dialog.open&&!writing())render()
 }
 export function resetBoard(navigate){
   go=navigate
   ready=false
   view=fresh()
   clearData()
+  closeMini()
   closeItem()
 }
 export function closeItem(){
@@ -512,6 +559,7 @@ async function commit(write,done){
   }finally{busy=false}
   if(view.layer!=='all'&&!tpl())view.layer='all'
   render()
+  drawMini()
 }
 // 自己改名或启用会让版本加一，未保存的草稿跟着走，不算冲突。
 async function amend(l,fields){
@@ -528,7 +576,7 @@ const removeLayer=t=>modal('删除模板 · '+t.name,`<form><p>删除后不再�
 })
 
 function click(e){
-  const b=e.target.closest('button'), d=b?.dataset
+  const b=e.target.closest('button,.car'), d=b?.dataset
   if(!d||!pages[state.page])return
   if(d.item)return openItem(byId.get(d.item))
   if('close' in d)return closeItem()
@@ -543,6 +591,18 @@ function click(e){
   if(d.panel){view.panel=view.panel===d.panel?'':d.panel;return render()}
   if('place' in d||'cat' in d||d.tpl||d.train)view.panel=''
   if('tour' in d)return tour()
+  if('mini' in d)return openMini(claimName,()=>{if(state.page==='tasks'&&!dialog.open&&!writing())render()})
+  if(d.mark){
+    const key=d.mark.split(':')[1], name=key&&Object.values(guideOf).find(g=>g[0]===key)[1]
+    const o=d.mark==='draft'?view.draft:key?guides[key]:orders.find(o=>o.id===+d.mark)
+    return showMark(o.mark,name||(view.writing&&d.mark==='draft'&&view.writing!=='order'?'地图标记':o.text)).catch(e=>notify(e.message))
+  }
+  if('pin' in d)return pickMark(view.draft.mark,hub().w?.region).then(mark=>{
+    if(mark===undefined||!view.draft)return
+    view.draft.mark=mark
+    render()
+  }).catch(e=>notify(e.message))
+  if('fold' in d){localStorage.setItem('guide-folded',folded()?'0':'1');return render()}
   if(d.spot){
     const w=warehouses.find(x=>x.id===d.spot)
     return openMap(w,d.focus,warehouses.filter(x=>x.location_id===w.location_id&&x.access!=='Private').map(x=>x.name)).catch(e=>notify(e.message))
@@ -565,12 +625,10 @@ function click(e){
   else if('cat' in d){view.cat=d.cat;view.open='';if(isPacked(d.cat)){view.gap=false;view.state=''}}
   else if(d.open)view.open=view.open===d.open?'':d.open
   else if(d.tpl){view.layer=d.tpl;view.open=d.keep||''}
-  else if('write' in d)view.writing=d.write
-  else if(d.level){
-    const text=$('[data-order] input').value
-    view.newPrio=+d.level;render();$('[data-order] input').value=text
-    return
-  }
+  else if('write' in d){view.writing=d.write;if(d.write)view.draft=d.write==='order'?{text:'',body:'',level:1,mark:null}:{text:'',mark:null,version:0,...guides[d.write]}}
+  else if(d.redo){view.writing='order';view.draft={...orders.find(o=>o.id===+d.redo)};scrollTo(0,0)}
+  else if('unpin' in d)view.draft.mark=null
+  else if(d.level)view.draft.level=+d.level
   else if(d.revert){
     const {map}=view.drafts.get(view.layer)
     map.delete(d.revert)
@@ -582,14 +640,53 @@ function click(e){
     localStorage.setItem('needs-rear',showRear?'1':'0')
   }
   else if('undo' in d)view.drafts.delete(view.layer)
-  else if(d.train){view.train=d.train;view.cars=trains[d.train][1]}
+  else if(d.train){view.train=d.train;view.cars=trains[d.train][2]}
+  else if('auto' in d)view.plan=null
   else if(d.car)view.loaded.has(d.car)?view.loaded.delete(d.car):view.loaded.add(d.car)
   else return
   render()
-  if(d.write)$('.tasks [name=text]').focus()
+  if(d.write||d.redo)$('.compose [name=text]').focus()
 }
 page.addEventListener('click',click)
 $('#drawer').addEventListener('click',click)
+// 拖动平板：放在卡片左半边插到它前面，右半边插到后面，放在空白处接到这一列末尾。只能在同一个出发地之间移动。
+let dragged=null
+const spotAt=e=>{
+  const run=e.target.closest?.('[data-run]')
+  if(!dragged||run?.dataset.run.split(':')[0]!==dragged.rid)return null
+  const cards=[...run.querySelectorAll('.car')], over=e.target.closest('.car'), k=cards.indexOf(over)
+  const full=!cards.includes(dragged.el)&&cards.length>=view.cars
+  if(full&&!over)return null
+  const box=over?.getBoundingClientRect(), after=over&&e.clientX>box.left+box.width/2
+  return {run,over,full,after,t:+run.dataset.run.split(':')[1],at:over?(full?k:k+after):cards.length}
+}
+const unmark=()=>page.querySelectorAll('.before,.after,.swap,.into').forEach(x=>x.classList.remove('before','after','swap','into'))
+page.addEventListener('dragstart',e=>{
+  const el=e.target.closest?.('.car')
+  if(!el)return
+  const [rid,box]=el.dataset.car.split(/-(?=\d+$)/)
+  dragged={el,rid,box:+box}
+  e.dataTransfer.effectAllowed='move'
+  e.dataTransfer.setData('text/plain',el.querySelector('.car-head b').textContent)
+  setTimeout(()=>{el.classList.add('lifted');page.classList.add('moving')})
+})
+page.addEventListener('dragover',e=>{
+  const s=spotAt(e)
+  unmark()
+  if(!s)return
+  e.preventDefault()
+  if(s.over!==dragged.el)(s.over||s.run).classList.add(!s.over?'into':s.full?'swap':s.after?'after':'before')
+})
+page.addEventListener('drop',e=>{
+  const s=spotAt(e)
+  if(!s)return
+  e.preventDefault()
+  if(s.over!==dragged.el){moveCar(dragged.rid,dragged.box,s.t,s.at);render()}
+})
+page.addEventListener('dragend',()=>{dragged?.el.classList.remove('lifted');dragged=null;page.classList.remove('moving');unmark()})
+page.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.car')){e.preventDefault();e.target.click()}
+})
 page.addEventListener('contextmenu',e=>{
   const key=e.target.closest('.claim')?.dataset.claim
   if(!key||refining(key)||!claimsOf(key).some(c=>c.mine&&!c.done))return
@@ -611,34 +708,29 @@ function adjust(i,key,value,row,source){
   $('#save').hidden=!map.size
   $('#changed').textContent=`改了 ${map.size} 种`
 }
-/** 指向任务右侧某个产品或其中一份时，左侧备料改为只做它要用的量：大字箱数，小字精确数量；行数不变，用不到的材料变淡。 */
+/** 指着左侧某个产品或其中一份时，备料卡改为只做它要用的量，移开后恢复。自己领取的不用预览；窄屏卡片不在旁边，不预览。 */
+let stuffOf=null, kept=null
 function showStuff(good){
-  const list=(good||stuffOf)?.closest('.task')?.querySelector('.stuff[data-all]')
   stuffOf=good
-  if(!list)return
-  const only=good&&new Map(JSON.parse(good.dataset.need).map(([id,...v])=>[id,v]))
-  list.querySelector('dt').textContent=good?`只做 ${good.dataset.for}`:list.dataset.all
-  list.querySelectorAll('[data-mat]').forEach(e=>{
-    const [n,exact]=only?only.get(e.dataset.mat)||[0,0]:[+e.dataset.n,+e.dataset.exact]
-    e.querySelector('b').textContent=n?num(n)+' 箱':'—'
-    e.querySelector('i').textContent=n?num(exact):''
-    e.classList.toggle('low',byId.get(e.dataset.mat).total<n)
-    e.classList.toggle('off',!n)
-  })
+  if(kept){kept.el.innerHTML=kept.html;kept.el.style.minHeight='';kept=null}
+  const el=good&&$('.supplies')
+  if(!el||!matchMedia('(min-width:1181px)').matches)return
+  kept={el,html:el.innerHTML}
+  el.style.minHeight=el.offsetHeight+'px'
+  const list=JSON.parse(good.dataset.need).map(([id,n,exact])=>({i:byId.get(id),n,exact}))
+  el.innerHTML=`<h3>只做 ${esc(good.dataset.for)}<b>${num(sum(list,x=>x.n))} 箱</b></h3><ul>${list.map(({i,n,exact})=>`<li><div class="preview">${thing(i,'')}<b>${num(n)} 箱</b></div><p class="exact"><span class="${i.total<n?'warn':''}">现有 ${num(i.total)} 箱</span><span>${num(exact)}</span></p></li>`).join('')}</ul>`
 }
-let stuffOf=null
 const point=e=>{
-  const good=e.target.closest?.('[data-need]')||null
-  if(good===stuffOf)return
-  // 换到另一条任务时，先把原来那条恢复成全部。
-  if(stuffOf)showStuff(null)
-  if(good)showStuff(good)
+  const el=e.target.closest?.('[data-need]'), good=el&&!el.matches('.mine')?el:null
+  if(good!==stuffOf)showStuff(good)
 }
 page.addEventListener('pointerover',point)
 page.addEventListener('focusin',point)
 page.addEventListener('pointerleave',()=>{if(stuffOf)showStuff(null)})
 page.addEventListener('input',e=>{
   const t=e.target, d=t.dataset
+  // 表单内容随时记下，换优先级或选地图后重绘不会丢。
+  if(view.draft&&t.closest('.compose'))view.draft[t.name]=t.value
   if(d.edit&&pages[state.page])adjust(byId.get(d.edit),d.key,+t.value,t.closest('.need'),t)
 })
 page.addEventListener('focusin',e=>{if(e.target.dataset.edit)e.target.select()})
@@ -665,15 +757,19 @@ page.addEventListener('change',e=>{
   else return
   render()
 })
+function sendOrder(){
+  const {id,version,text,body,level,mark}=view.draft
+  return id?api('/tasks/'+id,'PUT',{text,body,level,mark,version}):api('/tasks','POST',{text,body,level,mark})
+}
 page.addEventListener('submit',e=>{
   const d=e.target.dataset
-  if(!('notice' in d)&&!('order' in d)&&!('guide' in d))return
+  if(!('order' in d)&&!('guide' in d))return
   e.preventDefault()
   const text=new FormData(e.target).get('text').trim()
   if('order' in d&&!text)return
   const button=e.target.querySelector('.solid')
   button.disabled=true
-  const send='guide' in d?api('/guides/frontline','PUT',{text,version:frontline?.version||0}):'notice' in d?api('/notice','PUT',{text,version:notice?.version||0}):api('/tasks','POST',{text,level:view.newPrio})
+  const send='guide' in d?api('/guides/'+d.guide,'PUT',{text,mark:view.draft.mark,version:view.draft.version}):sendOrder()
   send.then(async()=>{view.writing='';await load();render()}).catch(err=>{button.disabled=false;notify(err.message)})
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)closeItem()})

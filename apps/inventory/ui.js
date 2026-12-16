@@ -12,6 +12,12 @@ export const time = v => v ? new Date(v).toLocaleString('zh-CN',{
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false
 }) : '未记录'
 export const roles = {admin:'管理员', member:'普通成员'}
+/** 采集时间距现在多久，以及新旧程度：6 小时内、1 天内、3 天内、更久。 */
+export function age(at){
+  if(!at)return ['未采集','old']
+  const m=Math.floor((Date.now()-at)/6e4), h=Math.floor(m/60)
+  return [m<1?'刚刚':m<60?m+'m':h<24?h+'h':Math.floor(h/24)+'d',h<6?'recent':h<24?'':h<72?'aging':'old']
+}
 export const types = {Public:'公仓',Reserve:'储备',Private:'私有'}
 export const tiers = ['后勤','中转','前线','临时','其他']
 // 与后端 item_key、game-data normItemName 一致：去掉一个箱装后缀、修剪、小写、折叠弯引号。
@@ -79,6 +85,7 @@ export function signedOut(reason='') {
   $('#profile').textContent=''
   $('#workspace').hidden = true
   $('#gate').hidden = false
+  document.dispatchEvent(new Event('signed-out'))
   $('#login').reset()
   $('#auth-error').textContent = reason
 }

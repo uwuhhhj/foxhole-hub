@@ -2,12 +2,14 @@ import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foo
   mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
 import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
+import {miniOpen} from './mini.js'
 import {openBoard,refreshBoard,resetBoard,closeItem,isBoard} from './board.js'
 import {feedback} from './feedback.js'
 import {importStock} from './paste.js'
 import {guide} from './guide.js'
 import {items} from './items.js'
 import {devices} from './devices.js'
+import {aim} from './aim.js'
 import {setCustom} from './game.js'
 import {batchImport} from './batch.js'
 
@@ -184,7 +186,7 @@ async function archive(show){
 }
 const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
-const routes={list:warehouses,detail,feedback,archive,accounts,guide,items,devices}
+const routes={list:warehouses,detail,feedback,archive,accounts,guide,items,devices,aim}
 const adminOnly=['archive','accounts']
 let request=0, shown=''
 function navigate(name,id,{quiet=false,record=true}={}){
@@ -249,7 +251,7 @@ let beating=null
 async function beat(){
   clearTimeout(beating)
   if(!state.user)return
-  if(!document.hidden){
+  if(!document.hidden||miniOpen()){
     try{
       state.online=await api('/presence','POST')
       $('#online').hidden=false
@@ -269,7 +271,8 @@ const onlineList=()=>(state.online||[]).map(o=>`<div class="row"><span class="na
 $('#online').onclick=()=>modal('在线成员',`<div class="panel" id="online-list">${onlineList()}</div>`)
 // 静默刷新：看板页自行判断是否正在编辑；仓库管理页只在无弹窗、无筛选且停在顶部时刷新。
 async function refresh(){
-  if(isBoard(state.page))return refreshBoard()
+  if(miniOpen()||isBoard(state.page))await refreshBoard()
+  if(isBoard(state.page))return
   if(state.page!=='list'||dialog.open||state.editing||window.scrollY>80)return
   if(document.activeElement?.closest?.('#page input,#page select,#page textarea'))return
   if([...page.querySelectorAll('input[type=search]')].some(i=>i.value)||[...page.querySelectorAll('select')].some(s=>s.selectedIndex>0))return

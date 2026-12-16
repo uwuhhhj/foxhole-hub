@@ -56,7 +56,8 @@ const localIcon={MortarAmmo:'Mortar_Shell',MortarAmmoFL:'Mortar_Shell_Flare',Mor
 const iconOf=(id,i)=>localIcon[id]?`/game/calcicons/items/${localIcon[id]}.png`:i.icon?'/game/'+i.icon:''
 
 export const zones={front:'前线仓库',rear:'后勤仓库',other:'其他仓库'}
-const zoneOf={前线:'front',后勤:'rear',中转:'rear'}
+/** 地点标签决定仓库归哪一类，没列出的标签都归「其他」。 */
+export const zoneOf={前线:'front',后勤:'rear',中转:'rear'}
 // 地点以 HEX 区域开头；同一 HEX 有两处同类设施时才补城镇名。ports 是口头叫法。
 const ports={'Terminus 海港':'T港'}
 export const prios=['普通','一级','二级','三级']
@@ -68,13 +69,17 @@ export function carry(n){
   return n<=TRUCK?[truck]:n<=CAPACITY?[truck,box]:[box,truck]
 }
 
-export let warehouses=[], items=[], layers=[], orders=[], claims=[], notice=null, frontline=null
+export let warehouses=[], items=[], layers=[], orders=[], claims=[], guides={}
 export let byId=new Map()
 /** 取消勾选的仓库不计入汇总，只影响本人当前页面。 */
 export const skipped=new Set()
 let gameReady=null, signature=''
 
-const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json'),loadJson('recipes.json')]).then(([table,categories,recipes])=>{
+let regionOf=new Map()
+/** 地区官方代号对应的显示名。 */
+export const regionName=hex=>regionOf.get(hex)||hex.replace(/Hex$/,'')
+const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json'),loadJson('recipes.json'),loadJson('maps/index.json').catch(()=>null)]).then(([table,categories,recipes,maps])=>{
+  regionOf=new Map(Object.entries(maps?.regions||{}).map(([name,r])=>[r.hex,name]))
   sde=table
   sdeCats=categories
   recipeOf=new Map(recipes.items.map(r=>[r.item_id,r]))
@@ -83,7 +88,7 @@ const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json')
 }).catch(e=>{gameReady=null;throw e})
 
 export function reset(){
-  warehouses=[];items=[];layers=[];orders=[];claims=[];notice=null;frontline=null;byId=new Map();signature=''
+  warehouses=[];items=[];layers=[];orders=[];claims=[];guides={};byId=new Map();signature=''
   skipped.clear()
 }
 
@@ -94,14 +99,13 @@ const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n)
 
 /** 读取全部数据，返回内容是否有变化。 */
 export async function load(){
-  const [list,stock,levels,demand,posted,note,held,place]=await Promise.all([api('/inventory/warehouses'),api('/inventory/stock'),api('/inventory/priorities'),
-    api('/inventory/demand'),api('/tasks'),api('/notice'),api('/tasks/claims'),api('/guides/frontline'),games()])
+  const [list,stock,levels,demand,posted,held,refit,source]=await Promise.all([api('/inventory/warehouses'),api('/inventory/stock'),api('/inventory/priorities'),
+    api('/inventory/demand'),api('/tasks'),api('/tasks/claims'),api('/guides/frontline'),api('/guides/source'),games()])
   setClaims(held)
-  const next=JSON.stringify([list,stock,levels,demand,posted,note,place,customList()])
+  const next=JSON.stringify([list,stock,levels,demand,posted,refit,source,customList()])
   if(next===signature)return false
   signature=next
-  notice=note
-  frontline=place
+  guides={frontline:refit,source}
   orders=posted
   const open=list.filter(w=>w.status==='active'||w.status==='paused'), hex=w=>`${w.region} ${w.structure}`
   warehouses=open.map(w=>{
@@ -188,20 +192,27 @@ export const byPrio=(a,b)=>(a.prio||9)-(b.prio||9)
 const counted=zone=>warehouses.filter(w=>!skipped.has(w.id)&&w.zone===zone)
 export const placesIn=zone=>[...new Set(counted(zone).map(w=>w.short))].join('、')
 
-/** 装箱：先按优先级再按分类，同一地点的仓库合并装车，从存量最多的地点取货，每个集装箱装满 60 箱再开下一个。 */
+/** 装箱：先按优先级再按分类，同一地点的仓库合并装车，从存量最多的地点取货，每个集装箱装满 60 箱再开下一个。
+ *  打包的大件一箱占一节平板，和一个集装箱一样；未打包的不上火车，放在 loose。 */
 export function loading(){
   const rear=counted('rear'), loose=[]
   const origins=[...new Set(rear.map(w=>w.location_id))].map(id=>{const ws=rear.filter(w=>w.location_id===id);return {id,short:ws[0].short,ws,boxes:[]}})
-  const at=(o,i)=>o.ws.reduce((s,w)=>s+i.qty[w.id],0)
+  const at=(o,i,kind='qty')=>o.ws.reduce((s,w)=>s+(i[kind][w.id]||0),0)
   for(const i of items.filter(i=>i.ship).sort((a,b)=>byPrio(a,b)||a.index-b.index)){
-    if(bulky.has(i.cat)){loose.push(i);continue}
+    if(bulky.has(i.cat)){
+      let {crates,units}=haul(i)
+      for(const o of [...origins].sort((a,b)=>at(b,i,'crates')-at(a,i,'crates')))
+        for(let n=Math.min(crates,at(o,i,'crates'));n>0;n--,crates--)o.boxes.push({big:i,used:0,load:[]})
+      if(units)loose.push({i,n:units})
+      continue
+    }
     let left=i.ship
     for(const o of [...origins].sort((a,b)=>at(b,i)-at(a,i))){
       let rest=Math.min(left,at(o,i))
       left-=rest
       while(rest){
-        if(!o.boxes.length||o.boxes.at(-1).used===CAPACITY)o.boxes.push({used:0,load:[]})
-        const box=o.boxes.at(-1), n=Math.min(rest,CAPACITY-box.used)
+        if(!o.open||o.open.used===CAPACITY)o.boxes.push(o.open={used:0,load:[]})
+        const box=o.open, n=Math.min(rest,CAPACITY-box.used)
         box.load.push({i,n});box.used+=n;rest-=n
       }
     }
@@ -250,7 +261,7 @@ const queueCap={大工厂:[25,['small_arms','heavy_arms','heavy_ammunition','sup
 /** 普通工厂一单最多 4 箱。 */
 const ordersFor=(kind,i)=>kind==='大工厂'?partsLeft(kind,i).length:partsLeft(kind,i).reduce((s,p)=>s+Math.ceil(p.size/4),0)
 const lineOf=i=>recipeOf.get(i.id)?.itemCategory||''
-const line=tag=>({tag,name:lines.get(tag)?.name||'其他',icon:byId.get(tabs[lines.get(tag)?.cat])})
+const line=tag=>({tag,name:lines.get(tag)?.name||'其他',icon:byId.get(tabs[lines.get(tag)?.cat]),color:category(lines.get(tag)?.cat).color})
 /** 把一条任务的物品按工厂队列分组，次序同队列面板；不进工厂的任务只有一组，没有名称。 */
 export function byLine(kind,list){
   if(!factory(kind))return [{list}]
@@ -370,27 +381,26 @@ export function sources(i,n){
 
 /** 任务清单：同一优先级里，按 精炼、制造、改装 的先后排。运输另在运输页安排。 */
 export function tasks(){
-  const {short,full}=hub(), home=full?`${short}（${full}）`:short
+  const {short}=hub()
   const kinds=[
-    ['精炼厂',`到 ${short} 精炼材料`,`大家一起做，做多少都行，点一下让别人知道你在做。采集原料送进精炼厂，成品装箱后存入 ${home} 的后勤仓库。`],
-    ['大工厂','到大工厂下单',`地图上叫「大规模生产工厂」。每单 9 箱，大件 5 箱，每类一次只能下一单，越靠后的箱越省料。下单前先看队列满没满。做好后运回 ${home}。`],
-    ['普通工厂','用普通工厂生产',`地图上叫「工厂」。大工厂做不了这些，每类一次最多排 4 箱。下单前先看队列满没满。做好后存入 ${home}。`],
-    ['改装','到改装设施升级载具','先备好底车，开进玩家设施里改装。'],
-    ['其他来源','补充其他来源的物资','游戏数据里没有这些物品的配方，来源需要自行确认。']]
-  // 制造本身消耗的材料，不含在库存缺口里，提示给最先出现的精炼任务。
+    ['精炼厂','精炼材料',`采集原料送进精炼厂，做多少都行。做好装箱，存进 ${short} 的后勤仓库。`],
+    ['大工厂','到大工厂下单',`去「大规模生产工厂」，每单 9 箱，大件 5 箱。做好运回 ${short}。`],
+    ['普通工厂','到小工厂生产',`去「工厂」，大工厂做不了这些，每单最多 4 箱。做好运回 ${short}。`],
+    ['改装','到改装厂升级载具','先备好底车，开进改装厂里升级。'],
+    ['其他来源','补充其他来源的物资','这些物品没有配方，要从别的渠道拿。']]
+  // 制造本身要用掉的材料，扣掉库存里超出需求的部分，剩下的单独列成一条有余力再做的精炼任务。
   const used=new Map()
   for(const s of ['大工厂','普通工厂'])for(const {i,n} of workload(items.filter(i=>i.make&&i.source===s),s))add(used,i,n)
-  let told=false
+  const fuel=[...used].map(([i,n])=>({i,n:n-Math.max(0,i.net),need:[]})).filter(x=>x.n>0&&x.i.source==='精炼厂').sort((a,b)=>b.n-a.n)
   return [1,2,3].map(level=>{
     const here=i=>(i.prio===level)||(level===3&&!i.prio), list=[]
     const lack=items.filter(i=>i.make&&here(i)).sort((a,b)=>byPrio(a,b)||a.total/a.need-b.total/b.need)
     for(const [source,title,guide] of kinds){
       const l=lack.filter(i=>i.source===source)
       if(!l.length)continue
-      const extra=source==='精炼厂'&&!told?[...used].map(([i,n])=>({i,n})):[]
-      told||=extra.length>0
-      list.push({kind:source,extra,title,guide,go:'make',list:l.map(i=>({i,n:Math.max(0,i.make-doneOf(i)),need:factory(source)?workload([i],source):[]})),need:factory(source)?workload(l,source):[]})
+      list.push({kind:source,title,guide,go:'make',list:l.map(i=>({i,n:Math.max(0,i.make-doneOf(i)),need:factory(source)?workload([i],source):[]}))})
     }
+    if(level===3&&fuel.length)list.unshift({kind:'精炼厂',title:'给制造备材料',guide:`工厂的订单全部做完，还差这些材料。采集原料送进精炼厂，做多少都行，存进 ${short} 的后勤仓库。`,go:'make',list:fuel})
     return {level,orders:orders.filter(o=>o.level===level),list:list.map(t=>({...t,list:t.list.sort((a,b)=>!a.n-!b.n)}))}
   })
 }

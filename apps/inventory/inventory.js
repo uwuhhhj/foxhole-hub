@@ -1,5 +1,6 @@
 import {$, state, api, admin, dialog, modal, notify, title, foot, path, warehouse, esc,
-  options, types, statuses, status, place, time, empty, tierBadge} from './ui.js'
+  options, types, statuses, status, place, time, empty, tierBadge, age} from './ui.js'
+import {zoneOf} from './board-data.js'
 import {importStock, saveSnapshot, clockField} from './paste.js'
 import {batchImport} from './batch.js'
 import {icon, label, loadItems, loadJson, itemInfo, isCrate} from './game.js'
@@ -59,6 +60,8 @@ const guide=`<section class="panel hero"><h2>还没有仓库</h2><ol>
   <li>核对仓库和采集时间后确认，之后可在「库存」页查看。</li></ol>
   <button id="sample">载入示例文本</button></section>`
 
+/** 三类仓库：[地点标签, 这一类用来做什么]。 */
+const homes={front:['前线','算作前线库存，决定还要运多少'],rear:['后勤','运输和取料从这里出'],other:['其他','计入总库存，不算前线，也不从这里发运']}
 export async function warehouses(show,navigate){
   const [list,locs,maps,stockRows]=await Promise.all([api(path+(admin()?'?include_inactive=true':'')),
     api('/inventory/locations'),api('/inventory/map-notes'),api('/inventory/stock')])
@@ -72,16 +75,14 @@ export async function warehouses(show,navigate){
   const size=w=>{const v=sizes.get(w.id);return v?` · ${v.kinds} 种 · ${v.crates.toLocaleString()} 箱`:''}
   const active=list.filter(w=>w.status==='active'||w.status==='paused')
   const noteOf=new Map(maps.map(m=>[m.region,m]))
-  const tierSet=[...new Set(locs.map(l=>l.tier))].sort((a,b)=>a.localeCompare(b,'zh'))
   if(!show(title('WAREHOUSES','仓库管理',`${new Set(active.map(w=>w.location_id)).size} 个地点 · ${active.length} 个仓库计入库存`,
     `<button id="refresh">刷新</button><button id="csv">导出 CSV</button>${admin()?'<button id="xlsx">导出 Excel</button>':''}
     <button id="batch">批量导入</button><button class="primary" id="create">＋ 新建仓库</button>`)+
     `<div class="tools"><input type="search" id="query" placeholder="搜索地点、仓库或备注" aria-label="搜索">
-      <select aria-label="地点标签" id="tier"><option value="">全部标签</option>${options(tierSet.map(t=>[t,t]))}</select>
       <select aria-label="仓库状态" id="scope"><option value="open">正常及暂停</option>
       ${options(Object.entries(statuses).filter(([key])=>admin()||['active','paused'].includes(key)))}
       ${admin()?'<option value="all">全部状态</option>':''}</select>
-      <span class="muted" id="hint">点击仓库查看明细或导入库存</span></div><div id="locations"></div>`))return
+      </div><div id="locations"></div>`))return
   const reload=()=>navigate('list')
   $('#refresh').onclick=reload
   $('#create').onclick=()=>importStock(null,navigate)
@@ -95,46 +96,57 @@ export async function warehouses(show,navigate){
   $('#csv').onclick=exporting(false)
   if(admin())$('#xlsx').onclick=exporting(true)
   const places=()=>{
-    const query=$('#query').value.trim().toLowerCase(), mode=$('#scope').value, tier=$('#tier').value
+    const query=$('#query').value.trim().toLowerCase(), mode=$('#scope').value
     const byLoc=new Map(locs.map(l=>[l.id,{loc:l,rows:[]}]))
     for(const w of list){
       if(mode==='open' ? !active.includes(w) : mode!=='all' && w.status!==mode)continue
       byLoc.get(w.location_id)?.rows.push(w)
     }
-    const regions=new Map()
+    const groups={front:[],rear:[],other:[]}
     for(const {loc,rows} of byLoc.values()){
-      if(tier&&loc.tier!==tier)continue
       // 空地点只在默认视图向管理员显示，方便清理。
       if(!rows.length&&!(admin()&&mode==='open'&&!loc.warehouses))continue
-      const text=[loc.region,loc.town,loc.structure,loc.note,noteOf.get(loc.region)?.note,...rows.flatMap(w=>[w.name,w.note])].join(' ').toLowerCase()
-      if(!text.includes(query))continue
-      if(!regions.has(loc.region))regions.set(loc.region,[])
-      regions.get(loc.region).push({loc,rows})
+      const text=[loc.region,loc.town,loc.structure,loc.tier,loc.note,noteOf.get(loc.region)?.note,...rows.flatMap(w=>[w.name,w.note])].join(' ').toLowerCase()
+      if(text.includes(query))groups[zoneOf[loc.tier]||'other'].push({loc,rows})
     }
-    $('#locations').innerHTML=[...regions].sort((a,b)=>a[0].localeCompare(b[0],'zh')).map(([region,group])=>{
-      const m=noteOf.get(region)
-      return `<div class="region"><div class="bar plain"><h2>${esc(region)}</h2>
-        <button class="link" data-map="${esc(region)}">${m?'编辑地图备注':'＋ 地图备注'}</button></div>
-        ${m?`<p class="info">${esc(m.note)}<small> · ${esc(m.username||'旧站')} ${time(m.at)}</small></p>`:''}
-        ${group.map(({loc,rows})=>`<section class="panel">
-        <div class="bar"><div class="group"><h3>${esc(loc.town)} / ${esc(loc.structure)}</h3>${tierBadge(loc.tier)}<small>${rows.length} 个仓库</small></div>
-          <div class="group"><button class="link" data-loc-note="${esc(loc.id)}">备注</button>
-          ${admin()?`<button class="link" data-loc-edit="${esc(loc.id)}">编辑地点</button>
-          ${loc.warehouses?'':`<button class="link danger" data-loc-del="${esc(loc.id)}">删除</button>`}`:''}</div></div>
-        ${loc.note?`<div class="row note">${esc(loc.note)}</div>`:''}
-        ${rows.map(w=>`<button class="list-row" data-id="${esc(w.id)}">
-          <strong>${esc(w.name)}</strong><small>${types[w.access]||esc(w.access)}${size(w)}</small><span>${status(w.status)}</span>
-          <small title="${esc(w.note)}">${esc(w.note||'—')}</small><small>${time(w.observed_at)}</small><span>›</span>
-        </button>`).join('')||'<div class="row muted">没有仓库</div>'}</section>`).join('')}</div>`
-    }).join('')||(list.length?empty('暂无符合条件的仓库'):guide)
+    const line=w=>{
+      const seen=w.observed_at&&new Date(w.observed_at), [ago,tone]=age(seen), v=sizes.get(w.id)
+      return `<button class="store" data-id="${esc(w.id)}"><strong>${esc(w.name)}${w.status==='active'?'':status(w.status)}</strong><small>${types[w.access]||esc(w.access)}</small>
+        <small class="store-size">${v?`${v.kinds} 种，${v.crates.toLocaleString()} 箱`:'空'}</small><small class="seen ${tone}" title="${seen?'采集于 '+time(w.observed_at):'没有采集时间'}">${ago}</small>${w.note?`<small class="store-note">${esc(w.note)}</small>`:''}</button>`
+    }
+    const card=zone=>({loc,rows})=>{
+      const m=noteOf.get(loc.region), odd=admin()&&zone!=='front'&&rows.some(w=>w.name.includes('前线'))
+      return `<article class="site"><header><h3>${esc(loc.region)}<small>${esc(loc.town)} ${esc(loc.structure)}</small></h3>${admin()?
+        `<div class="sort-to" role="group" aria-label="归到哪一类">${Object.entries(homes).map(([z,[name]])=>`<button data-zone="${z}" data-loc="${esc(loc.id)}" aria-pressed="${z===zone}">${name}</button>`).join('')}</div>`:''}</header>
+        ${odd?'<p class="site-hint">仓库名里有「前线」，但没有算作前线库存。如果它在前线，点上面的「前线」。</p>':''}
+        ${m?`<p class="site-note">${esc(loc.region)}：${esc(m.note)}</p>`:''}${loc.note?`<p class="site-note">${esc(loc.note)}</p>`:''}
+        <div>${rows.map(line).join('')||'<p class="site-note">没有仓库</p>'}</div>
+        <footer>${homes[zone][0]===loc.tier?'':`<span>标签：${esc(loc.tier)}</span>`}<button data-loc-note="${esc(loc.id)}">地点备注</button><button data-map="${esc(loc.region)}">地图备注</button>${admin()?`<button data-loc-edit="${esc(loc.id)}">编辑地点</button>${loc.warehouses?'':`<button class="danger" data-loc-del="${esc(loc.id)}">删除</button>`}`:''}</footer></article>`
+    }
+    const shown=Object.entries(groups).filter(([,g])=>g.length||!query&&mode==='open'&&list.length)
+    $('#locations').innerHTML=shown.map(([z,g])=>{
+      const total=g.flatMap(x=>x.rows).reduce((s,w)=>s+(sizes.get(w.id)?.crates||0),0)
+      return `<section class="home-${z}"><h2>${homes[z][0]}仓库<small>${homes[z][1]}</small><span>${g.reduce((s,x)=>s+x.rows.length,0)} 个仓库，${total.toLocaleString()} 箱</span></h2>
+        <div class="sites">${g.map(card(z)).join('')||'<p class="site-note">还没有。</p>'}</div></section>`}).join('')||(list.length?empty('暂无符合条件的仓库'):guide)
   }
-  $('#scope').onchange=$('#tier').onchange=$('#query').oninput=places
+  // 改归类就是改地点标签，其余信息原样带回。
+  const sortTo=async(loc,zone)=>{
+    if((zoneOf[loc.tier]||'other')===zone)return
+    const {region,town,structure,version}=loc
+    try{
+      Object.assign(loc,await api('/inventory/locations/'+encodeURIComponent(loc.id),'PUT',{region,town,structure,tier:homes[zone][0],version}))
+      notify(`「${region} ${town}」已归到${homes[zone][0]}仓库。`)
+      places()
+    }catch(e){notify(e.message);reload()}
+  }
+  $('#scope').onchange=$('#query').oninput=places
   const locOf=id=>locs.find(l=>l.id===id)
   $('#locations').onclick=e=>{
-    const t=e.target.closest('[data-id],[data-map],[data-loc-note],[data-loc-edit],[data-loc-del]')
+    const t=e.target.closest('[data-id],[data-zone],[data-map],[data-loc-note],[data-loc-edit],[data-loc-del]')
     if(!t)return
     const d=t.dataset
     if(d.id)navigate('detail',d.id)
+    else if(d.zone)sortTo(locOf(d.loc),d.zone)
     else if(d.map!==undefined)mapNote(d.map,noteOf.get(d.map),reload)
     else if(d.locNote)locationNote(locOf(d.locNote),reload)
     else if(d.locEdit)editLocation(locOf(d.locEdit),reload)

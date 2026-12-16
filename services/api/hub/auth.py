@@ -89,27 +89,61 @@ class AccessChange(BaseModel):
     previous_member_id: str | None
 
 
+def revoke_devices(db, account_id):
+    db.execute(
+        "UPDATE devices SET revoked_at=now() WHERE account_id=%s AND revoked_at IS NULL",
+        (account_id,),
+    )
+
+
 def digest(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
-def current(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
+DEVICE_PREFIX = "fhd_"
+
+
+def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
+    """会话令牌或桌面设备令牌。每次请求读取账号当前角色，撤销和改权立即生效。"""
+    token = auth.credentials
     with connect() as db:
+        if token.startswith(DEVICE_PREFIX):
+            user = db.execute(
+                """SELECT a.id,username,game_name,role,member_id,d.id AS device_id FROM devices d
+   JOIN accounts a ON a.id=d.account_id WHERE d.digest=%s AND d.revoked_at IS NULL""",
+                (digest(token),),
+            ).fetchone()
+            if not user:
+                raise HTTPException(401, "device_invalid")
+            db.execute(
+                """UPDATE devices SET last_used_at=now() WHERE id=%s
+   AND (last_used_at IS NULL OR last_used_at<now()-interval '1 minute')""",
+                (user["device_id"],),
+            )
+            return {**user, "digest": None, "via_device": True}
         user = db.execute(
             """SELECT a.id,username,game_name,role,member_id,s.digest FROM sessions s
    JOIN accounts a ON a.id=s.account_id WHERE digest=%s AND expires>now()""",
-            (digest(auth.credentials),),
+            (digest(token),),
         ).fetchone()
         if not user:
             raise HTTPException(401, "session_invalid")
-        return user
+        return {**user, "device_id": None, "via_device": False}
+
+
+def current(user: Annotated[dict, Depends(principal)]):
+    # 默认只接受网页会话。设备令牌仅用于显式声明 DeviceUser 的库存接口。
+    if user["via_device"]:
+        raise HTTPException(403, "device_not_allowed")
+    return user
 
 
 User = Annotated[dict, Depends(current)]
+DeviceUser = Annotated[dict, Depends(principal)]
 
 
 @router.get("/me", response_model=Profile)
-def me(user: User):
+def me(user: DeviceUser):
     return user
 
 
@@ -185,6 +219,7 @@ def password(body: PasswordChange, user: User):
             (bcrypt.hashpw(raw, bcrypt.gensalt()).decode(), user["id"]),
         )
         db.execute("DELETE FROM sessions WHERE account_id=%s", (user["id"],))
+        revoke_devices(db, user["id"])
         db.execute(
             "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,'password')",
             (user["id"], user["id"]),
@@ -239,6 +274,7 @@ def access(username: str, body: AccessChange, user: User):
             raise HTTPException(409, "member_taken") from None
         if body.role != target["role"]:
             db.execute("DELETE FROM sessions WHERE account_id=%s", (target["id"],))
+            revoke_devices(db, target["id"])
         db.execute(
             "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
             (user["id"], target["id"], "access:" + body.role),

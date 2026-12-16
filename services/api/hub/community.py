@@ -58,6 +58,39 @@ def set_notice(body: NoticeChange, user: User):
         return db.execute(NOTICE).fetchone()
 
 
+# 前线厂说明：告诉成员改装载具去哪里、怎么做。
+Guide = Literal["frontline"]
+GUIDE = """SELECT g.text,g.version,g.at,a.game_name AS author
+ FROM site_guides g JOIN accounts a ON a.id=g.actor WHERE g.key=%s"""
+
+
+@router.get("/guides/{key}", response_model=Notice | None)
+def guide(key: Guide, user: User):
+    with connect() as db:
+        return db.execute(GUIDE, (key,)).fetchone()
+
+
+@router.put("/guides/{key}", response_model=Notice | None)
+def set_guide(key: Guide, body: NoticeChange, user: User):
+    """version 为 0 表示当前没有说明。内容留空即撤下。"""
+    admin(user)
+    with connect() as db:
+        db.execute("LOCK TABLE site_guides IN EXCLUSIVE MODE")
+        row = db.execute("SELECT version FROM site_guides WHERE key=%s", (key,)).fetchone()
+        if (row["version"] if row else 0) != body.version:
+            raise HTTPException(409, "version_conflict")
+        if not body.text.strip():
+            db.execute("DELETE FROM site_guides WHERE key=%s", (key,))
+            return None
+        db.execute(
+            """INSERT INTO site_guides(key,text,actor) VALUES(%s,%s,%s)
+               ON CONFLICT(key) DO UPDATE SET text=excluded.text,actor=excluded.actor,at=now(),
+               version=site_guides.version+1""",
+            (key, body.text, user["id"]),
+        )
+        return db.execute(GUIDE, (key,)).fetchone()
+
+
 Kind = Literal["bug", "idea", "other"]
 
 

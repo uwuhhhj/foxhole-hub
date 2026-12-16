@@ -5,13 +5,13 @@ import {prepare, check, report} from './validate.js'
 export const clockField=(value='')=>`<label>采集时间（本地）
   <input name="clock" type="datetime-local" required step="1" value="${esc(value)}"></label>`
 
-export async function saveSnapshot(w,sections,clock,navigate,identity,changes){
+export async function saveSnapshot(w,sections,clock,navigate,identity,changes,position){
   const allZero=!sections.some(s=>s.rows.some(r=>r.qty>0))
   const name=w?.name||identity.name
   const prompt=allZero?`确认「${name}」整仓库存为零？此操作会保存全零快照。`:
     (identity?`确认新建「${name}」并写入库存？`:`确认提交「${name}」的 ${changes} 行改动？`)
   if(!confirm(prompt))return
-  const body={observed_at:new Date(clock).toISOString(),sections,complete:true,confirm_empty:allZero}
+  const body={observed_at:new Date(clock).toISOString(),sections,complete:true,confirm_empty:allZero,...(position?{position}:{})}
   const resync=w?.status==='paused'
   const saved=w?await api(warehouse(w.id)+(resync?'/resync':'/snapshot'),resync?'POST':'PUT',{...body,version:w.version}):
     await api(path,'POST',{...identity,...body})
@@ -59,7 +59,9 @@ export function importStock(w,navigate,text=''){
       if(!result)throw Error('请先解析库存。')
       const {region,town,structure,name,access,note,clock,tier}=values
       const info=w?null:{region,town,structure,name,access,note,...(tier?{tier}:{})}
-      await saveSnapshot(w,result.sections,clock,navigate,info,result.changed+result.added)
+      await saveSnapshot(w,result.sections,clock,navigate,info,result.changed+result.added,
+        // 表头和目标是同一地点时，才用表头坐标更新地点位置。
+        ['region','town','structure'].every(k=>String(result.header?.[k]).toLowerCase()===String((w||info)[k]).toLowerCase())?result.header.position:null)
     },true)
   const form=dialog.querySelector('form'),fields=form.elements, review=$('#review')
   const err=form.querySelector('.error'), save=form.querySelector('[type=submit]')

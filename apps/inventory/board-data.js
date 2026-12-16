@@ -1,12 +1,13 @@
 // 看板数据：仓库、库存、优先级、需求、任务和领取读接口，物品分类与配方读 /game/。算法只在这里，页面在 board.js。
 import {api, itemKey as nameKey} from './ui.js'
-import {loadItems, loadJson, itemInfo, baseName, isCrate, customList} from './game.js'
+import {namesOf,loadItems, loadJson, itemInfo, baseName, isCrate, customList} from './game.js'
 import {nicks} from './nicks.js'
 
-let sde={}, sdeCats={categories:{}}, craft=new Map(), recipeOf=new Map()
+let sde={}, sdeCats={categories:{}}, craft=new Map(), recipeOf=new Map(), lines=new Map()
 
-// 游戏数据的「可运输建筑」和「载具」太宽，这里拆出坐地武器、推行火炮、改装载具和飞机。
-const special={Emplaced:{zh:'坐地武器',color:'#a9b665'},FieldGun:{zh:'推行火炮',color:'#c7a86a'},Modified:{zh:'改装载具',color:'#b7d060'},
+// 游戏数据的「可运输建筑」和「载具」太宽，这里拆出推推（推行火炮和坐地武器）、改装载具和飞机。
+const special={FieldGun:{zh:'推推',color:'#c7a86a'},Modified:{zh:'改装载具',color:'#b7d060'},
+  Packed:{zh:'打包载具',color:'#d08a4a'},PackedStructures:{zh:'打包建筑',color:'#4f8fa0'},
   Aircraft:{zh:'飞机与部件',color:'#8fb3c9'},Structures:{zh:'集装箱与部件',color:'#5fbfa4'},Other:{zh:'未收录物品',color:'#8a948f'}}
 export const category=c=>special[c]||sdeCats.categories[c]||special.Other
 
@@ -16,13 +17,38 @@ const bases=[[/^ArmoredCar/,'ArmoredCarC'],[/^HalfTrack/,'HalfTrackC'],[/^LightT
   [/^Truck(Mobility|Multi|Offensive)C/,'TruckC'],[/^AmbulanceFlameC/,'AmbulanceC'],[/^LandingCraftOffensiveC/,'LandingCraftC'],[/^MortarTankC/,'']]
 const baseOf=id=>craft.has(id)?undefined:bases.find(([re])=>re.test(id))?.[1]
 // 三栏安排：高度接近，物品位置固定，便于形成记忆。
-export const columns=[['Resource','SmallArms','Uniforms'],['HeavyArms','HeavyAmmo','Emplaced','FieldGun'],['Utility','Medical','Vehicles','Modified','Structures','Aircraft','Other']]
+export const columns=[['Resource','SmallArms','Uniforms'],['HeavyArms','HeavyAmmo','FieldGun','Packed','PackedStructures'],['Utility','Medical','Vehicles','Modified','Structures','Aircraft','Other']]
 export const cats=columns.flat()
+// 横排分类栏的次序参照游戏内仓储区，图标取该类的代表物品。
+export const tabs={SmallArms:'AssaultRifleC',HeavyArms:'Mortar',HeavyAmmo:'LightArtilleryAmmo',Utility:'WorkWrench',Medical:'FirstAidKit',Resource:'Cloth',Uniforms:'SoldierUniformC',
+  Vehicles:'TruckC',Modified:'LightTankFlameC',FieldGun:'LargeFieldLightArtilleryC',Packed:'TruckC',Aircraft:'AircraftFighterC',Structures:'ShippingContainer',PackedStructures:'ShippingContainer',Other:''}
+/** 打包状态的大件单独成类，只在库存页出现：同一物品，未打包的算件、打包的算箱。 */
+export const packedOf=i=>!bulky.has(i.cat)?'':i.cat==='Structures'?'PackedStructures':'Packed'
+export const isPacked=c=>c==='Packed'||c==='PackedStructures'
 /** 不能装进集装箱、按件计的大件。 */
-export const bulky=new Set(['Emplaced','FieldGun','Vehicles','Modified','Structures','Aircraft'])
+export const bulky=new Set(['FieldGun','Vehicles','Modified','Structures','Aircraft'])
 function catOf(id,i){
-  const c=id.startsWith('Emplaced')?'Emplaced':/^(Large)?Field/.test(id)?'FieldGun':/^Aircraft|^Tulka/.test(id)?'Aircraft':baseOf(id)!==undefined?'Modified':i.category
+  const c=/^(Large)?Field|^Emplaced/.test(id)?'FieldGun':/^Aircraft(?!Ammo)|^Tulka/.test(id)?'Aircraft':baseOf(id)!==undefined?'Modified':i.category
   return cats.includes(c)?c:'Other'
+}
+// 游戏数据没有更细的分类，这里按物品代号分出小类，顺序即显示顺序。没有列出的大类不细分。
+const vehicleKinds=[['坦克',/Tank/],['装甲车',/^(ArmoredCar|HalfTrack)/],['侦察摩托',/^(ScoutVehicle|Motorcycle)/],['卡车',/Truck|^(Ambulance|Bus|Trailer)/],
+  ['工程车辆',/^(Construction|Crane|Harvester)/],['船只',/boat|barge|freighter|landingcraft|trawler|submarine/i]]
+const kinds={
+  SmallArms:[['子弹',/^(AssaultRifle|MG|Pistol|Revolver|Rifle|SMG|Shotgun)Ammo$/],['枪械',/Rifle|MG|Pistol|Revolver|Shotgun/],['投掷物',/Grenade|GreenAsh|DepthCharge/]],
+  HeavyArms:[['弹药',/Ammo|LaunchedGrenade/],['投掷物',/^HEGrenade|StickyBomb/],['武器',/^ATR|^ISG|^MG|FlameTorch|Launcher|Mortar/]],
+  HeavyAmmo:[['坦克炮弹',/^(AT|ATLarge|BattleTank|LightTank)Ammo$/],['火炮炮弹',/Artillery|^MortarTank/],['火箭弹',/Rocket/],['防空航空',/^(LightAA|AA|Aircraft|Bomber|DiveBomber)Ammo$/],['水上弹药',/DepthCharge|Torpedo|^(Surface)?Water/]],
+  Utility:[['爆破地雷',/^Explosive|SatchelCharge|Mine$/],['工具',/Shovel|Hammer|Wrench|WaterBucket|Binoculars|ListeningKit/],['穿戴装备',/Mask|Backpack|^Radio/],['近战武器',/Bayonet|^Sword/],['建造材料',/Materials$/],['架设物',/Tripod|TC?$/]],
+  Resource:[['基础物资',/^(Cloth|Wood|Explosive|HeavyExplosive|MaintenanceSupplies|RareMetal|GroundMaterials|RelicMaterials)$/],['燃料液体',/Oil|^(Diesel|Petrol|Water)$/],['设施材料',/^(Facility|Pipe|Aluminum|Copper|Iron)|建筑部件/]],
+  FieldGun:[['推行火炮',/Field/],['坐地武器',/^Emplaced/]],
+  Vehicles:vehicleKinds,Modified:vehicleKinds,Structures:[['集装箱',/Container|Platform/],['部件',/Part/]],Aircraft:[['飞机',/^(?!AircraftPart)/],['部件',/^AircraftPart/]]
+}
+/** 小类的 [名称, 次序]，不细分的大类返回空名称。 */
+export function kindOf(i){
+  const list=kinds[i.cat]
+  if(!list)return ['',0]
+  const k=list.findIndex(([,re])=>re.test(i.id))
+  return k<0?['其他',list.length]:[list[k][0],k]
 }
 const refined=new Set(['Cloth','Wood','Explosive','HeavyExplosive'])
 const sourceOf=id=>baseOf(id)!==undefined?'改装':refined.has(id)?'精炼厂':craft.get(id)?.includes('mpf')?'大工厂':craft.has(id)?'普通工厂':'其他来源'
@@ -35,9 +61,14 @@ const zoneOf={前线:'front',后勤:'rear',中转:'rear'}
 const ports={'Terminus 海港':'T港'}
 export const prios=['普通','一级','二级','三级']
 export const states={make:'缺货',ship:'待运前线'}
-export const CAPACITY=60
+export const CAPACITY=60, TRUCK=15
+/** 一批箱子怎么运，返回可选的运法，合适的在前：卡车一趟 15 箱，集装箱 60 箱。 */
+export function carry(n){
+  const truck={id:'TruckC',name:'卡车',n:Math.ceil(n/TRUCK),of:TRUCK}, box={id:'ShippingContainer',name:'集装箱',n:Math.ceil(n/CAPACITY),of:CAPACITY}
+  return n<=TRUCK?[truck]:n<=CAPACITY?[truck,box]:[box,truck]
+}
 
-export let warehouses=[], items=[], layers=[], orders=[], claims=[], notice=null
+export let warehouses=[], items=[], layers=[], orders=[], claims=[], notice=null, frontline=null
 export let byId=new Map()
 /** 取消勾选的仓库不计入汇总，只影响本人当前页面。 */
 export const skipped=new Set()
@@ -47,28 +78,30 @@ const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json')
   sde=table
   sdeCats=categories
   recipeOf=new Map(recipes.items.map(r=>[r.item_id,r]))
+  lines=new Map(recipes.categories.map(c=>[c.tag,c]))
   craft=new Map(recipes.items.map(r=>[r.item_id,r.craftLocation]))
 }).catch(e=>{gameReady=null;throw e})
 
 export function reset(){
-  warehouses=[];items=[];layers=[];orders=[];claims=[];notice=null;byId=new Map();signature=''
+  warehouses=[];items=[];layers=[];orders=[];claims=[];notice=null;frontline=null;byId=new Map();signature=''
   skipped.clear()
 }
 
 const keyOf=name=>itemInfo(name).id||baseName(name)
 // 普通物品按箱计。大件按件计：未装箱的件数加上箱数乘每箱件数（游戏数据里缺省每箱 3 件）。
-const perCrate=id=>recipeOf.get(id)?.numberProduced||3
+export const perCrate=id=>recipeOf.get(id)?.numberProduced||3
 const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n)
 
 /** 读取全部数据，返回内容是否有变化。 */
 export async function load(){
-  const [list,stock,levels,demand,posted,note,held]=await Promise.all([api('/inventory/warehouses'),api('/inventory/stock'),api('/inventory/priorities'),
-    api('/inventory/demand'),api('/tasks'),api('/notice'),api('/tasks/claims'),games()])
+  const [list,stock,levels,demand,posted,note,held,place]=await Promise.all([api('/inventory/warehouses'),api('/inventory/stock'),api('/inventory/priorities'),
+    api('/inventory/demand'),api('/tasks'),api('/notice'),api('/tasks/claims'),api('/guides/frontline'),games()])
   setClaims(held)
-  const next=JSON.stringify([list,stock,levels,demand,posted,note,customList()])
+  const next=JSON.stringify([list,stock,levels,demand,posted,note,place,customList()])
   if(next===signature)return false
   signature=next
   notice=note
+  frontline=place
   orders=posted
   const open=list.filter(w=>w.status==='active'||w.status==='paused'), hex=w=>`${w.region} ${w.structure}`
   warehouses=open.map(w=>{
@@ -107,6 +140,8 @@ export async function load(){
     return {id,cat,name,nick:mine?.name?'':nicks[id]||'',raw:i.names.display,keys:keys.get(id)||[],base:baseOf(id)||'',icon:mine?.icon||iconOf(id,i),
       combat:i.combat_vehicle?0:1,source:sourceOf(id),
       qty:Object.fromEntries(warehouses.map(w=>[w.id,big?get(crates,w)*perCrate(id)+get(loose,w):cat==='Other'?get(crates,w)+get(loose,w):get(crates,w)])),
+      // 大件的两种状态分开保存；qty 是折算成件的合计，用来和需求比较。
+      crates:big?Object.fromEntries(warehouses.map(w=>[w.id,get(crates,w)])):{},units:big?Object.fromEntries(warehouses.map(w=>[w.id,get(loose,w)])):{},
       // 普通物品的散装不并入箱数，只在详情里列出。
       loose:big||cat==='Other'?0:warehouses.reduce((s,w)=>s+get(loose,w),0)}
   }).sort((a,b)=>cats.indexOf(a.cat)-cats.indexOf(b.cat)||!base.get(a.id)?.need-!base.get(b.id)?.need||a.combat-b.combat||total(b)-total(a)||a.name.localeCompare(b.name,'zh'))
@@ -120,6 +155,16 @@ export const applied=()=>layers.filter(l=>l.enabled)
 /** 把几套需求累加：数量相加，优先级取最高的一级。 */
 export const combine=list=>list.reduce((s,v)=>v?{need:s.need+v.need,front:s.front+v.front,prio:Math.min(s.prio||9,v.prio||9)%9}:s,{need:0,front:0,prio:0})
 
+/** 某一范围内的数量：kind 为 qty、crates（打包箱数）或 units（未打包件数），place 为仓库、区域或空（全部）。 */
+export const countIn=(i,kind,place='')=>warehouses.reduce((s,w)=>s+((place===w.id||!skipped.has(w.id)&&(!place||w.zone===place))&&i[kind][w.id]||0),0)
+/** 大件怎么运：优先整箱运打包的，余下用未打包的补，不够再多带一箱。 */
+export function haul(i){
+  const per=perCrate(i.id)
+  let crates=Math.min(countIn(i,'crates','rear'),Math.floor(i.ship/per)), units=i.ship-crates*per
+  if(units>countIn(i,'units','rear')){crates++;units=0}
+  return {crates,units}
+}
+
 /** 由计入汇总的仓库和已启用的模板算出差额和状态；任何一项变化后重新调用。 */
 export function recalc(){
   const on=applied()
@@ -128,6 +173,7 @@ export function recalc(){
     i.need=t.need;i.frontNeed=t.front;i.prio=t.prio
     for(const z in zones)i[z]=warehouses.reduce((s,w)=>s+(!skipped.has(w.id)&&w.zone===z?i.qty[w.id]:0),0)
     i.total=i.front+i.rear+i.other
+    i.packs=countIn(i,'crates');i.singles=countIn(i,'units')
     i.net=i.total-i.need
     i.make=Math.max(0,-i.net)
     i.frontGap=Math.max(0,i.frontNeed-i.front)
@@ -165,31 +211,131 @@ export function loading(){
 
 /** 材料：配方字段 → 物品 id、每箱数量。 */
 const mats={bmat:['Cloth',100],rmat:['Wood',20],emat:['Explosive',40],hemat:['HeavyExplosive',30]}
-const crateCount=i=>bulky.has(i.cat)?Math.ceil(i.make/perCrate(i.id)):i.make
-/** 大工厂第 1 到 5 单依次为原价的 90% 到 50%，之后都是 50%；每次排满一队再开下一队。 */
-function workload(list,mpf){
-  const need={}
-  for(const i of list){
-    const n=crateCount(i), max=bulky.has(i.cat)?5:9
-    for(const [m,cost] of Object.entries(recipeOf.get(i.id)?.cost||{}))
-      for(let k=0;k<n;k++)need[m]=(need[m]||0)+(mpf?Math.floor(cost*(10-Math.min(k%max+1,5))/10):cost)
+const factory=kind=>kind.endsWith('工厂')
+/** 一份（大工厂就是一单）的材料精确数量。大工厂单内第 1 到 5 箱依次为原价的 90% 到 50%，之后都是 50%。 */
+function costOf(i,crates,kind){
+  const out={}
+  for(const [m,cost] of Object.entries(recipeOf.get(i.id)?.cost||{})){
+    if(!mats[m])continue
+    out[m]=0
+    for(let k=1;k<=crates;k++)out[m]+=kind==='大工厂'?Math.floor(cost*(10-Math.min(k,5))/10):cost
   }
-  return Object.entries(need).filter(([m])=>mats[m]&&byId.has(mats[m][0])).map(([m,v])=>({i:byId.get(mats[m][0]),n:Math.ceil(v/mats[m][1])}))
+  return out
+}
+const toCrates=cost=>Object.entries(cost).filter(([m])=>byId.has(mats[m][0])).map(([m,exact])=>({i:byId.get(mats[m][0]),exact,n:Math.ceil(exact/mats[m][1])}))
+/** 一份的备料，n 为箱数，exact 为精确数量。 */
+export const partNeed=(kind,i,size)=>factory(kind)?toCrates(costOf(i,size,kind)):[]
+/** 一批物品全部做完的备料，按实际要下的单累计。 */
+function workload(list,kind){
+  const need={}
+  for(const i of list)for(const {size} of partsLeft(kind,i))
+    for(const [m,n] of Object.entries(costOf(i,size,kind)))need[m]=(need[m]||0)+n
+  return toCrates(need)
 }
 
-/** 把一种物品的量拆成一个人能接的小份：先按整集装箱 60 箱，余下按 10 箱。大工厂按一次能排满的队列（9 箱）拆，大件按件拆。 */
+/** 把一种物品的量拆成一个人能接的小份。
+ *  大工厂按整单：物品 9 箱、大件 5 箱，末尾不足一单也按一整单。小工厂一单 4 箱，末尾不足也进到 4 箱，再按 8 箱一份拆，余下 4 箱单独一份。
+ *  工厂的份数都按箱，大件先折算成箱。其余大件按件，普通物资按 60、10 箱。 */
 export function split(kind,i,n){
-  const big=bulky.has(i.cat), sizes=kind==='大工厂'?[big?5*perCrate(i.id):9]:big?[kind==='ship'?5:1]:[CAPACITY,10], out=[]
-  for(const size of sizes)while(n>=size){out.push(size);n-=size}
+  const big=bulky.has(i.cat), out=[]
+  if(factory(kind)&&big)n=Math.ceil(n/perCrate(i.id))
+  if(kind==='大工厂'){const full=big?5:9;return Array(Math.ceil(n/full)).fill(full)}
+  if(kind==='普通工厂')n=Math.ceil(n/4)*4
+  for(const size of kind==='普通工厂'?[8,4]:big?[1]:[CAPACITY,10])while(n>=size){out.push(size);n-=size}
   return n?[...out,n]:out
 }
 
-/** 领取由服务器保存，同一份可以有多人，60 分钟后失效。剩余时间以服务器为准。 */
+// 工厂按分类排队，每类的单数有上限，次序同游戏内的队列面板。
+const queueCap={大工厂:[25,['small_arms','heavy_arms','heavy_ammunition','supplies','uniforms','vehicles','shipables']],
+  普通工厂:[6,['small_arms','heavy_arms','heavy_ammunition','utilities','supplies','medical','uniforms']]}
+/** 普通工厂一单最多 4 箱。 */
+const ordersFor=(kind,i)=>kind==='大工厂'?partsLeft(kind,i).length:partsLeft(kind,i).reduce((s,p)=>s+p.size/4,0)
+const lineOf=i=>recipeOf.get(i.id)?.itemCategory||''
+const line=tag=>({tag,name:lines.get(tag)?.name||'其他',icon:byId.get(tabs[lines.get(tag)?.cat])})
+/** 把一条任务的物品按工厂队列分组，次序同队列面板；不进工厂的任务只有一组，没有名称。 */
+export function byLine(kind,list){
+  if(!factory(kind))return [{list}]
+  const groups=new Map()
+  for(const x of list){const tag=lineOf(x.i);groups.set(tag,[...(groups.get(tag)||[]),x])}
+  const rank=t=>{const k=queueCap[kind][1].indexOf(t);return k<0?99:k}
+  return [...groups].sort((a,b)=>rank(a[0])-rank(b[0])).map(([tag,l])=>({...line(tag),list:l,orders:l.reduce((s,x)=>s+ordersFor(kind,x.i),0)}))
+}
+/** 一些物品要排的队列，供下单前提醒；游戏不公开队列的实时占用，只能让玩家自己看。 */
+export const linesOf=(kind,list)=>({cap:queueCap[kind][0],lines:byLine(kind,list.map(i=>({i})))})
+
+/** 领取由服务器保存，同一份可以有多人。60 分钟到时没取消就转为完成，完成标记再保留 keeps 秒，或到库存变化为止。 */
 function setClaims(list){claims=list.map(c=>({...c,until:Date.now()+c.seconds*1e3}))}
-export const claimsOf=key=>claims.filter(c=>c.key===key&&c.until>Date.now())
+/** 还有效的领取和完成标记。两次刷新之间到时的，先在本地转为完成。 */
+export function held(){
+  const now=Date.now()
+  for(const c of claims)if(!c.done&&c.until<=now){c.done=true;c.until+=c.keeps*1e3}
+  return claims.filter(c=>c.until>now)
+}
+export const claimsOf=key=>held().filter(c=>c.key===key)
+/** 还没完成的份数，k 为序号。份数始终按库存算出的缺口编号，完成后留在原位。 */
+export function partsLeft(kind,i){
+  const done=new Set(held().filter(c=>c.done).map(c=>c.key))
+  return split(kind,i,i.make).map((size,k)=>({size,k})).filter(p=>!done.has(`${kind}:${i.id}:${p.k}`))
+}
+/** 已完成、等库存更新的数量，单位同缺口：大件为件，其余为箱。 */
+export function doneOf(i){
+  const keys=new Set(held().filter(c=>c.done).map(c=>c.key))
+  return [...keys].flatMap(partsOf).filter(p=>p.i===i).reduce((s,p)=>s+p.size*(bulky.has(i.cat)&&factory(p.kind)?perCrate(i.id):1),0)
+}
 export const minutesLeft=c=>Math.max(1,Math.ceil((c.until-Date.now())/6e4))
-export async function toggleClaim(key){
-  setClaims(await api('/tasks/claims','POST',{key,claimed:!claimsOf(key).some(c=>c.mine)}))
+/** 领取、标记完成（done）或取消。领取时附上物品名，服务器据此判断库存有没有变。 */
+export async function setClaim(key,claimed,done=false){
+  const names=claimed&&!done?[...new Set(partsOf(key).flatMap(p=>namesOf(p.i.id)))]:[]
+  setClaims(await api('/tasks/claims','POST',{key,claimed,done,items:names}))
+}
+
+// 精炼一箱材料要用的原料：废料 2 换 1 基础材料、5 换 1 爆炸火药，零件 20 换 1 精炼材料，硫磺 5 换 1 重型爆炸火药。
+const raws={Cloth:['废料',200],Wood:['零件',400],Explosive:['废料',200],HeavyExplosive:['硫磺',150]}
+/** 精炼若干箱要用的原料 [名称, 数量]；不是精炼材料时为空。 */
+export const rawOf=(i,n)=>raws[i.id]&&[raws[i.id][0],raws[i.id][1]*n]
+/** 任何时候都用得上的两份活，没领任务时推荐。每项是 [物品, 箱数]；领取键为 kit:名称:序号，每人各做一份。 */
+export const kits={refine:{name:'精炼一车基础材料',kind:'精炼厂',list:[['Cloth',15]]},
+  medical:{name:'医疗四件套和士兵补给',kind:'普通工厂',list:[['Bandages',1],['FirstAidKit',1],['TraumaKit',1],['BloodPlasma',1],['SoldierSupplies',4]]}}
+/** 一份现成的活：下一个空闲的领取键，和正在做的人。 */
+export function kitState(k){
+  const got=held().filter(c=>c.key.startsWith(`kit:${k}:`)), used=new Set(got.map(c=>c.key))
+  let n=0
+  while(used.has(`kit:${k}:${n}`))n++
+  return {key:`kit:${k}:${n}`,doing:got.filter(c=>!c.done)}
+}
+export const kitParts=k=>kits[k].list.filter(([id])=>byId.has(id)).map(([id,size])=>({i:byId.get(id),size}))
+/** 一份现成的活要用的材料。 */
+export function kitNeed(k){
+  const need={}
+  for(const {i,size} of kitParts(k))for(const [m,n] of Object.entries(costOf(i,size,kits[k].kind)))need[m]=(need[m]||0)+n
+  return toCrates(need)
+}
+/** 领取键对应的内容。缺口变小后，序号靠后的份数可能已经不存在。 */
+export function partsOf(key){
+  const a=key.indexOf(':'), b=key.lastIndexOf(':'), kind=key.slice(0,a), kit=kits[key.split(':')[1]]
+  if(kind==='kit')return kit?kitParts(key.split(':')[1]).map(p=>({...p,kind:kit.kind})):[]
+  const i=byId.get(key.slice(a+1,b)), size=a!==b&&i&&kind!=='ship'&&split(kind,i,i.make)[+key.slice(b+1)]
+  return size?[{kind,i,size}]:[]
+}
+/** 自己领取的任务要用的材料。大工厂每份领取算一单，减免只在单内累计。 */
+export function plan(){
+  const rows=new Map(), total=new Map(), raw=new Map(), queue=new Map()
+  for(const {kind,i,size} of held().filter(c=>c.mine&&!c.done).flatMap(c=>partsOf(c.key))){
+    const id=kind+':'+i.id, row=rows.get(id)||{kind,i,n:0,orders:[],cost:new Map(),saved:new Map(),raw:raws[i.id]}
+    rows.set(id,row)
+    const recipe=recipeOf.get(i.id)
+    row.n+=size;row.orders.push(size)
+    if(kind==='精炼厂'&&row.raw)add(raw,row.raw[0],row.raw[1]*size)
+    if(!factory(kind)||!recipe)continue
+    if(kind==='大工厂')queue.set(recipe.itemCategory,[...(queue.get(recipe.itemCategory)||[]),i])
+    for(const [m,used] of Object.entries(costOf(i,size,kind))){
+      add(row.cost,m,used);add(row.saved,m,recipe.cost[m]*size-used);add(total,m,used)
+    }
+  }
+  return {rows:[...rows.values()],raw:[...raw],
+    // 每人每个分类同时只能下一单。
+    crowded:[...queue.values()].filter(l=>l.length>1).map(l=>({name:line(lineOf(l[0])).name,n:l.length})),
+    mats:[...total].map(([m,n])=>({i:byId.get(mats[m][0]),n,crates:Math.ceil(n/mats[m][1])}))}
 }
 
 /** 保存一套模板。version 是开始编辑时的版本，其他人先改过会返回冲突。 */
@@ -205,20 +351,34 @@ export async function saveLayer(layer,{version=layer.version,name=layer.name,ena
   return saved
 }
 
-/** 任务清单：同一优先级里，按 精炼、制造、改装、运输 的先后排。 */
+/** 东西最多的后勤地点，做好的物资都送回这里。short 是口头叫法，full 是完整地名。 */
+export function hub(){
+  const rear=counted('rear'), size=id=>rear.filter(w=>w.location_id===id).reduce((s,w)=>s+items.reduce((t,i)=>t+i.qty[w.id],0),0)
+  const w=[...rear].sort((a,b)=>size(b.location_id)-size(a.location_id))[0]
+  return w?{w,short:w.short,full:`${w.region} · ${w.town} ${w.structure}`}:{short:'后勤仓库',full:''}
+}
+/** 到哪些仓库取料：先后勤，再其他，存得多的在前；不动前线仓库和别人的私有仓库。 */
+export function sources(i,n){
+  const from=[], order={rear:0,other:1}
+  for(const w of warehouses.filter(w=>w.zone in order&&w.access!=='Private'&&!skipped.has(w.id)&&i.qty[w.id]>0).sort((a,b)=>order[a.zone]-order[b.zone]||i.qty[b.id]-i.qty[a.id])){
+    if(n<=0)break
+    from.push({w,have:i.qty[w.id]});n-=i.qty[w.id]
+  }
+  return {from,short:Math.max(0,n)}
+}
+
+/** 任务清单：同一优先级里，按 精炼、制造、改装 的先后排。运输另在运输页安排。 */
 export function tasks(){
-  const size=id=>counted('rear').filter(w=>w.location_id===id).reduce((s,w)=>s+items.reduce((t,i)=>t+i.qty[w.id],0),0)
-  const hub=[...counted('rear')].sort((a,b)=>size(b.location_id)-size(a.location_id))[0]?.short||'后勤仓库'
-  const to=placesIn('front')||'前线', from=placesIn('rear')||'后勤'
+  const {short,full}=hub(), home=full?`${short}（${full}）`:short
   const kinds=[
-    ['精炼厂',`到 ${hub} 精炼材料`,`采集原料送进精炼厂，成品装箱后存入 ${hub} 的后勤仓库。`],
-    ['大工厂','到大工厂下单',`每类一队，每队最多 9 单，大件 5 单，越靠后的单越省料。做好后运回 ${hub}。`],
-    ['普通工厂','用普通工厂生产',`大工厂做不了这些，每类一次最多排 4 单。做好后存入 ${hub}。`],
+    ['精炼厂',`到 ${short} 精炼材料`,`采集原料送进精炼厂，成品装箱后存入 ${home} 的后勤仓库。`],
+    ['大工厂','到大工厂下单',`地图上叫「大规模生产工厂」。每单 9 箱，大件 5 箱，每类一次只能下一单，越靠后的箱越省料。下单前先看队列满没满。做好后运回 ${home}。`],
+    ['普通工厂','用普通工厂生产',`地图上叫「工厂」。大工厂做不了这些，每类一次最多排 4 箱。下单前先看队列满没满。做好后存入 ${home}。`],
     ['改装','到改装设施升级载具','先备好底车，开进玩家设施里改装。'],
     ['其他来源','补充其他来源的物资','游戏数据里没有这些物品的配方，来源需要自行确认。']]
   // 制造本身消耗的材料，不含在库存缺口里，提示给最先出现的精炼任务。
   const used=new Map()
-  for(const s of ['大工厂','普通工厂'])for(const {i,n} of workload(items.filter(i=>i.make&&i.source===s),s==='大工厂'))add(used,i,n)
+  for(const s of ['大工厂','普通工厂'])for(const {i,n} of workload(items.filter(i=>i.make&&i.source===s),s))add(used,i,n)
   let told=false
   return [1,2,3].map(level=>{
     const here=i=>(i.prio===level)||(level===3&&!i.prio), list=[]
@@ -228,12 +388,8 @@ export function tasks(){
       if(!l.length)continue
       const extra=source==='精炼厂'&&!told?[...used].map(([i,n])=>({i,n})):[]
       told||=extra.length>0
-      list.push({kind:source,extra,title,guide,go:'make',list:l.map(i=>({i,n:i.make})),need:source.endsWith('工厂')?workload(l,source==='大工厂'):[]})
+      list.push({kind:source,extra,title,guide,go:'make',list:l.map(i=>({i,n:Math.max(0,i.make-doneOf(i)),need:factory(source)?workload([i],source):[]})),need:factory(source)?workload(l,source):[]})
     }
-    const move=items.filter(i=>i.ship&&here(i)).sort((a,b)=>byPrio(a,b)||a.index-b.index)
-    const boxed=move.filter(i=>!bulky.has(i.cat)).reduce((s,i)=>s+i.ship,0)
-    if(move.length)list.push({kind:'ship',title:`从 ${from} 运到 ${to}`,go:'ship',list:move.map(i=>({i,n:i.ship})),
-      guide:boxed?`装箱 ${boxed.toLocaleString()} 箱，约 ${Math.ceil(boxed/CAPACITY)} 个集装箱。${boxed%CAPACITY?'没装满的集装箱可以并入后面的物资。':''}`:'大件不进集装箱，单独运送。'})
-    return {level,orders:orders.filter(o=>o.level===level),list}
+    return {level,orders:orders.filter(o=>o.level===level),list:list.map(t=>({...t,list:t.list.sort((a,b)=>!a.n-!b.n)}))}
   })
 }

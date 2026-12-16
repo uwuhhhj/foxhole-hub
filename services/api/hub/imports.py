@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field
 
 from .auth import DeviceUser, admin
 from .db import connect
-from .inventory import Input, Section, get, version
+from .inventory import Input, Position, Section, get, version
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 LABELS = {"Private": "私有", "Reserve": "储备", "Public": "公共"}
-COORDS = re.compile(r"X:\s*-?[\d.]+\s+Y:\s*-?[\d.]+", re.IGNORECASE)
+COORDS = re.compile(r"X:\s*(-?[\d.]+)\s+Y:\s*(-?[\d.]+)", re.IGNORECASE)
 LINE = re.compile(r"(.+)[,，\t]\s*([0-9]{1,10})")
 
 
@@ -32,6 +32,7 @@ class Header(BaseModel):
     name: str
     access: str | None
     local_time: str | None
+    position: Position | None
 
 
 class Preview(BaseModel):
@@ -41,6 +42,15 @@ class Preview(BaseModel):
     retained: int
     added: int
     changed: int
+
+
+def parse_position(match):
+    """没有坐标时存档工具写 0，超出地图范围的也不采用。"""
+    try:
+        x, y = float(match[1]), float(match[2])
+    except ValueError:
+        return None
+    return Position(x=x, y=y) if 0 < x <= 1 and 0 < y <= 1 else None
 
 
 def parse_header(line, match):
@@ -64,6 +74,7 @@ def parse_header(line, match):
         name=" - ".join(parts[3:]) or parts[2],
         access=access,
         local_time=local,
+        position=parse_position(match),
     )
 
 

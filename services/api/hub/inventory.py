@@ -31,11 +31,20 @@ class Section(Input):
     rows: list[Row] = Field(min_length=1, max_length=5000)
 
 
+class Position(Input):
+    """地区图上的坐标，0 到 1，原点在左上角。"""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+
 class Snapshot(Input):
     observed_at: AwareDatetime
     sections: list[Section] = Field(min_length=1, max_length=32)
     complete: Literal[True]
     confirm_empty: bool = False
+    # 来自表头，只更新地点位置，不影响库存和版本。
+    position: Position | None = None
 
 
 class Create(Snapshot):
@@ -82,6 +91,8 @@ class Summary(BaseModel):
     status: Status
     version: int
     observed_at: AwareDatetime | None
+    x: float | None = None
+    y: float | None = None
 
 
 class Detail(Summary):
@@ -113,7 +124,7 @@ class Archive(BaseModel):
 
 
 QUERY = """SELECT w.id,w.location_id,l.region,l.town,l.structure,l.tier,w.name,w.access,w.note,
- w.status,w.version,w.observed_at,w.sections FROM warehouses w JOIN locations l ON l.id=w.location_id """
+ w.status,w.version,w.observed_at,l.x,l.y,w.sections FROM warehouses w JOIN locations l ON l.id=w.location_id """
 
 
 def get(db, wid, lock=False):
@@ -163,6 +174,11 @@ def log(db, user, wid, action):
     return w
 
 
+def place(db, lid, position):
+    if position:
+        db.execute("UPDATE locations SET x=%s,y=%s WHERE id=%s", (position.x, position.y, lid))
+
+
 def validate(body):
     if body.observed_at > datetime.now(UTC) + timedelta(minutes=2):
         raise HTTPException(422, "future_observation")
@@ -210,6 +226,7 @@ def create(body: Create, user: DeviceUser):
                 "SELECT id FROM locations WHERE lower(region)=lower(%s) AND lower(town)=lower(%s) AND lower(structure)=lower(%s)",
                 args,
             ).fetchone()
+            place(db, loc["id"], body.position)
             wid = str(uuid4())
             db.execute(
                 """INSERT INTO warehouses(id,location_id,name,access,observed_at,sections,note)
@@ -319,6 +336,7 @@ def write(wid, body, user, manual):
             "UPDATE warehouses SET sections=%s,observed_at=%s,version=version+1 WHERE id=%s",
             (Jsonb(sections), body.observed_at, wid),
         )
+        place(db, w["location_id"], body.position)
         return log(db, user, wid, "resync" if manual else "snapshot")
 
 

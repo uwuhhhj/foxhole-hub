@@ -16,6 +16,7 @@ Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利
 | `recipes.json` | 生产计算器的 214 条配方（成本、单批产量、制作地点等），每条附 `item_id` 和 `icon`（可能为 null） |
 | `valid_names.json` | 英文客户端完整库存中的 460 个物品名，含 `(Crate)` |
 | `sync/*.json` | 存档同步用的物品映射、城镇坐标、官方 catalog 和库存模板 |
+| `maps/` | 地区底图、建筑图标和 `index.json`（城镇标签坐标），由 `scripts/import_maps.py` 从官方 [War API 仓库](https://github.com/clapfoot/warapi)（CC BY-NC 4.0）下载并转成 webp，不计入 `manifest.json` |
 | `icons/`、`calcicons/` | 物品图标和计算器图标。JSON 中的路径都相对于本目录 |
 | `manifest.json` | 版本号（日期加内容哈希）、各项数量、每个文件的 sha256 |
 

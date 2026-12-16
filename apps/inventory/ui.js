@@ -44,7 +44,7 @@ const errors = {
   warehouse_identity_reserved:'此地点已有同名仓库，请检查现有仓库及归档记录。',
   warehouse_inactive:'当前仓库状态不允许写入，请重新读取。', warehouse_missing:'没有找到仓库。',
   version_conflict:'其他人已先修改。已保留本次输入，请先核对最新版本。',
-  layer_missing:'需求模板已被删除，请刷新。',base_required:'基础模板必选，不能停用或删除。',task_missing:'任务已被撤下。',too_many_claims:'同时领取的任务太多，请先取消一些。',
+  layer_missing:'需求模板已被删除，请刷新。',base_required:'基础模板必选，不能停用或删除。',task_missing:'任务已被撤下。',claim_missing:'领取已经失效，请重新领取。',too_many_claims:'同时领取的任务太多，请先取消一些。',
   stale_snapshot:'采集时间必须晚于上次库存记录。',future_observation:'采集时间不能晚于当前时间两分钟以上。',
   confirm_zero_inventory:'清空整仓需要确认。',invalid_transition:'仓库状态已改变，请重新读取。',
   invalid_header:'无法识别表头，请检查地区、城镇和设施。',invalid_header_time:'请检查表头中的采集时间。',

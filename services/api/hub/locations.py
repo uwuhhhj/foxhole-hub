@@ -96,9 +96,12 @@ def edit(lid: str, body: LocationChange, user: User):
             if (row["region"], row["town"], row["structure"], row["tier"]) == values:
                 return row
             db.execute(
-                """UPDATE locations SET region=%s,town=%s,structure=%s,tier=%s,version=version+1
-                   WHERE id=%s""",
-                (*values, lid),
+                # 改成另一个地点后，原来的地图坐标作废。
+                """UPDATE locations SET
+                   x=CASE WHEN (region,town,structure)=(%s,%s,%s) THEN x END,
+                   y=CASE WHEN (region,town,structure)=(%s,%s,%s) THEN y END,
+                   region=%s,town=%s,structure=%s,tier=%s,version=version+1 WHERE id=%s""",
+                (*values[:3], *values[:3], *values, lid),
             )
             return record(db, user, fetch(db, lid), "edit")
     except UniqueViolation:

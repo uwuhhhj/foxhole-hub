@@ -420,10 +420,19 @@
         "type": "object"
       },
       "Claim": {
+        "description": "seconds 是当前阶段（领取中或已完成）的剩余秒数，keeps 是完成标记总共保留的秒数。",
         "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
           "game_name": {
             "title": "Game Name",
             "type": "string"
+          },
+          "keeps": {
+            "title": "Keeps",
+            "type": "integer"
           },
           "key": {
             "title": "Key",
@@ -442,18 +451,36 @@
           "key",
           "game_name",
           "mine",
-          "seconds"
+          "done",
+          "seconds",
+          "keeps"
         ],
         "title": "Claim",
         "type": "object"
       },
       "ClaimChange": {
         "additionalProperties": false,
-        "description": "key 由网页按「来源:物品:份数序号」或「order:任务编号」生成。",
+        "description": "key 由网页按「来源:物品:份数序号」「kit:名称:序号」或「order:任务编号」生成。\nitems 是这一份涉及的物品名，领取时提交；done 为直接标记完成。",
         "properties": {
           "claimed": {
             "title": "Claimed",
             "type": "boolean"
+          },
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Items",
+            "type": "array"
           },
           "key": {
             "maxLength": 240,
@@ -507,6 +534,16 @@
             "format": "date-time",
             "title": "Observed At",
             "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "region": {
             "maxLength": 180,
@@ -797,6 +834,28 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
           }
         },
         "required": [
@@ -1083,6 +1142,16 @@
             "title": "Name",
             "type": "string"
           },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "region": {
             "title": "Region",
             "type": "string"
@@ -1102,7 +1171,8 @@
           "structure",
           "name",
           "access",
-          "local_time"
+          "local_time",
+          "position"
         ],
         "title": "Header",
         "type": "object"
@@ -1762,6 +1832,30 @@
         "title": "Paste",
         "type": "object"
       },
+      "Position": {
+        "additionalProperties": false,
+        "description": "地区图上的坐标，0 到 1，原点在左上角。",
+        "properties": {
+          "x": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Position",
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "added": {
@@ -1948,6 +2042,16 @@
             "title": "Observed At",
             "type": "string"
           },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/Section"
@@ -2079,6 +2183,78 @@
         "title": "Stock",
         "type": "object"
       },
+      "Structure": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "refinery",
+              "depot",
+              "factory",
+              "mpf",
+              "seaport"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "team": {
+            "enum": [
+              "NONE",
+              "WARDENS",
+              "COLONIALS"
+            ],
+            "title": "Team",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "x",
+          "y"
+        ],
+        "title": "Structure",
+        "type": "object"
+      },
+      "Structures": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Structure"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hex",
+          "at",
+          "stale",
+          "items"
+        ],
+        "title": "Structures",
+        "type": "object"
+      },
       "Summary": {
         "properties": {
           "access": {
@@ -2142,6 +2318,28 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
           }
         },
         "required": [
@@ -3179,6 +3377,127 @@
           }
         ],
         "summary": "Resolve",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/guides/{key}": {
+      "get": {
+        "operationId": "guide_api_v1_guides__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "const": "frontline",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Notice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Guide Api V1 Guides  Key  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Guide",
+        "tags": [
+          "community"
+        ]
+      },
+      "put": {
+        "description": "version 为 0 表示当前没有说明。内容留空即撤下。",
+        "operationId": "set_guide_api_v1_guides__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "const": "frontline",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Notice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Set Guide Api V1 Guides  Key  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Guide",
         "tags": [
           "community"
         ]
@@ -4927,6 +5246,54 @@
         ]
       }
     },
+    "/api/v1/maps/{hex_id}/structures": {
+      "get": {
+        "description": "hex_id 为官方地区代号，例如 TerminusHex。坐标为 0 到 1，原点在左上角。",
+        "operationId": "structures_api_v1_maps__hex_id__structures_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hex_id",
+            "required": true,
+            "schema": {
+              "title": "Hex Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structures"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Structures",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/api/v1/notice": {
       "get": {
         "operationId": "notice_api_v1_notice_get",
@@ -5143,7 +5510,7 @@
     },
     "/api/v1/tasks/claims": {
       "get": {
-        "description": "seconds 为剩余有效秒数，由服务器计算，不受客户端时钟影响。",
+        "description": "剩余秒数由服务器计算，不受客户端时钟影响。",
         "operationId": "claims_api_v1_tasks_claims_get",
         "responses": {
           "200": {
@@ -5172,7 +5539,7 @@
         ]
       },
       "post": {
-        "description": "领取或取消自己的领取，同一份可多人领取。重复领取不会延长时间。返回全部有效领取。",
+        "description": "领取、标记完成或取消，同一份可多人领取。重复领取不会延长时间。返回全部有效领取。",
         "operationId": "claim_api_v1_tasks_claims_post",
         "requestBody": {
           "content": {

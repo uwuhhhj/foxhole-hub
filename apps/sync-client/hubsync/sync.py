@@ -122,6 +122,9 @@ class Syncer:
             "sections": sections,
             "complete": True,
         }
+        # 旧版服务器不返回坐标，也不接受该字段。
+        if position := (item.get("header") or {}).get("position"):
+            snap["position"] = position
         try:
             if not item.get("warehouse_id"):
                 header = item["header"]

@@ -81,6 +81,7 @@ textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--raise);bo
 .claim{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:30px;padding:0 9px;background:var(--on);white-space:nowrap}
 .claim:hover{background:#47524e}.claim b{font-weight:600}
 .claim.taken{background:none;box-shadow:inset 0 0 0 1px var(--edge)}.claim.taken b{color:var(--soft)}.claim.taken:hover{background:var(--raise)}
+span.claim.taken:hover{background:none}
 .claim.mine{box-shadow:inset 0 0 0 1px var(--ink)}.claim.mine b{color:var(--ink)}.claim.finished,.claim.finished.mine{background:none;box-shadow:inset 0 0 0 1px var(--ok)}.claim.finished :is(b,small){color:var(--ok)}.good>button .cut{color:var(--ok)}
 .tally li{display:flex;align-items:center;gap:12px;padding:9px 0}.tally li>span{flex:1;min-width:0}.tally small{display:block;color:var(--soft)}.calc .tally li>button{flex:none;width:auto}.tally .solid{height:30px;padding:0 12px}.tally .over small{color:var(--ok)}
 .who{display:grid;place-items:center;width:20px;height:20px;font-size:12px;font-style:normal;font-weight:650;color:#111;background:hsl(var(--h) 45% 70%)}

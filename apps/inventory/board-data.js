@@ -234,14 +234,13 @@ function workload(list,kind){
 }
 
 /** 把一种物品的量拆成一个人能接的小份。
- *  大工厂按整单：物品 9 箱、大件 5 箱，末尾不足一单也按一整单。小工厂一单 4 箱，末尾不足也进到 4 箱，再按 8 箱一份拆，余下 4 箱单独一份。
+ *  大工厂按整单：物品 9 箱、大件 5 箱，末尾不足一单也按一整单。小工厂 8 箱一份，末尾按实际数量。
  *  工厂的份数都按箱，大件先折算成箱。其余大件按件，普通物资按 60、10 箱。 */
 export function split(kind,i,n){
   const big=bulky.has(i.cat), out=[]
   if(factory(kind)&&big)n=Math.ceil(n/perCrate(i.id))
   if(kind==='大工厂'){const full=big?5:9;return Array(Math.ceil(n/full)).fill(full)}
-  if(kind==='普通工厂')n=Math.ceil(n/4)*4
-  for(const size of kind==='普通工厂'?[8,4]:big?[1]:[CAPACITY,10])while(n>=size){out.push(size);n-=size}
+  for(const size of kind==='普通工厂'?[8]:big?[1]:[CAPACITY,10])while(n>=size){out.push(size);n-=size}
   return n?[...out,n]:out
 }
 
@@ -249,7 +248,7 @@ export function split(kind,i,n){
 const queueCap={大工厂:[25,['small_arms','heavy_arms','heavy_ammunition','supplies','uniforms','vehicles','shipables']],
   普通工厂:[6,['small_arms','heavy_arms','heavy_ammunition','utilities','supplies','medical','uniforms']]}
 /** 普通工厂一单最多 4 箱。 */
-const ordersFor=(kind,i)=>kind==='大工厂'?partsLeft(kind,i).length:partsLeft(kind,i).reduce((s,p)=>s+p.size/4,0)
+const ordersFor=(kind,i)=>kind==='大工厂'?partsLeft(kind,i).length:partsLeft(kind,i).reduce((s,p)=>s+Math.ceil(p.size/4),0)
 const lineOf=i=>recipeOf.get(i.id)?.itemCategory||''
 const line=tag=>({tag,name:lines.get(tag)?.name||'其他',icon:byId.get(tabs[lines.get(tag)?.cat])})
 /** 把一条任务的物品按工厂队列分组，次序同队列面板；不进工厂的任务只有一组，没有名称。 */

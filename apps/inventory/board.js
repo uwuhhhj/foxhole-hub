@@ -49,12 +49,14 @@ const claim=(key,label,about,extra='')=>{
     got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
 }
 const refining=key=>key.startsWith('精炼厂:')
-/** 精炼不分份：一种材料一个按钮，显示有谁在做，来的人越多越好。 */
-function join(i){
-  const key=refineKey(i), got=claimsOf(key), mine=got.some(c=>c.mine), names=got.map(c=>c.game_name).join('、')
-  const tip=got.length?`${names} 在精炼。${mine?'再点一次退出':'点击一起做'}`:'点击告诉大家你在精炼，60 分钟后自动结束'
-  return `<button class="claim ${got.length?'taken':''} ${mine?'mine':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="精炼${esc(i.name)}，${esc(tip)}" title="${esc(tip)}">${
-    got.slice(0,6).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}<b>${mine?`${got.length} 人在做`:got.length?`${got.length} 人在做，一起来`:'我来精炼'}</b></button>`
+/** 精炼不分份：每个在做的人占一块，后面总有一个「我来精炼」，来的人越多越好。 */
+const join=i=>`<button class="claim" data-claim="${esc(refineKey(i))}" aria-label="我来精炼${esc(i.name)}" title="点击告诉大家你在精炼，60 分钟后自动结束"><b>我来精炼</b></button>`
+function crew(i){
+  const got=claimsOf(refineKey(i))
+  return got.map(c=>{
+    const face=`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i><b>${c.mine?'我在做':'在做'}</b><small>${minutesLeft(c)}分</small>`
+    return c.mine?`<button class="claim taken mine" data-claim="${esc(c.key)}" title="再点一次退出" aria-label="我在精炼${esc(i.name)}，点击退出">${face}</button>`:`<span class="claim taken" title="${esc(c.game_name)} 在精炼">${face}</span>`
+  }).join('')+(got.some(c=>c.mine)?'':join(i))
 }
 const matName={bmat:'Cloth',rmat:'Wood',emat:'Explosive',hemat:'HeavyExplosive'}
 /** 可以点开地图的名词。focus 为空看仓库所在地点，否则看离它最近的那类建筑。 */
@@ -203,7 +205,7 @@ function tasksView(){
   const spend=t=>t.extra?.length?`<dl class="stuff"><dt>补齐全部制造缺口还要用掉</dt>${t.extra.map(({i,n})=>`<dd>${icon(i)}<span>${esc(i.name)}</span><b>${num(n)}</b><small>箱</small></dd>`).join('')}</dl>`:''
   const good=(t,{i,n,need})=>{
     const crated=t.kind.endsWith('工厂'), unit=bulky.has(i.cat)&&!crated?[' 件','件']:[' 箱','箱'], parts=split(t.kind,i,i.make), done=doneOf(i)
-    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${t.kind==='精炼厂'?join(i)+(rawOf(i,1)?`<small>${rawOf(i,1)[0]} ${num(rawOf(i,1)[1])} 做 1 箱</small>`:''):
+    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${t.kind==='精炼厂'?crew(i)+(rawOf(i,1)?`<small>${rawOf(i,1)[0]} ${num(rawOf(i,1)[1])} 做 1 箱</small>`:''):
       parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${t.kind!=='精炼厂'&&parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
   }
   const lot=(t,g)=>`<div class="${g.name?'lot':''}">${g.name?`<div class="lot-name" title="补齐缺口要下 ${g.orders} 单">${icon(g.icon||{})}<span>${esc(g.name)}</span><small>${num(g.orders)} 单</small></div>`:''}<div>${g.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${

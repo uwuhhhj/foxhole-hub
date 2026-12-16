@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
-pythonpath = ["services/api", "."]
-testpaths = ["tests"]
+pythonpath = ["services/api", ".", "apps/sync-client"]
+testpaths = ["tests", "apps/sync-client/tests"]
 [tool.ruff]
 target-version = "py314"
 line-length = 100

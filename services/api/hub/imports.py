@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .auth import User, admin
+from .auth import DeviceUser, admin
 from .db import connect
 from .inventory import Input, Section, get, version
 
@@ -159,7 +159,7 @@ def merge(groups, sections, access):
 
 
 @router.post("/parse", response_model=Preview)
-def preview(body: Paste, user: User):
+def preview(body: Paste, user: DeviceUser):
     header, groups = parse_text(body.text)
     access = header.access if header and header.access else body.access
     sections = []
@@ -194,7 +194,7 @@ class BatchItem(BaseModel):
 
 
 @router.post("/parse/batch", response_model=list[BatchItem])
-def batch(body: BatchPaste, user: User):
+def batch(body: BatchPaste, user: DeviceUser):
     """多仓文本逐段解析并匹配现有仓库。单段失败不影响其他段，提交时仍逐仓保存。"""
     found = segments(body.text)
     if len(found) > 40:

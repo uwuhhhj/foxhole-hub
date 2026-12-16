@@ -7,7 +7,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
-from .auth import User, admin
+from .auth import DeviceUser, User, admin
 from .db import connect
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
@@ -172,7 +172,7 @@ def validate(body):
 
 
 @router.get("/warehouses", response_model=list[Summary])
-def warehouses(user: User, include_inactive: bool = False):
+def warehouses(user: DeviceUser, include_inactive: bool = False):
     if include_inactive:
         admin(user)
     with connect() as db:
@@ -184,7 +184,7 @@ def warehouses(user: User, include_inactive: bool = False):
 
 
 @router.get("/warehouses/{wid}", response_model=Detail)
-def detail(wid: str, user: User):
+def detail(wid: str, user: DeviceUser):
     with connect() as db:
         w = get(db, wid)
         if w["status"] in ("archived", "deleted"):
@@ -193,7 +193,7 @@ def detail(wid: str, user: User):
 
 
 @router.post("/warehouses", response_model=Detail, status_code=201)
-def create(body: Create, user: User):
+def create(body: Create, user: DeviceUser):
     if body.access == "Public":
         admin(user)
     sections = validate(body)
@@ -292,12 +292,12 @@ def change(wid: str, body: Change, user: User):
 
 
 @router.put("/warehouses/{wid}/snapshot", response_model=Detail)
-def replace(wid: str, body: Replace, user: User):
+def replace(wid: str, body: Replace, user: DeviceUser):
     return write(wid, body, user, False)
 
 
 @router.post("/warehouses/{wid}/resync", response_model=Detail)
-def resync(wid: str, body: Replace, user: User):
+def resync(wid: str, body: Replace, user: DeviceUser):
     admin(user)
     return write(wid, body, user, True)
 

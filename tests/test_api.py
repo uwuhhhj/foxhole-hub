@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -426,3 +427,123 @@ def test_rename_events_and_export(member):
         db.execute("UPDATE accounts SET role='admin'")
     dump = member.get(I + "/export").json()
     assert len(dump["warehouses"]) == 1 and "pwd_hash" not in json.dumps(dump)
+
+
+def test_devices(admin):
+    D = "/api/v1/devices"
+    session = admin.headers["Authorization"]
+    created = admin.post(D, json={"name": " 桌面 "})
+    assert created.status_code == 201 and created.headers["Cache-Control"] == "no-store"
+    device = created.json()
+    assert device["token"].startswith("fhd_") and device["name"] == "桌面"
+    assert [d["id"] for d in admin.get(D).json()] == [device["id"]]
+    assert "token" not in admin.get(D).json()[0]
+    admin.headers["Authorization"] = "Bearer " + device["token"]
+    assert admin.get(A + "/me").json()["username"] == "testuser"
+    path = create(admin)
+    assert admin.put(path + "/snapshot", json=snapshot()).status_code == 200
+    assert admin.post(path + "/resync", json=snapshot(2, 3)).status_code == 200
+    assert admin.post(I + "/parse/batch", json={"text": "a,1"}).status_code == 200
+    assert admin.get(W).status_code == 200
+    for method, url in [
+        ("post", D),
+        ("get", D),
+        ("get", A + "/accounts"),
+        ("post", A + "/logout"),
+        ("get", I + "/summary"),
+        ("post", path + "/actions"),
+    ]:
+        assert getattr(admin, method)(url).status_code == 403, url
+    with connect() as db:
+        used = db.execute("SELECT last_used_at FROM devices").fetchone()["last_used_at"]
+    admin.get(W)
+    with connect() as db:
+        assert db.execute("SELECT last_used_at FROM devices").fetchone()["last_used_at"] == used
+        db.execute("UPDATE accounts SET role='member'")
+    assert admin.post(path + "/resync", json=snapshot(3, 4)).status_code == 403
+    admin.headers["Authorization"] = session
+    assert admin.delete(D + "/" + device["id"]).status_code == 204
+    assert admin.delete(D + "/" + device["id"]).status_code == 404
+    admin.headers["Authorization"] = "Bearer " + device["token"]
+    assert admin.get(W).json()["detail"] == "device_invalid"
+    admin.headers["Authorization"] = "Bearer fhd_unknown"
+    assert admin.get(W).status_code == 401
+
+
+def test_device_ownership_and_password(admin):
+    D = "/api/v1/devices"
+    mine = admin.post(D, json={"name": "a"}).json()
+    other = {"username": "second", "password": creds["password"]}
+    assert admin.post(A + "/register", json={**other, "game_name": "Two"}).status_code == 201
+    second = TestClient(app)
+    second.headers["Authorization"] = (
+        "Bearer " + second.post(A + "/login", json=other).json()["token"]
+    )
+    theirs = second.post(D, json={"name": "b"}).json()
+    assert second.get(D, params={"all": True}).status_code == 403
+    assert second.delete(D + "/" + mine["id"]).status_code == 403
+    assert {d["username"] for d in admin.get(D, params={"all": True}).json()} == {
+        "testuser",
+        "second",
+    }
+    assert admin.delete(D + "/" + theirs["id"]).status_code == 204
+    assert second.post(D, json={"name": ""}).status_code == 422
+    for i in range(20):
+        assert second.post(D, json={"name": str(i)}).status_code == 201
+    assert second.post(D, json={"name": "x"}).json()["detail"] == "too_many_devices"
+    change = {"current_password": creds["password"], "new_password": "changed-test-only"}
+    assert admin.post(A + "/password", json=change).status_code == 204
+    device = TestClient(app)
+    device.headers["Authorization"] = "Bearer " + mine["token"]
+    assert device.get(W).status_code == 401
+    assert len(second.get(D).json()) == 20
+
+
+def test_sync_client_end_to_end(admin):
+    """桌面客户端用设备令牌走真实接口：新建、快照、未变、全零跳过。"""
+    from hubsync.api import ApiError, AuthError
+    from hubsync.sync import Syncer
+
+    token = admin.post("/api/v1/devices", json={"name": "pc"}).json()["token"]
+    admin.headers["Authorization"] = "Bearer " + token
+
+    class Adapter:
+        def me(self):
+            return self.request("GET", "/auth/me")
+
+        def request(self, method, path, body=None):
+            r = admin.request(method, "/api/v1" + path, json=body)
+            if r.status_code >= 400:
+                raise (AuthError if r.status_code == 401 else ApiError)(
+                    r.status_code, r.json()["detail"]
+                )
+            return r.json()
+
+    def pile(qty, ts, name="Alpha"):
+        items = [{"code": "RifleW", "quantity": qty, "crated": True}]
+        return {
+            "name": name,
+            "type": "Seaport",
+            "hex": "DeadLandsHex",
+            "is_reserve": True,
+            "coords": {"x": 0.5, "y": 0.5},
+            "timestamp": ts,
+            "items": items,
+        }
+
+    state = {}
+    first = Syncer(Adapter(), state).run([pile(5, "2026-01-01T00:00:00Z")])
+    assert [r.status for r in first.results] == ["created"], first.results
+    [w] = admin.get(W).json()
+    assert (w["access"], w["name"]) == ("Reserve", "Alpha")
+    assert datetime.fromisoformat(w["observed_at"]) == datetime(2026, 1, 1, tzinfo=UTC)
+    second = Syncer(Adapter(), state).run(
+        [pile(7, "2026-01-02T00:00:00Z"), pile(0, "2026-01-02T00:00:00Z", "Z")]
+    )
+    assert [r.status for r in second.results] == ["skipped", "updated"]
+    detail = admin.get(W + "/" + w["id"]).json()
+    assert sum(r["qty"] for s in detail["sections"] for r in s["rows"]) == 7
+    assert len(detail["sections"]) == 5
+    assert Syncer(Adapter(), state).run([pile(7, "2026-01-02T00:00:00Z")]).count("unchanged") == 1
+    stale = Syncer(Adapter(), {}).run([pile(7, "2026-01-01T12:00:00Z")])
+    assert stale.results[0].status == "unchanged"

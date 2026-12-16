@@ -1,0 +1,130 @@
+export const $ = selector => document.querySelector(selector)
+export const page = $('#page')
+export const dialog = $('#dialog')
+export const state = {user:null, page:'list', editing:false, token:sessionStorage.getItem('hub-session')}
+export const admin = () => state.user?.role === 'admin'
+export const path = '/inventory/warehouses'
+export const warehouse = id => path + '/' + encodeURIComponent(id)
+export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[c])
+export const time = v => v ? new Date(v).toLocaleString('zh-CN',{
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false
+}) : '未记录'
+export const roles = {admin:'管理员', member:'普通成员'}
+export const types = {Public:'公仓',Reserve:'储备',Private:'私有'}
+export const statuses = {active:'正常',paused:'已暂停',archived:'已归档',deleted:'已删除'}
+export const status = s => `<span class="badge ${s}">${statuses[s]}</span>`
+export const place = w => [w.region, w.town, w.structure].map(esc).join(' / ')
+export const options = (entries,selected) => entries.map(([id,name]) =>
+  `<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(name)}</option>`).join('')
+export const title = (tag,h,sub,tools='') => `<div class="title"><div><div class="eyebrow">${tag}</div>
+  <h1>${esc(h)}</h1><p class="sub">${sub}</p></div><div class="group">${tools}</div></div>`
+export const empty = message => `<div class="panel empty">${esc(message)}</div>`
+export const foot = label => `<p role="alert" class="error"></p><div class="footer">
+  <button type="button" data-close>取消</button><button class="primary" type="submit">${label}</button></div>`
+export const passwordField = (label,name='current_password',isNew=false) => `<label>${label}
+  <input name="${name}" type="password" required maxlength="72" ${isNew?'minlength="8"':''}
+  autocomplete="${isNew?'new':'current'}-password"></label>`
+
+const errors = {
+  invalid_login:'用户名或密码错误。连续输错 5 次后需等待 15 分钟。',
+  invalid_registration:'请检查游戏名称和密码长度。密码上限为 72 字节。',
+  username_taken:'用户名已被使用。', try_later:'操作过于频繁，请稍后重试。',
+  session_invalid:'登录已失效，请重新登录。', admin_required:'此操作仅限管理员。',
+  incorrect_password:'当前密码不正确。', password_too_long:'新密码不能超过 72 字节。',
+  account_conflict:'账号已被修改，请刷新后重试。', member_taken:'该成员已绑定其他账号。',
+  own_role:'不能取消自己的管理员权限。', member_missing:'没有找到该成员。',
+  warehouse_identity_reserved:'此地点已有同名仓库，请检查现有仓库及归档记录。',
+  warehouse_inactive:'当前仓库状态不允许写入，请重新读取。', warehouse_missing:'没有找到仓库。',
+  version_conflict:'其他人已修改仓库。已保留本次输入，请先核对最新版本。',
+  stale_snapshot:'采集时间必须晚于上次库存记录。',future_observation:'采集时间不能晚于当前时间两分钟以上。',
+  confirm_zero_inventory:'清空整仓需要确认。',invalid_transition:'仓库状态已改变，请重新读取。',
+  invalid_header:'无法识别表头，请检查地区、城镇和设施。',invalid_header_time:'请检查表头中的采集时间。',
+  one_warehouse_at_a_time:'请每次粘贴一个仓库。',no_rows:'未识别到物品行。',
+  ambiguous_rows:'同名行无法唯一匹配，请粘贴完整分组，或直接编辑库存数量。',
+  access_mismatch:'公仓数据不能写入此仓库。',inventory_too_large:'库存超出分组或行数限制。'
+}
+
+let timer
+export function notify(message) {
+  const node = $('#notice')
+  node.textContent = message
+  node.hidden = false
+  clearTimeout(timer)
+  timer = setTimeout(()=>node.hidden=true,4500)
+}
+
+export function signedOut(reason='') {
+  state.user = null
+  state.token = null
+  state.editing = false
+  sessionStorage.removeItem('hub-session')
+  dialog.close()
+  page.replaceChildren()
+  $('#profile').textContent=''
+  $('#workspace').hidden = true
+  $('#gate').hidden = false
+  $('#login').reset()
+  $('#auth-error').textContent = reason
+}
+
+export async function api(url, method='GET', body) {
+  const headers = {}
+  if (state.token) headers.Authorization = 'Bearer ' + state.token
+  if (body) headers['Content-Type'] = 'application/json'
+  let response
+  try {
+    response = await fetch('/api/v1' + url, {
+      method,headers,body:body ? JSON.stringify(body) : undefined,cache:'no-store'
+    })
+  } catch {
+    throw Error('无法连接服务，请检查网络后重试。')
+  }
+  if (response.status === 204) return
+  const data = await response.json().catch(()=>null)
+  if (response.ok && data) return data
+  if (response.status===401 && state.token) {
+    signedOut(errors.session_invalid)
+    throw Error(errors.session_invalid)
+  }
+  const code = data?.detail
+  if (typeof code==='string' && code.startsWith('invalid_row:'))
+    throw Error(`第 ${code.split(':')[1]} 行有误，请使用「物品名,非负整数」。`)
+  throw Error(errors[code] || ({413:'内容过大，请分仓导入。',422:'请检查名称、数量和必填字段。',429:errors.try_later})[response.status]
+    || `请求失败（${response.status}），请稍后重试。`)
+}
+
+export function modal(heading, body, submit, large=false) {
+  dialog.classList.toggle('large',large)
+  dialog.innerHTML = `<div class="modal-head"><h2 id="modal-title">${esc(heading)}</h2>
+    <button class="icon" data-close aria-label="关闭">×</button></div>${body}`
+  dialog.setAttribute('aria-labelledby','modal-title')
+  dialog.querySelectorAll('[data-close]').forEach(el=>el.onclick=()=>dialog.close())
+  const form=dialog.querySelector('form')
+  if (submit) form.onsubmit=async event=>{
+    event.preventDefault()
+    const button = form.querySelector('[type=submit]')
+    const err = form.querySelector('.error')
+    err.textContent=''
+    button.disabled=true
+    try {
+      await submit(Object.fromEntries(new FormData(form)),form)
+    } catch (e) {
+      err.textContent=e.message
+      err.scrollIntoView({block:'nearest'})
+    } finally {
+      button.disabled=false
+    }
+  }
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop=0
+}
+
+dialog.addEventListener('close',()=>{if (!dialog.open) dialog.replaceChildren()})
+export function mayLeave(){
+  return !state.editing || confirm('放弃尚未保存的库存修改？')
+}
+window.addEventListener('beforeunload',event=>{
+  if(state.editing){event.preventDefault();event.returnValue=true}
+})

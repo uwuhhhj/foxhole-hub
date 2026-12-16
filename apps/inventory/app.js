@@ -1,0 +1,182 @@
+import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foot,
+  mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
+import {warehouses,summary,detail} from './inventory.js'
+
+let registering=false
+const form=$('#login'), fields=form.elements
+function toggle(register) {
+  registering=register
+  $('#game').hidden=!register
+  fields.game_name.disabled=!register
+  fields.game_name.required=register
+  fields.username.placeholder=register?'3 至 20 位字母、数字或下划线':'输入用户名'
+  fields.password.autocomplete=register?'new-password':'current-password'
+  fields.password.placeholder=register?'至少 8 个字符，最多 72 字节':'输入密码'
+  fields.password.minLength=register?8:1
+  fields.password.type='password'
+  $('#reveal').setAttribute('aria-pressed','false')
+  $('#welcome').textContent=register?'注册账号':'登录账号'
+  $('#intro').textContent=register?'注册后以普通成员身份加入':'使用原有账号和密码登录'
+  $('#submit-label').textContent=register?'注册并登录':'登录'
+  $('#toggle').textContent=register?'返回登录':'注册账号'
+  $('#hint').textContent=register?'已有账号？':'还没有账号？'
+  $('#auth-error').textContent=''
+}
+$('#toggle').onclick=()=>toggle(!registering)
+$('#reveal').onclick=event=>{
+  const visible=fields.password.type==='password'
+  fields.password.type=visible?'text':'password'
+  event.currentTarget.setAttribute('aria-pressed',String(visible))
+  event.currentTarget.setAttribute('aria-label',visible?'隐藏密码':'显示密码')
+}
+form.onsubmit=async event=>{
+  event.preventDefault()
+  const {username,password,game_name}=Object.fromEntries(new FormData(form))
+  $('#auth-error').textContent=''
+  $('.submit').disabled=$('#toggle').disabled=true
+  try{
+    if(registering){
+      await api('/auth/register','POST',{username,password,game_name})
+      toggle(false)
+    }
+    const result=await api('/auth/login','POST',{username,password})
+    state.token=result.token
+    sessionStorage.setItem('hub-session',state.token)
+    form.reset()
+    toggle(false)
+    enter(result.profile)
+  }catch(e){
+    $('#auth-error').textContent=e.message
+  }finally{
+    $('.submit').disabled=$('#toggle').disabled=false
+  }
+}
+
+function profile() {
+  if(!mayLeave())return
+  const me=state.user
+  modal('个人账号',`<div class="info">${esc(me.username)} · ${roles[me.role]}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
+    <div class="footer"><button id="logout">退出登录</button><button id="password">修改密码</button></div>`)
+  $('#logout').onclick=async()=>{
+    try{await api('/auth/logout','POST')}catch(e){notify(e.message)}finally{signedOut()}
+  }
+  $('#password').onclick=()=>modal('修改密码',`<form>${passwordField('当前密码')}
+    ${passwordField('新密码（8 至 72 字节）','new_password',true)}
+    ${passwordField('再次输入新密码','repeat',true)}
+    <p class="sub">保存后，所有设备都需要重新登录。</p>${foot('修改密码')}</form>`,
+    async({current_password,new_password,repeat})=>{
+      if(repeat!==new_password)throw Error('两次输入的新密码不一致。')
+      await api('/auth/password','POST',{current_password,new_password})
+      signedOut()
+      notify('密码已更新，请重新登录。')
+    })
+}
+
+async function accounts(show) {
+  const data=await api('/auth/accounts')
+  const linked=new Map(data.members.map(m=>[m.id,m.name]))
+  const assigned=new Set(data.accounts.map(a=>a.member_id))
+  if(!show(title('DIRECTORY','账号管理',`${data.accounts.length} 个账号 · ${data.members.length} 名游戏成员`)+
+    `<div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称或编号"></div><div class="panel" id="people"></div>`))return
+  const render=()=>{
+    const term=$('#filter').value.toLowerCase()
+    $('#people').innerHTML=data.accounts.map((a,i)=>{
+      if(![a.username,a.game_name,a.member_id].join(' ').toLowerCase().includes(term))return ''
+      return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}
+        <p class="muted">${roles[a.role]} · ${a.member_id ? esc(linked.get(a.member_id)+' / '+a.member_id) : '未绑定成员'}</p></div>
+        <button data-id="${i}">管理</button></div>`
+    }).join('') || empty('未找到账号')
+  }
+  $('#filter').oninput=render
+  render()
+  $('#people').onclick=event=>{
+    const a=data.accounts[event.target.dataset.id]
+    if(!a)return
+    const choices=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
+    modal('管理账号 · '+a.username,`<form>
+      <label>角色<select name="role">${options(Object.entries(roles).filter(([r])=>a.username!==state.user.username||r==='admin'),a.role)}</select></label>
+      <label>关联游戏成员<select name="member_id">${options([['','保持未绑定'],...choices],a.member_id||'')}</select></label>
+      <p class="sub">请先核实身份。修改角色会让该账号的已有登录失效。</p>
+      ${passwordField('你的管理员密码')}${foot('确认变更')}</form>`,async values=>{
+        await api('/auth/accounts/'+encodeURIComponent(a.username),'PUT',{
+          ...values,member_id:values.member_id||null, previous_role:a.role,previous_member_id:a.member_id
+        })
+        dialog.close()
+        state.user=await api('/auth/me')
+        navigate('accounts')
+        notify('账号信息已更新。')
+      })
+  }
+}
+
+async function archive(show){
+  const {logs,series}=await api('/inventory/archive')
+  const lines=Object.values(series).sort((a,b)=>a.n.localeCompare(b.n,'zh'))
+  if(!show(title('ARCHIVE','历史档案','旧站迁移的只读记录。上线后的操作可在各仓库查看。')+
+    `<div class="tools"><select aria-label="档案类型" id="kind"><option value="log">操作日志（${logs.length}）</option>
+      <option value="series">物品历史（${lines.length}）</option></select>
+      <input type="search" id="filter" placeholder="搜索档案" aria-label="搜索档案"></div><div class="panel" id="records"></div>`))return
+  const render=()=>{
+    const term=$('#filter').value.toLowerCase()
+    const match=text=>text.toLowerCase().includes(term)
+    $('#records').innerHTML=($('#kind').value==='log' ?
+      logs.filter(l=>match([l.op,l.action,l.detail].join(' '))).map(l=>`<div class="row"><div><b>${esc(l.action)}</b>　${esc(l.detail)}
+        <p class="muted">${esc(l.op)} · ${time(l.t)}</p></div></div>`):
+      lines.filter(l=>match(l.n)).map(l=>`<div class="row"><div><b>${esc(l.n)}</b>
+        <p class="muted">${l.p.map(([t,q])=>time(t)+'　'+q.toLocaleString()).join('<br>')}</p></div></div>`)
+    ).join('')||empty('没有匹配的历史记录')
+  }
+  $('#filter').oninput=$('#kind').onchange=render
+  render()
+}
+
+let request=0
+function navigate(name,id){
+  if(!mayLeave())return
+  state.editing=false
+  state.page=name
+  const current=++request
+  const show=html=>{
+    if(!state.user || request!==current)return false
+    page.innerHTML=html
+    return true
+  }
+  document.querySelectorAll('nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===(name==='detail'?'list':name)))
+  window.scrollTo(0,0)
+  show(empty('读取中…'))
+  const render={list:warehouses,detail,summary,archive,accounts}[name]
+  render(show,navigate,id).catch(e=>{
+    if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
+  })
+}
+
+function enter(user){
+  state.user=user
+  $('#gate').hidden=true
+  $('#workspace').hidden=false
+  $('#profile').textContent=user.game_name+' · '+roles[user.role]
+  document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
+  navigate('list')
+}
+$('#profile').onclick=profile
+document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))
+
+async function boot(){
+  $('.submit').disabled=false
+  try{
+    const site=await api('/site')
+    document.title=site.regiment+' · '+site.brand
+    document.querySelectorAll('[data-brand]').forEach(el=>el.textContent=site.brand)
+    document.querySelectorAll('[data-unit]').forEach(el=>el.textContent=site.regiment)
+    const health=await fetch('/api/health',{cache:'no-store'})
+    if(!(await health.json()).ok)throw Error('数据库未就绪')
+    $('#connection').textContent='服务在线'
+    $('#connection').classList.add('ready')
+  }catch{
+    $('#connection').textContent='连接异常'
+  }
+  if(state.token){
+    try{ enter(await api('/auth/me')) }catch(e){$('#auth-error').textContent=e.message}
+  }
+}
+boot()

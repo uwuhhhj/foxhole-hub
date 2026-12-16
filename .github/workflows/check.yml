@@ -1,0 +1,86 @@
+name: Test and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ephemeral-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:ephemeral-test-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m ruff check services tests database scripts migration deploy
+      - run: python -m pytest -q
+      - run: for file in apps/inventory/*.js; do node --input-type=module --check < "$file"; done
+      - run: bash -n deploy/control.sh
+      - run: RELEASE=check POSTGRES_PASSWORD=ci-only APP_PASSWORD=ci-only docker compose -f deploy/compose.yaml config --quiet
+
+  publish:
+    needs: postgres
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    concurrency: release-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 构建并检查 Linux amd64 镜像
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in api web; do
+            docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -f "deploy/$service.Dockerfile" -t "foxhole-hub-$service:$GITHUB_SHA" .
+          done
+          docker run --rm --read-only --cap-drop ALL --network none "foxhole-hub-api:$GITHUB_SHA" \
+            python -c 'from hub.main import app; assert app.openapi()["paths"]["/api/health"]'
+          id=$(docker run -d --network none --cap-drop ALL --security-opt no-new-privileges:true "foxhole-hub-web:$GITHUB_SHA")
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for attempt in {1..15}; do
+            if docker exec "$id" wget -q -O /dev/null http://127.0.0.1:8080/; then break; fi
+            sleep 1
+          done
+          docker exec "$id" wget -q -O /dev/null http://127.0.0.1:8080/
+          docker exec "$id" wget -q -O /dev/null http://127.0.0.1:8080/app.js
+          docker save "foxhole-hub-api:$GITHUB_SHA" "foxhole-hub-web:$GITHUB_SHA" | gzip -1 > foxhole-hub-linux-amd64.tar.gz
+      - name: 将同一提交的前后端一起发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="build-$GITHUB_SHA"
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "main 已更新，跳过旧提交"
+            exit 0
+          fi
+          if gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
+            echo "本提交已发布"
+            exit 0
+          fi
+          gh release create "$tag" foxhole-hub-linux-amd64.tar.gz --target "$GITHUB_SHA" --latest \
+            --title "Foxhole Hub · ${GITHUB_SHA:0:10}" \
+            --notes "Linux amd64 · Web + API · $GITHUB_SHA"

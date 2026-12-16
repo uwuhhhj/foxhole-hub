@@ -1,0 +1,88 @@
+name: foxhole-hub
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+    container_name: foxhole-hub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: foxhole_owner
+      POSTGRES_DB: foxhole
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40",
+              "-c", "log_parameter_max_length_on_error=0", "-c", "log_min_error_statement=panic"]
+    mem_limit: 384m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foxhole_owner -d foxhole"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    logging: &logging
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+
+  api:
+    image: foxhole-hub-api:${RELEASE:?}
+    pull_policy: never
+    container_name: foxhole-hub-api
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+psycopg://foxhole_app:${APP_PASSWORD:?}@postgres/foxhole
+      HUB_BRAND: ${HUB_BRAND:-Foxhole Hub}
+      HUB_REGIMENT: ${HUB_REGIMENT:-HQ}
+      HUB_PRODUCTION: "1"
+    ports: ["127.0.0.1:18100:8000"]
+    networks: [default, database]
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health',timeout=4)"]
+      interval: 30s
+      start_period: 10s
+      start_interval: 2s
+      timeout: 6s
+      retries: 3
+    logging: *logging
+
+  # 仅在命令行执行迁移时启动，不向 API 提供库所有者密码。
+  maintenance:
+    profiles: [maintenance]
+    image: foxhole-hub-api:${RELEASE:?}
+    pull_policy: never
+    networks: [database]
+    environment:
+      DATABASE_URL: postgresql+psycopg://foxhole_owner:${POSTGRES_PASSWORD:?}@postgres/foxhole
+      APP_PASSWORD: ${APP_PASSWORD:?}
+    mem_limit: 192m
+    logging: *logging
+
+  web:
+    image: foxhole-hub-web:${RELEASE:?}
+    pull_policy: never
+    container_name: foxhole-hub-web
+    restart: unless-stopped
+    mem_limit: 64m
+    ports: ["127.0.0.1:18101:8080"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      start_period: 10s
+      start_interval: 2s
+      timeout: 4s
+      retries: 3
+    logging: *logging
+
+networks:
+  database:
+    internal: true
+volumes:
+  pgdata:

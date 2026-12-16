@@ -1,0 +1,24 @@
+# Web 联调交接
+
+Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 apps/inventory，可参考请求顺序和操作流程。后端、数据库和接口生成由 Codex 维护。以 packages/contracts/openapi.json 为准。不要复制旧站 SDK、配置或账号数据。替换时同时更新 deploy/web.Dockerfile、.dockerignore 与自动构建检查，确保网页入口与健康检查对应。
+
+## 首次联调
+
+开发服务器将 /api 代理到本机 18100 端口。生产使用同源相对路径。静态资源从本站加载，禁止行内脚本和行内样式。以下路径以 /api/v1 为前缀。
+
+1. POST /auth/register 提交 username、password、game_name。成功后调用 POST /auth/login。登录返回 token 和 profile。请求头使用 Authorization Bearer 方案。会话有效期 12 小时。GET /auth/me 可恢复身份。member_id 可以为空，权限取 role。POST /auth/logout 使当前令牌失效。
+2. GET /inventory/warehouses 返回正常及暂停仓库。管理员可追加 ?include_inactive=true。GET /inventory/warehouses/{wid} 返回分组明细，行可能同名，使用分组及行序渲染。GET /inventory/summary 按原名和分组汇总。
+3. POST /inventory/warehouses 使用 [虚构示例](packages/contracts/examples/warehouse.json)。PUT /inventory/warehouses/{wid}/snapshot 只传 version、observed_at、complete、sections 及可选 confirm_empty。仅支持完整快照，时间必须有时区。不可用上传时间冒充采集时间。
+4. 管理员 POST /inventory/warehouses/{wid}/actions 传 version 和 action。可用 pause、resume、archive、delete、restore。恢复进入 paused，仍参与统计。管理员可用 POST /inventory/warehouses/{wid}/resync 手动更新正常或暂停仓库，保留状态。GET /inventory/warehouses/{wid}/history 返回最近 100 次事件。
+5. 401 重新登录，403 提示权限不足，409 保留编辑内容并重新读取详情，不自动覆盖。422 的 detail 可能为错误码或字段数组。confirm_zero_inventory 需要用户明确确认整仓清零。
+
+## 生产接口补充
+
+- GET /site 匿名返回 brand 和 regiment。GET /api/health 验证数据库连接。令牌只放在内存或本标签页的 sessionStorage，退出时清除。
+- POST /auth/password 提交 current_password 和 new_password，成功 204，所有设备重新登录。新密码至少 8 字符、最多 72 字节。登录兼容旧 bcrypt。429 按 Retry-After 等待。
+- 管理员 GET /auth/accounts 获取账号和成员。PUT /auth/accounts/{username} 提交当前管理员密码 current_password、role、member_id 及 previous_role、previous_member_id。空绑定用 null。角色变化会撤销目标账号的会话。禁止取消自己的管理员权限。
+- POST /inventory/parse 仅解析单仓。新仓传 text、access，已有仓增加 warehouse_id、version。header.local_time 为无时区的游戏本地时间，需由用户核对后转为有时区的 observed_at。返回完整 sections 和 supplied、retained、added、changed。展示表头与目标的差异，明确确认后再用原版本号提交创建、快照或重新同步。简表缺行保留，零值显式写入。同名行数量不一致返回 ambiguous_rows。一次不要提交多个仓库。
+- 创建仓库可带 note。PATCH /inventory/warehouses/{wid}/note 只传 note、version。写入会递增仓库版本，保留采集时间。
+- 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
+
+新版桌面存档同步和设备授权尚未接入。

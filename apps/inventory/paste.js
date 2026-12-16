@@ -1,0 +1,115 @@
+import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
+
+export const clockField=(value='')=>`<label>采集时间（本地）
+  <input name="clock" type="datetime-local" required step="1" value="${esc(value)}"></label>`
+
+export async function saveSnapshot(w,sections,clock,navigate,identity,changes){
+  const allZero=!sections.some(s=>s.rows.some(r=>r.qty>0))
+  const name=w?.name||identity.name
+  const prompt=allZero?`确认「${name}」整仓库存为零？此操作会保存全零快照。`:
+    (identity?`确认新建「${name}」并写入库存？`:`确认提交「${name}」的 ${changes} 行改动？`)
+  if(!confirm(prompt))return
+  const body={observed_at:new Date(clock).toISOString(),sections,complete:true,confirm_empty:allZero}
+  const resync=w?.status==='paused'
+  const saved=w?await api(warehouse(w.id)+(resync?'/resync':'/snapshot'),resync?'POST':'PUT',{...body,version:w.version}):
+    await api(path,'POST',{...identity,...body})
+  state.editing=false
+  dialog.close()
+  navigate('detail',saved.id)
+  notify('库存已保存 · v'+saved.version)
+}
+
+function previewRows(data,w){
+  return data.sections.map((s,i)=>`<section class="panel">
+    <div class="bar"><h3>${esc(s.label||'未分组')}</h3><small>${s.rows.length} 行</small></div>
+    ${s.rows.map((row,j)=>{
+      const old=w?.sections[i]?.rows[j]
+      if(w&&old&&old.qty===row.qty)return ''
+      return `<div class="item"><span>${esc(row.name)} <small>· ${j+1}</small></span>
+        <b>${old ? old.qty+' → ' : '新增　'}${row.qty}</b></div>`
+    }).join('')}</section>`).join('')
+}
+
+export function importStock(w,navigate){
+  const choices=Object.entries(types).filter(([k])=>admin()||k!=='Public')
+  const identity=w?`<div class="info">目标仓库　${place(w)} / ${esc(w.name)} · ${types[w.access]}</div>`:
+    `<div class="grid">
+      <label>地区<input name="region" required maxlength="180"></label>
+      <label>城镇<input name="town" required maxlength="180"></label>
+      <label>设施<input name="structure" required maxlength="180" placeholder="例如海港"></label>
+      <label>仓库名<input name="name" required maxlength="180"></label>
+      <label>仓库类型<select name="access">${options(choices,'Reserve')}</select></label>
+      <label>备注（选填）<input name="note" maxlength="2000"></label></div>`
+  modal(w?'导入库存 · '+w.name:'新建仓库',`<form>
+    ${identity}
+    <label>库存文本
+      <textarea name="text" spellcheck="false" required rows="6" maxlength="1000000" placeholder="粘贴单仓游戏文本，或逐行输入物品名和数量&#10;基础材料 (箱装),12&#10;柴油,0"></textarea></label>
+    <p class="muted">空行分组，数量为非负整数。未提供的行会保留原值，清零请明确填 0。${w?'':'游戏表头可自动填入仓库信息。'}</p>
+    <div class="group"><button type="button" id="parse" class="dark">解析并核对</button>
+      <button type="button" id="open-file">读取文件</button>
+      <input type="file" hidden accept=".txt,.csv,.tsv" id="file"></div>
+    <div id="review" hidden></div>
+    <div id="when" hidden>${clockField()}</div>
+    ${foot(w?.status==='paused'?'确认重新同步':w?'确认导入':'创建并导入')}</form>`,async values=>{
+      if(!result)throw Error('请先解析库存。')
+      const {region,town,structure,name,access,note,clock}=values
+      const info=w?null:{region,town,structure,name,access,note}
+      await saveSnapshot(w,result.sections,clock,navigate,info,result.changed+result.added)
+    },true)
+  const form=dialog.querySelector('form'),fields=form.elements, review=$('#review')
+  const err=form.querySelector('.error'), save=form.querySelector('[type=submit]')
+  let result=null
+  function reset(){
+    result=null
+    save.disabled=true
+    fields.clock.disabled=true
+    $('#when').hidden=review.hidden=true
+    review.replaceChildren()
+    err.textContent=''
+  }
+  reset()
+  fields.text.oninput=reset
+  if(!w)fields.access.onchange=reset
+  $('#open-file').onclick=()=>$('#file').click()
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0]
+    if(!file)return
+    reset()
+    if(file.size>1800000){err.textContent='文件过大，请选择单仓文本。';return}
+    try{fields.text.value=await file.text()}catch{err.textContent='文件无法读取。'}
+  }
+  $('#parse').onclick=async e=>{
+    const button=e.currentTarget
+    reset()
+    if(!fields.text.reportValidity())return
+    const text=fields.text.value
+    const access=w?w.access:fields.access.value
+    button.disabled=true
+    try{
+      const data=await api('/inventory/parse','POST',{text,access,...(w?{warehouse_id:w.id,version:w.version}:{})})
+      if(!form.isConnected||fields.text.value!==text||(!w&&fields.access.value!==access))return
+      const h=data.header
+      let check=''
+      if(h){
+        if(!w){
+          for(const key of ['region','town','structure','name','access']){
+            if(h[key])fields[key].value=h[key]
+          }
+        }else if(['region','town','structure','name','access'].some(k=>h[k]&&h[k]!==w[k])){
+          check=`<div class="info warn">表头为 ${place(h)} / ${esc(h.name)} · ${types[h.access]||'未标注类型'}，与目标仓库不同。
+            <label class="check"><input type="checkbox" required>已核实是同一仓库，保留原仓库信息</label></div>`
+        }
+      }
+      review.innerHTML=`${check}<div class="bar"><strong>读入 ${data.supplied} 行</strong>
+        <small>变更 ${data.changed} · 新增 ${data.added} · 未提供保留 ${data.retained}</small></div>
+        <div class="preview">${previewRows(data,w)}</div>`
+      fields.clock.disabled=false
+      fields.clock.value=h?.local_time||''
+      $('#when').hidden=review.hidden=false
+      result=data
+      save.disabled=false
+      review.scrollIntoView({block:'nearest'})
+    }catch(e){err.textContent=e.message}
+    finally{button.disabled=false}
+  }
+}

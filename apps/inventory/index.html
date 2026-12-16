@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#152a35">
+  <title>Foxhole Hub</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="gate">
+    <section class="scene">
+      <div class="logo"><img src="/mark.svg" alt=""><span data-brand>Foxhole Hub</span></div>
+      <div class="headline">
+        <div class="eyebrow"><span data-unit></span> &nbsp; / &nbsp; LOGISTICS</div>
+        <h1>后勤库存中心</h1>
+      </div>
+    </section>
+    <section class="entry">
+      <span class="connection" id="connection" role="status">正在连接</span>
+      <form id="login" method="post">
+        <h2 id="welcome">登录账号</h2>
+        <p class="sub" id="intro">使用原有账号和密码登录</p>
+        <label>用户名
+          <input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,20}" title="3 至 20 位字母、数字或下划线" placeholder="输入用户名" autocapitalize="none">
+        </label>
+        <label id="game" hidden>游戏名称
+          <input name="game_name" autocomplete="nickname" minlength="2" maxlength="20" placeholder="输入游戏中的名称" disabled>
+        </label>
+        <label>密码
+          <span class="secret">
+            <input name="password" type="password" maxlength="72" required autocomplete="current-password" placeholder="输入密码">
+            <button type="button" class="icon" id="reveal" aria-label="显示密码" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                <path d="m3 3 18 18" id="slash"/>
+              </svg>
+            </button>
+          </span>
+        </label>
+        <p class="error" role="alert" id="auth-error"></p>
+        <button class="primary submit" disabled><span id="submit-label">登录</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        </button>
+        <div class="switch"><span id="hint">还没有账号？</span><button type="button" class="link" id="toggle">注册账号</button></div>
+      </form>
+    </section>
+  </main>
+  <div id="workspace" hidden>
+    <header>
+      <div class="wrap top">
+        <div class="logo"><img src="/mark.svg" alt=""><span data-brand>Foxhole Hub</span><small data-unit></small></div>
+        <nav aria-label="功能">
+          <button data-page="list">仓库</button>
+          <button data-page="summary">库存汇总</button>
+          <button data-page="archive" data-admin>历史档案</button>
+          <button data-page="accounts" data-admin>账号管理</button>
+        </nav>
+        <button class="profile" id="profile"></button>
+      </div>
+    </header>
+    <main class="wrap" id="page"></main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <div class="notice" role="status" id="notice" hidden></div>
+  <noscript>请开启 JavaScript 以使用库存管理和登录功能。</noscript>
+</body>
+</html>

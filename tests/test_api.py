@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -477,3 +478,53 @@ def test_device_ownership_and_password(admin):
     device.headers["Authorization"] = "Bearer " + mine["token"]
     assert device.get(W).status_code == 401
     assert len(second.get(D).json()) == 20
+
+
+def test_sync_client_end_to_end(admin):
+    """桌面客户端用设备令牌走真实接口：新建、快照、未变、全零跳过。"""
+    from hubsync.api import ApiError, AuthError
+    from hubsync.sync import Syncer
+
+    token = admin.post("/api/v1/devices", json={"name": "pc"}).json()["token"]
+    admin.headers["Authorization"] = "Bearer " + token
+
+    class Adapter:
+        def me(self):
+            return self.request("GET", "/auth/me")
+
+        def request(self, method, path, body=None):
+            r = admin.request(method, "/api/v1" + path, json=body)
+            if r.status_code >= 400:
+                raise (AuthError if r.status_code == 401 else ApiError)(
+                    r.status_code, r.json()["detail"]
+                )
+            return r.json()
+
+    def pile(qty, ts, name="Alpha"):
+        items = [{"code": "RifleW", "quantity": qty, "crated": True}]
+        return {
+            "name": name,
+            "type": "Seaport",
+            "hex": "DeadLandsHex",
+            "is_reserve": True,
+            "coords": {"x": 0.5, "y": 0.5},
+            "timestamp": ts,
+            "items": items,
+        }
+
+    state = {}
+    first = Syncer(Adapter(), state).run([pile(5, "2026-01-01T00:00:00Z")])
+    assert [r.status for r in first.results] == ["created"], first.results
+    [w] = admin.get(W).json()
+    assert (w["access"], w["name"]) == ("Reserve", "Alpha")
+    assert datetime.fromisoformat(w["observed_at"]) == datetime(2026, 1, 1, tzinfo=UTC)
+    second = Syncer(Adapter(), state).run(
+        [pile(7, "2026-01-02T00:00:00Z"), pile(0, "2026-01-02T00:00:00Z", "Z")]
+    )
+    assert [r.status for r in second.results] == ["skipped", "updated"]
+    detail = admin.get(W + "/" + w["id"]).json()
+    assert sum(r["qty"] for s in detail["sections"] for r in s["rows"]) == 7
+    assert len(detail["sections"]) == 5
+    assert Syncer(Adapter(), state).run([pile(7, "2026-01-02T00:00:00Z")]).count("unchanged") == 1
+    stale = Syncer(Adapter(), {}).run([pile(7, "2026-01-01T12:00:00Z")])
+    assert stale.results[0].status == "unchanged"

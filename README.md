@@ -23,6 +23,7 @@ sudo bash /opt/foxhole-hub/runner/control.sh install
 | [业务与迁移](docs/operations.md) | 权限、迁移、发布、备份和恢复 |
 | [开发约定](AGENTS.md) | 模块边界与验证命令 |
 | [游戏数据](packages/game-data/README.md) | 物品、别名、分类、地区、配方、同步映射与图标，网页从 /game/ 读取 |
+| [存档同步客户端](apps/sync-client/README.md) | Windows 桌面工具，读取本机存档后用设备令牌经接口同步仓库 |
 
 ## 本地启动
 
@@ -63,4 +64,4 @@ TEST_DATABASE_URL 指向独立测试库，格式同上，不带查询参数。�
 
 维护者可快速发布：在 main 上提交后从根目录执行 `bash deploy/quick.sh`。脚本先做本地检查和测试，推送 GitHub，再把该提交的源码经 SSH 交给服务器，用层缓存构建镜像并按同样流程备份、迁移和切换。目标主机写在本机 `.local/deploy-target`，不入库。随后 GitHub 发布的同一提交会被自动更新视为已是最新。
 
-库存界面位于 apps/inventory。桌面存档同步、战局与生产需求仍在后续范围。提交问题或贡献代码时请使用虚构数据，避免附上账号、存档、真实仓库信息或密钥。
+库存界面位于 apps/inventory，桌面存档同步客户端位于 apps/sync-client。战局与生产需求仍在后续范围。提交问题或贡献代码时请使用虚构数据，避免附上账号、存档、真实仓库信息或密钥。

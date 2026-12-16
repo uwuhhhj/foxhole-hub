@@ -64,10 +64,30 @@ activate() {
     echo "已运行 $RELEASE"
 }
 update() {
-    if [[ "$cmd" == update && -e "$root/paused" ]]; then return 0; fi
+    if [[ "$cmd" == update && -e "$root/paused" ]]; then echo "已暂停自动更新" >&2; return 0; fi
     RELEASE=$(python3 "$here/fetch.py" "$repo" "$active" "$root")
     [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
-    if [[ "$active" == "$RELEASE" ]]; then return 0; fi
+    if [[ "$active" == "$RELEASE" ]]; then echo "已是最新 $active"; return 0; fi
+    deploy_release
+}
+# 快速发布：从标准输入读取某次提交的源码包，在本机用层缓存构建同名镜像，再走相同的迁移与切换流程。
+# GitHub 之后发布的同一提交会被视为已是最新而跳过。
+build() {
+    RELEASE=$1
+    [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+    if [[ "$active" == "$RELEASE" ]]; then echo "已是最新 $active"; return 0; fi
+    local src
+    src=$(mktemp -d)
+    trap 'rm -rf "$src"' EXIT
+    tar -xz -C "$src"
+    for service in api web; do
+        docker build -q --label "org.opencontainers.image.revision=$RELEASE" \
+            -f "$src/deploy/$service.Dockerfile" -t "foxhole-hub-$service:$RELEASE" "$src" >/dev/null
+    done
+    echo "已构建 $RELEASE"
+    deploy_release
+}
+deploy_release() {
     local dir="$root/releases/$RELEASE/deploy"
     mkdir -p "$dir"
     for file in compose.yaml control.sh fetch.py site.caddy; do
@@ -108,6 +128,7 @@ require_admin() {
 }
 case "$cmd" in
     install|update|prepare) update ;;
+    build) build "${2:-}" ;;
     import)
         [[ -z "$active" ]]
         RELEASE=$(cat "$root/prepared")
@@ -129,5 +150,5 @@ case "$cmd" in
         ;;
     activate) require_admin; activate ;;
     status) compose ps ;;
-    *) echo "可用命令 install update prepare import backup daily rollback activate status" >&2; exit 2 ;;
+    *) echo "可用命令 install update build prepare import backup daily rollback activate status" >&2; exit 2 ;;
 esac

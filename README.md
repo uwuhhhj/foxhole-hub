@@ -59,4 +59,6 @@ TEST_DATABASE_URL 指向独立测试库，格式同上，不带查询参数。�
 
 推送到 main 后，GitHub Actions 会测试、构建并将同一提交的两个镜像一起发布到 Releases。PR 只运行检查。服务器可按[运维手册](docs/operations.md)设置自动更新，也可以手动执行 `sudo bash /opt/foxhole-hub/runner/control.sh update`。服务器无需保存 GitHub 凭据。
 
+维护者可快速发布：在 main 上提交后从根目录执行 `bash deploy/quick.sh`。脚本先做本地检查和测试，推送 GitHub，再把该提交的源码经 SSH 交给服务器，用层缓存构建镜像并按同样流程备份、迁移和切换。目标主机写在本机 `.local/deploy-target`，不入库。随后 GitHub 发布的同一提交会被自动更新视为已是最新。
+
 库存界面位于 apps/inventory。桌面存档同步、战局与生产需求仍在后续范围。提交问题或贡献代码时请使用虚构数据，避免附上账号、存档、真实仓库信息或密钥。

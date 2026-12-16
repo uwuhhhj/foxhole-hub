@@ -21,6 +21,7 @@ fi
 sha=$(git rev-parse HEAD)
 git push -q origin main
 start=$SECONDS
+echo "发布 ${sha:0:10} → $target"
 git archive --format=tar.gz HEAD | ssh -o BatchMode=yes "$target" \
     "bash /opt/foxhole-hub/runner/control.sh build $sha"
 echo "服务器构建与切换用时 $((SECONDS - start)) 秒"

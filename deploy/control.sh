@@ -78,7 +78,8 @@ build() {
     if [[ "$active" == "$RELEASE" ]]; then echo "已是最新 $active"; return 0; fi
     local src
     src=$(mktemp -d)
-    trap 'rm -rf "$src"' EXIT
+    # 立即展开路径，函数返回后局部变量已失效。
+    trap "rm -rf '$src'" EXIT
     tar -xz -C "$src"
     for service in api web; do
         docker build -q --label "org.opencontainers.image.revision=$RELEASE" \

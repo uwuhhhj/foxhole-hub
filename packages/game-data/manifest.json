@@ -1,0 +1,47 @@
+{
+ "asset_dirs":{
+  "calcicons":{"bytes":88637,"files":23,"sha256":"f8678ee4b17aba02f13c475fd96957c9308560835eb8cd8df30726344a2c4c7a"},
+  "icons":{"bytes":2662796,"files":366,"sha256":"ddaf9800d6702dba1561662a0438fc7298980176c11f805c5398a655c995d567"}
+ },
+ "content_sha256":"a4993c951b3dc1cfe97a6817fa74105b630cf59287825677caa1bdba60c17546",
+ "counts":{
+  "aliases":709,
+  "calcicons":23,
+  "categories":10,
+  "combat_vehicle_codes":85,
+  "display_exact":29,
+  "display_names":666,
+  "icon_aliases":526,
+  "icons":366,
+  "icons_unreferenced":0,
+  "items":381,
+  "recipes":214,
+  "region_loose_keys":108,
+  "regions":53,
+  "sync_catalog":383,
+  "sync_game_template":460,
+  "sync_item_map":384,
+  "sync_map_towns":53,
+  "valid_names":460
+ },
+ "date":"2026-12-16",
+ "files":{
+  "README.md":{"bytes":4127,"sha256":"bdbd11ed5be5533a1fd0ed0f84f8b557eda30901b146c78d9b8ae225e63c9358"},
+  "aliases.json":{"bytes":83728,"sha256":"4b88313cc96ae7d2725cce64c87d4ee05a45fa454cedb8753b2a8cd5ca4de4b0"},
+  "categories.json":{"bytes":1995,"sha256":"feb6098e51f244e388200273c20a986036e8eaab01008f6feb56fd505e48d642"},
+  "classification.json":{"bytes":2058,"sha256":"256409d06be87b3cfc2d69d5ded20ad9827b694fd9bd066b2b071a396c37c9f5"},
+  "items.json":{"bytes":136200,"sha256":"2ce8bb2fa4a2eb36cc28ba480bf35f091e5bcbc6543ba3b491a19c59d830cc2f"},
+  "normalize.js":{"bytes":4435,"sha256":"87431e14f0f6e76c6d89c8db752737da60580ab0a1fce91a2a9eba10d95b8513"},
+  "normalize.py":{"bytes":4464,"sha256":"7e178c6e36bb4b53c769d51b1568f9c93a59fea294ed47d4d0e3d78493e1f06f"},
+  "recipes.json":{"bytes":110275,"sha256":"e4d6dbaf31b7bd69f08668b2c686bc8184adaf354885239c331a5430a60218be"},
+  "regions.json":{"bytes":5429,"sha256":"ac804b3e316928e4244555b63625d526794761c6c274a8aba4a81cf8bea7d054"},
+  "sync/catalog.json":{"bytes":1413775,"sha256":"42b41973d0e602e5bc4c91f649a298b4e7bef6de7db6883056e8782a1976f546"},
+  "sync/game_template.json":{"bytes":35505,"sha256":"97d242f04d00ec120455d76a16c81951f4c7c06865b0e3d891ed365f0f144e4e"},
+  "sync/item_map.json":{"bytes":94177,"sha256":"49fbbb2baf7e812d371958631649711385ed45a99f887b90ceb41024b038b868"},
+  "sync/map_towns.json":{"bytes":69101,"sha256":"acaf74ee8091e7028128951f3f5727fa9cf18a8f5c14b63e0ad131a30d140780"},
+  "valid_names.json":{"bytes":13390,"sha256":"b167ccb14a4c9cc0f463794b1f3a7400e8f2993631ca3a18c1945ff0b6c38f7f"}
+ },
+ "name":"foxhole-hub-game-data",
+ "source":"extracted from the legacy logistics site",
+ "version":"2026-12-16+a4993c951b3d"
+}

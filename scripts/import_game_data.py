@@ -1,4 +1,4 @@
-"""Regenerate packages/game-data from the legacy CIA logistics site.
+"""Regenerate packages/game-data from the legacy logistics site.
 
 Usage:
     python scripts/import_game_data.py <old_project_dir> [--date YYYY-MM-DD] [--allow-count-change]
@@ -729,7 +729,7 @@ def main(prev: dict) -> None:
         "version": f"{date}+{content[:12]}",
         "date": date,
         "content_sha256": content,
-        "source": "extracted from legacy CIA logistics site",
+        "source": "extracted from the legacy logistics site",
         "counts": {
             "items": len(items),
             "aliases": len(aliases),

@@ -1,6 +1,6 @@
 # game-data
 
-Foxhole 静态游戏数据包（类似 EVE 的 SDE）：物品、分类、地区、生产配方、同步工具映射和图标。数据来自旧版 CIA 后勤工具站，由 `scripts/import_game_data.py` 生成。除 `normalize.js`、`normalize.py` 和本文件外，其余文件都不要手改。
+Foxhole 静态游戏数据包（类似 EVE 的 SDE）：物品、分类、地区、生产配方、同步工具映射和图标。数据来自旧版后勤工具站，由 `scripts/import_game_data.py` 生成。除 `normalize.js`、`normalize.py` 和本文件外，其余文件都不要手改。
 
 Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利方所有。
 

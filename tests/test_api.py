@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
@@ -347,3 +348,15 @@ def test_batch_parse(member):
     assert (
         member.post(I + "/parse", json={"text": text}).json()["detail"] == "one_warehouse_at_a_time"
     )
+
+
+def test_game_data_package():
+    root = Path("packages/game-data")
+    manifest = json.loads((root / "manifest.json").read_text("utf8"))
+    aliases = json.loads((root / "aliases.json").read_text("utf8"))
+    assert manifest["version"] and len(aliases["aliases"]) > 600
+    assert all((root / path).is_file() for path in set(aliases["icons"].values()))
+    tracked = subprocess.run(
+        ["git", "ls-files", str(root)], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert {"packages/game-data/aliases.json", "packages/game-data/items.json"} <= set(tracked)

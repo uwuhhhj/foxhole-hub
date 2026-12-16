@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import auth, imports, inventory
+from . import auth, imports, inventory, locations
 from .db import connect
 
 app = FastAPI(
@@ -12,7 +12,7 @@ app = FastAPI(
     version="1.0.0",
     openapi_url=None if os.getenv("HUB_PRODUCTION") == "1" else "/openapi.json",
 )
-for module in (auth, inventory, imports):
+for module in (auth, inventory, imports, locations):
     app.include_router(module.router, prefix="/api/v1")
 
 

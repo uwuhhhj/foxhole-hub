@@ -1,4 +1,5 @@
 import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
+import {tierField} from './locations.js'
 
 export const clockField=(value='')=>`<label>采集时间（本地）
   <input name="clock" type="datetime-local" required step="1" value="${esc(value)}"></label>`
@@ -39,7 +40,8 @@ export function importStock(w,navigate){
       <label>设施<input name="structure" required maxlength="180" placeholder="例如海港"></label>
       <label>仓库名<input name="name" required maxlength="180"></label>
       <label>仓库类型<select name="access">${options(choices,'Reserve')}</select></label>
-      <label>备注（选填）<input name="note" maxlength="2000"></label></div>`
+      <label>备注（选填）<input name="note" maxlength="2000"></label>
+      ${admin()?tierField():''}</div><p class="sub">${admin()?'地点标签只在新建地点时生效。':'新地点的标签为「临时」，管理员可稍后调整。'}</p>`
   modal(w?'导入库存 · '+w.name:'新建仓库',`<form>
     ${identity}
     <label>库存文本
@@ -52,8 +54,8 @@ export function importStock(w,navigate){
     <div id="when" hidden>${clockField()}</div>
     ${foot(w?.status==='paused'?'确认重新同步':w?'确认导入':'创建并导入')}</form>`,async values=>{
       if(!result)throw Error('请先解析库存。')
-      const {region,town,structure,name,access,note,clock}=values
-      const info=w?null:{region,town,structure,name,access,note}
+      const {region,town,structure,name,access,note,clock,tier}=values
+      const info=w?null:{region,town,structure,name,access,note,...(tier?{tier}:{})}
       await saveSnapshot(w,result.sections,clock,navigate,info,result.changed+result.added)
     },true)
   const form=dialog.querySelector('form'),fields=form.elements, review=$('#review')

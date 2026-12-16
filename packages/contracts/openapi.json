@@ -60,6 +60,61 @@
         "title": "AccessChange",
         "type": "object"
       },
+      "Activity": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "warehouse",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "target_id",
+          "target",
+          "action",
+          "version",
+          "at",
+          "username"
+        ],
+        "title": "Activity",
+        "type": "object"
+      },
       "Archive": {
         "properties": {
           "logs": {
@@ -82,6 +137,149 @@
           "logs"
         ],
         "title": "Archive",
+        "type": "object"
+      },
+      "Attributes": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "enum": [
+              "Reserve",
+              "Private",
+              "Public"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "location_id": {
+            "title": "Location Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "access",
+          "location_id"
+        ],
+        "title": "Attributes",
+        "type": "object"
+      },
+      "BatchItem": {
+        "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Header"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "warehouse_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warehouse Id"
+          }
+        },
+        "required": [
+          "header",
+          "warehouse_id",
+          "version",
+          "status",
+          "access",
+          "error",
+          "preview"
+        ],
+        "title": "BatchItem",
+        "type": "object"
+      },
+      "BatchPaste": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BatchPaste",
         "type": "object"
       },
       "Change": {
@@ -169,6 +367,13 @@
             "maxLength": 180,
             "minLength": 1,
             "title": "Structure",
+            "type": "string"
+          },
+          "tier": {
+            "default": "临时",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Tier",
             "type": "string"
           },
           "town": {
@@ -273,6 +478,10 @@
             "title": "Structure",
             "type": "string"
           },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
           "town": {
             "title": "Town",
             "type": "string"
@@ -288,6 +497,7 @@
           "region",
           "town",
           "structure",
+          "tier",
           "name",
           "access",
           "note",
@@ -479,6 +689,115 @@
         "title": "LegacySeries",
         "type": "object"
       },
+      "Location": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "note_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note At"
+          },
+          "open_warehouses": {
+            "title": "Open Warehouses",
+            "type": "integer"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "structure": {
+            "title": "Structure",
+            "type": "string"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "town": {
+            "title": "Town",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warehouses": {
+            "title": "Warehouses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "region",
+          "town",
+          "structure",
+          "tier",
+          "note",
+          "note_at",
+          "version",
+          "warehouses",
+          "open_warehouses"
+        ],
+        "title": "Location",
+        "type": "object"
+      },
+      "LocationChange": {
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "structure": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Structure",
+            "type": "string"
+          },
+          "tier": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Tier",
+            "type": "string"
+          },
+          "town": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Town",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "region",
+          "town",
+          "structure",
+          "tier"
+        ],
+        "title": "LocationChange",
+        "type": "object"
+      },
       "LoginResult": {
         "properties": {
           "profile": {
@@ -494,6 +813,47 @@
           "profile"
         ],
         "title": "LoginResult",
+        "type": "object"
+      },
+      "MapNote": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "region",
+          "note",
+          "version",
+          "at",
+          "username"
+        ],
+        "title": "MapNote",
         "type": "object"
       },
       "Member": {
@@ -533,6 +893,27 @@
           "note"
         ],
         "title": "Note",
+        "type": "object"
+      },
+      "NoteChange": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note"
+        ],
+        "title": "NoteChange",
         "type": "object"
       },
       "PasswordChange": {
@@ -815,6 +1196,44 @@
         "title": "Section",
         "type": "object"
       },
+      "Stock": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "integer"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "section": {
+            "title": "Section",
+            "type": "integer"
+          },
+          "warehouse_id": {
+            "title": "Warehouse Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "section",
+          "label",
+          "row",
+          "name",
+          "qty"
+        ],
+        "title": "Stock",
+        "type": "object"
+      },
       "Summary": {
         "properties": {
           "access": {
@@ -867,6 +1286,10 @@
             "title": "Structure",
             "type": "string"
           },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
           "town": {
             "title": "Town",
             "type": "string"
@@ -882,6 +1305,7 @@
           "region",
           "town",
           "structure",
+          "tier",
           "name",
           "access",
           "note",
@@ -1266,6 +1690,349 @@
         ]
       }
     },
+    "/api/v1/inventory/events": {
+      "get": {
+        "description": "全站最近的仓库与地点操作，新的在前。",
+        "operationId": "events_api_v1_inventory_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Activity"
+                  },
+                  "title": "Response Events Api V1 Inventory Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Events",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/locations": {
+      "get": {
+        "operationId": "locations_api_v1_inventory_locations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Location"
+                  },
+                  "title": "Response Locations Api V1 Inventory Locations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Locations",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/v1/inventory/locations/{lid}": {
+      "delete": {
+        "description": "只删除没有任何仓库记录的地点。仓库需先迁走，已删除仓库仍保留以便恢复。",
+        "operationId": "remove_api_v1_inventory_locations__lid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "locations"
+        ]
+      },
+      "put": {
+        "operationId": "edit_api_v1_inventory_locations__lid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/v1/inventory/locations/{lid}/note": {
+      "patch": {
+        "operationId": "note_api_v1_inventory_locations__lid__note_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Note",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/v1/inventory/map-notes": {
+      "get": {
+        "operationId": "map_notes_api_v1_inventory_map_notes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MapNote"
+                  },
+                  "title": "Response Map Notes Api V1 Inventory Map Notes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Map Notes",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/v1/inventory/map-notes/{region}": {
+      "put": {
+        "description": "version 为 0 表示新建。备注留空即删除，返回 null。",
+        "operationId": "map_note_api_v1_inventory_map_notes__region__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "region",
+            "required": true,
+            "schema": {
+              "title": "Region",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MapNote"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Map Note Api V1 Inventory Map Notes  Region  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Map Note",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
     "/api/v1/inventory/parse": {
       "post": {
         "operationId": "preview_api_v1_inventory_parse_post",
@@ -1307,6 +2074,110 @@
           }
         ],
         "summary": "Preview",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/parse/batch": {
+      "post": {
+        "description": "多仓文本逐段解析并匹配现有仓库。单段失败不影响其他段，提交时仍逐仓保存。",
+        "operationId": "batch_api_v1_inventory_parse_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchPaste"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatchItem"
+                  },
+                  "title": "Response Batch Api V1 Inventory Parse Batch Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Batch",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/stock": {
+      "get": {
+        "description": "正常和暂停仓库的逐行库存，用于全库搜索、导出与分析。",
+        "operationId": "stock_api_v1_inventory_stock_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_zero",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Zero",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Stock"
+                  },
+                  "title": "Response Stock Api V1 Inventory Stock Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stock",
         "tags": [
           "inventory"
         ]
@@ -1480,6 +2351,62 @@
           }
         ],
         "summary": "Detail",
+        "tags": [
+          "inventory"
+        ]
+      },
+      "patch": {
+        "description": "管理员修改仓库名称、类型或所属地点。库存与采集时间不变。",
+        "operationId": "attributes_api_v1_inventory_warehouses__wid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wid",
+            "required": true,
+            "schema": {
+              "title": "Wid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Attributes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Attributes",
         "tags": [
           "inventory"
         ]

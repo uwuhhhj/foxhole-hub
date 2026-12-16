@@ -240,7 +240,28 @@ def test_legacy(client, tmp_path):
     ]
     (tmp_path / "logi_accounts.json").write_text(json.dumps(legacy))
     (tmp_path / "foxhole_spaces_DEMO.json").write_text(
-        json.dumps([{"data": {"members": [], "locations": []}}])
+        json.dumps(
+            [
+                {
+                    "data": {
+                        "members": [],
+                        "locations": [
+                            {
+                                "id": "L1",
+                                "region": "r",
+                                "name": "t",
+                                "type": "port",
+                                "tier": "后方",
+                                "note": "old",
+                                "noteAt": 1767225600000,
+                                "piles": [],
+                            }
+                        ],
+                        "mapNotes": {"r": {"text": "map", "at": "2026-01-01T00:00:00Z"}},
+                    }
+                }
+            ]
+        )
     )
     assert not migrate(tmp_path)["committed"]
     assert migrate(tmp_path, True)["unlinked"] == 1
@@ -249,3 +270,80 @@ def test_legacy(client, tmp_path):
     assert login["profile"]["role"] == "admin"
     client.headers["Authorization"] = "Bearer " + login["token"]
     assert client.get(I + "/archive").json() == {"series": {}, "logs": []}
+    [loc] = client.get(I + "/locations").json()
+    assert (loc["tier"], loc["note"], loc["note_at"][:10]) == ("后勤", "old", "2026-01-01")
+    assert client.get(I + "/map-notes").json()[0]["note"] == "map"
+
+
+def test_locations_and_attributes(admin):
+    path = create(admin)
+    wid = path.rsplit("/", 1)[-1]
+    [loc] = admin.get(I + "/locations").json()
+    assert (loc["tier"], loc["warehouses"], loc["version"]) == ("临时", 1, 1)
+    edit = {"version": 1, "region": "R2", "town": "t", "structure": "port", "tier": "前线"}
+    moved = admin.put(I + "/locations/" + loc["id"], json=edit).json()
+    assert (moved["region"], moved["version"]) == ("R2", 2)
+    assert admin.put(I + "/locations/" + loc["id"], json=edit).status_code == 409
+    assert admin.get(path).json()["region"] == "R2"
+    note = admin.patch(I + "/locations/" + loc["id"] + "/note", json={"version": 2, "note": "n"})
+    assert note.json()["version"] == 3
+    other = admin.post(W, json={**data, "region": "elsewhere", "tier": "后勤"}).json()
+    assert other["tier"] == "后勤"
+    renamed = {"version": 1, "name": "Depot", "access": "Public", "location_id": loc["id"]}
+    assert admin.patch(W + "/" + other["id"], json=renamed).status_code == 409
+    renamed["name"] = "Second"
+    changed = admin.patch(W + "/" + other["id"], json=renamed).json()
+    assert (changed["region"], changed["access"], changed["version"]) == ("R2", "Public", 2)
+    empty_id = other["location_id"]
+    assert admin.delete(I + "/locations/" + loc["id"], params={"version": 3}).status_code == 409
+    assert admin.delete(I + "/locations/" + empty_id, params={"version": 1}).status_code == 204
+    assert [x["id"] for x in admin.get(I + "/locations").json()] == [loc["id"]]
+    actions = [e["action"] for e in admin.get(I + "/events").json()]
+    assert actions[:3] == ["delete", "edit", "create"] and "note" in actions
+    stock = admin.get(I + "/stock").json()
+    assert {(s["warehouse_id"], s["row"], s["qty"]) for s in stock} == {
+        (wid, 0, 4),
+        (other["id"], 0, 4),
+    }
+    assert len(admin.get(I + "/stock", params={"include_zero": True}).json()) == 4
+
+
+def test_member_location_limits(member):
+    created = member.post(W, json={**data, "tier": "前线"}).json()
+    assert created["tier"] == "临时"
+    edit = {"version": 1, "region": "x", "town": "t", "structure": "s", "tier": "前线"}
+    assert member.put(I + "/locations/" + created["location_id"], json=edit).status_code == 403
+    attrs = {"version": 1, "name": "x", "access": "Reserve", "location_id": created["location_id"]}
+    assert member.patch(W + "/" + created["id"], json=attrs).status_code == 403
+    assert member.get(I + "/events").status_code == 403
+    note = I + "/map-notes/Deadlands"
+    assert member.put(note, json={"version": 1, "note": "x"}).status_code == 409
+    saved = member.put(note, json={"version": 0, "note": "front"}).json()
+    assert (saved["version"], saved["username"]) == (1, "testuser")
+    assert member.put(note, json={"version": 0, "note": "again"}).status_code == 409
+    assert member.put(note, json={"version": 1, "note": " "}).json() is None
+    assert member.get(I + "/map-notes").json() == []
+
+
+def test_batch_parse(member):
+    create(member)
+    text = (
+        "r - t - port - Depot - Reserve - X: 1 Y: 2,2026.01.02-00.00.00\nsample,1\nsample,7\n\n"
+        "r - t - port - Fresh - X: 1 Y: 2\nnew item,3\n"
+        "r - t - port - Open - Public - X: 1 Y: 2\nx,1\n"
+        "r - t - port - Broken - X: 1 Y: 2\nbad row\n"
+    )
+    first, fresh, public, broken = member.post(I + "/parse/batch", json={"text": text}).json()
+    assert (first["version"], first["error"], first["preview"]["changed"]) == (1, None, 2)
+    assert first["preview"]["header"]["local_time"] == "2026-01-02T00:00:00"
+    assert (fresh["warehouse_id"], fresh["access"], fresh["preview"]["added"]) == (
+        None,
+        "Private",
+        1,
+    )
+    assert public["error"] == "admin_required" and broken["error"] == "invalid_row:10"
+    [only] = member.post(I + "/parse/batch", json={"text": "a,1"}).json()
+    assert only["error"] == "missing_header"
+    assert (
+        member.post(I + "/parse", json={"text": text}).json()["detail"] == "one_warehouse_at_a_time"
+    )

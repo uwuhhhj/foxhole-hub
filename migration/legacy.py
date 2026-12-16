@@ -6,12 +6,28 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 from hub.db import connect
 from hub.inventory import Archive, Section
 from psycopg import Error
 from psycopg.types.json import Jsonb
+
+
+def tier(value):
+    # 与 003 迁移相同：旧标签改名，缺失时视为临时。
+    value = {"后方": "后勤", "中线": "中转"}.get(value, value)
+    return (value or "").strip()[:20] or "临时"
+
+
+def stamp(value):
+    """旧站时间可能是 ISO 字符串或毫秒数。"""
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return datetime.fromtimestamp(value / 1000, UTC)
+    if isinstance(value, str) and re.match(r"\d{4}-\d\d-\d\dT", value):
+        return value
+    return None
 
 
 def migrate(folder, commit=False):
@@ -95,13 +111,17 @@ def migrate_data(accounts, spaces, commit=False):
             )
         for loc in doc["locations"]:
             db.execute(
-                "INSERT INTO locations VALUES(%s,%s,%s,%s,%s)",
+                """INSERT INTO locations(id,region,town,structure,legacy,tier,note,note_at)
+                   VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     loc["id"],
                     loc["region"],
                     loc["name"],
                     loc["type"],
                     Jsonb({k: v for k, v in loc.items() if k != "piles"}),
+                    tier(loc.get("tier")),
+                    (loc.get("note") or "")[:2000],
+                    stamp(loc.get("noteAt")),
                 ),
             )
             report["locations"] += 1
@@ -139,6 +159,13 @@ def migrate_data(accounts, spaces, commit=False):
                         report["rows"] += 1
                         report["zero_rows"] += int(r["qty"] == 0)
                         report["quantity_checksum"] += r["qty"]
+        for region, entry in (doc.get("mapNotes") or {}).items():
+            if isinstance(entry, dict) and entry.get("text") and entry.get("deleted") is not True:
+                db.execute(
+                    "INSERT INTO map_notes(region,note,at) VALUES(%s,%s,coalesce(%s,now()))",
+                    (region, entry["text"][:2000], stamp(entry.get("at"))),
+                )
+                report["map_notes"] += 1
         actual = {
             r["username"]: (r["pwd_hash"], r["role"])
             for r in db.execute("SELECT username,pwd_hash,role FROM accounts")

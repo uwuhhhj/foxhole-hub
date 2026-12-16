@@ -19,7 +19,11 @@ def grant():
             REVOKE CREATE ON SCHEMA public FROM PUBLIC;
             GRANT USAGE ON SCHEMA public TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON accounts, warehouses TO foxhole_app;
-            GRANT SELECT, INSERT ON locations, events, account_events TO foxhole_app;
+            GRANT SELECT, INSERT ON events, account_events, location_events TO foxhole_app;
+            -- 管理员可改名或删除空地点，legacy 原件列保持只读。地图备注留空即删除。
+            GRANT SELECT, INSERT, DELETE ON locations TO foxhole_app;
+            GRANT UPDATE (region,town,structure,tier,note,note_at,version) ON locations TO foxhole_app;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON map_notes TO foxhole_app;
             GRANT SELECT, INSERT, DELETE ON sessions TO foxhole_app;
             GRANT SELECT (id,name) ON members TO foxhole_app;
             GRANT SELECT ON legacy_history TO foxhole_app;

@@ -19,6 +19,12 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 管理员 GET /auth/accounts 获取账号和成员。PUT /auth/accounts/{username} 提交当前管理员密码 current_password、role、member_id 及 previous_role、previous_member_id。空绑定用 null。角色变化会撤销目标账号的会话。禁止取消自己的管理员权限。
 - POST /inventory/parse 仅解析单仓。新仓传 text、access，已有仓增加 warehouse_id、version。header.local_time 为无时区的游戏本地时间，需由用户核对后转为有时区的 observed_at。返回完整 sections 和 supplied、retained、added、changed。展示表头与目标的差异，明确确认后再用原版本号提交创建、快照或重新同步。简表缺行保留，零值显式写入。同名行数量不一致返回 ambiguous_rows。一次不要提交多个仓库。
 - 创建仓库可带 note。PATCH /inventory/warehouses/{wid}/note 只传 note、version。写入会递增仓库版本，保留采集时间。
+- GET /inventory/locations 返回地点、标签 tier、地点备注、version 及仓库计数。管理员 PUT /inventory/locations/{lid} 提交 region、town、structure、tier、version；DELETE /inventory/locations/{lid}?version= 只删除没有任何仓库记录的地点，否则 409 location_in_use。所有成员可 PATCH /inventory/locations/{lid}/note 提交 note、version。新建仓库可带 tier，仅在新建地点时生效，普通成员固定为「临时」。
+- GET /inventory/map-notes 返回地图备注。PUT /inventory/map-notes/{region} 提交 note、version，新建用 version 0，备注留空即删除并返回 null。
+- 管理员 PATCH /inventory/warehouses/{wid} 提交 version、name、access、location_id，修改名称、类型或所属地点，库存不变。
+- GET /inventory/stock 返回正常及暂停仓库的逐行库存，含 warehouse_id、section、row，默认省略零值，?include_zero=true 包含零值。用于全库搜索与导出。
+- POST /inventory/parse/batch 只传 text，按表头切分多仓并按地区、城镇、设施、仓库名匹配。每项返回 header、warehouse_id、version、status、access 及 preview 或 error，单段错误不影响其他段。提交仍逐仓调用创建、快照或重新同步，每仓单独核对采集时间。
+- 管理员 GET /inventory/events?limit= 返回全站仓库与地点的最近操作，新的在前。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
 
 新版桌面存档同步和设备授权尚未接入。

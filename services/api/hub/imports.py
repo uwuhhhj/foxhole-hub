@@ -1,4 +1,4 @@
-"""解析单仓游戏剪贴板文本或简表。预览不落库，保存仍走仓库版本检查。"""
+"""解析游戏剪贴板文本或简表。预览不落库，保存仍逐仓走版本检查。"""
 
 import re
 from collections import defaultdict
@@ -67,17 +67,35 @@ def parse_header(line, match):
     )
 
 
-def parse_text(text):
-    groups, header, rows = [], None, None
+def segments(text):
+    """按表头切段。第一个表头之前的行归入无表头段。"""
+    parts, current = [], {"header": None, "lines": [], "start": 1}
     for i, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
+        if COORDS.search(line):
+            if current["header"] or any(x.strip() for x in current["lines"]):
+                parts.append(current)
+            current = {"header": line.strip(), "lines": [], "start": i + 1}
+        else:
+            current["lines"].append(line)
+    parts.append(current)
+    return parts
+
+
+def parse_text(text):
+    found = segments(text)
+    if len(found) > 1:
+        raise HTTPException(422, "one_warehouse_at_a_time")
+    return parse_segment(found[0])
+
+
+def parse_segment(part):
+    groups, header, rows = [], None, None
+    if part["header"]:
+        header = parse_header(part["header"], COORDS.search(part["header"]))
+    for i, line in enumerate(part["lines"], part["start"]):
         line = line.strip()
         if not line:
             rows = None
-            continue
-        if match := COORDS.search(line):
-            if header or groups:
-                raise HTTPException(422, "one_warehouse_at_a_time")
-            header = parse_header(line, match)
             continue
         match = LINE.fullmatch(line)
         if not match or not 1 <= len(match[1].strip()) <= 180 or int(match[2]) > 2147483647:
@@ -159,3 +177,65 @@ def preview(body: Paste, user: User):
     if access == "Public":
         admin(user)
     return {"header": header, **merge(groups, sections, access)}
+
+
+class BatchPaste(Input):
+    text: str = Field(min_length=1, max_length=1_000_000)
+
+
+class BatchItem(BaseModel):
+    header: Header | None
+    warehouse_id: str | None
+    version: int | None
+    status: str | None
+    access: str | None
+    error: str | None
+    preview: Preview | None
+
+
+@router.post("/parse/batch", response_model=list[BatchItem])
+def batch(body: BatchPaste, user: User):
+    """多仓文本逐段解析并匹配现有仓库。单段失败不影响其他段，提交时仍逐仓保存。"""
+    found = segments(body.text)
+    if len(found) > 40:
+        raise HTTPException(422, "too_many_warehouses")
+    items = []
+    with connect() as db:
+        for part in found:
+            item = {"header": None, "warehouse_id": None, "version": None, "status": None}
+            item |= {"access": None, "error": None, "preview": None}
+            items.append(item)
+            try:
+                if part["header"]:
+                    # 先解析表头，行有误时预览仍能指明是哪个仓库。
+                    item["header"] = parse_header(part["header"], COORDS.search(part["header"]))
+                header, groups = parse_segment(part)
+                item["header"] = header
+                if not header:
+                    raise HTTPException(422, "missing_header")
+                w = db.execute(
+                    """SELECT w.id,w.version,w.status,w.access,w.sections FROM warehouses w
+                       JOIN locations l ON l.id=w.location_id
+                       WHERE lower(l.region)=lower(%s) AND lower(l.town)=lower(%s)
+                       AND lower(l.structure)=lower(%s) AND lower(w.name)=lower(%s)""",
+                    (header.region, header.town, header.structure, header.name),
+                ).fetchone()
+                access = header.access or "Private"
+                sections = []
+                if w:
+                    item |= {k: w[k] for k in ("version", "status", "access")}
+                    item["warehouse_id"] = w["id"]
+                    if w["status"] not in ("active", "paused"):
+                        raise HTTPException(409, "warehouse_inactive")
+                    if w["status"] == "paused" or w["access"] == "Public":
+                        admin(user)
+                    if header.access == "Public" and w["access"] != "Public":
+                        raise HTTPException(422, "access_mismatch")
+                    sections, access = w["sections"], w["access"]
+                item["access"] = access
+                if access == "Public":
+                    admin(user)
+                item["preview"] = {"header": header, **merge(groups, sections, access)}
+            except HTTPException as e:
+                item["error"] = e.detail
+    return items

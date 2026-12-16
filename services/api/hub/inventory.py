@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
@@ -12,7 +12,9 @@ from .db import connect
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
+Tier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 Status = Literal["active", "paused", "archived", "deleted"]
+Access = Literal["Reserve", "Private", "Public"]
 
 
 class Input(BaseModel):
@@ -41,8 +43,9 @@ class Create(Snapshot):
     town: Text
     structure: Text
     name: Text
-    access: Literal["Reserve", "Private", "Public"]
+    access: Access
     note: str = Field(default="", max_length=2000)
+    tier: Tier = "临时"
 
 
 class Replace(Snapshot):
@@ -52,6 +55,13 @@ class Replace(Snapshot):
 class Change(Input):
     version: int = Field(ge=1)
     action: Literal["pause", "resume", "archive", "delete", "restore"]
+
+
+class Attributes(Input):
+    version: int = Field(ge=1)
+    name: Text
+    access: Access
+    location_id: str
 
 
 class Note(Input):
@@ -65,6 +75,7 @@ class Summary(BaseModel):
     region: str
     town: str
     structure: str
+    tier: str
     name: str
     access: str
     note: str
@@ -101,7 +112,7 @@ class Archive(BaseModel):
     logs: list[LegacyLog]
 
 
-QUERY = """SELECT w.id,w.location_id,l.region,l.town,l.structure,w.name,w.access,w.note,
+QUERY = """SELECT w.id,w.location_id,l.region,l.town,l.structure,l.tier,w.name,w.access,w.note,
  w.status,w.version,w.observed_at,w.sections FROM warehouses w JOIN locations l ON l.id=w.location_id """
 
 
@@ -171,9 +182,11 @@ def create(body: Create, user: User):
     try:
         with connect() as db:
             args = (body.region, body.town, body.structure)
+            # 新地点由普通成员创建时固定为「临时」标签，与旧站一致。已有地点保留原标签。
             db.execute(
-                "INSERT INTO locations(id,region,town,structure) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                (str(uuid4()), *args),
+                """INSERT INTO locations(id,region,town,structure,tier) VALUES(%s,%s,%s,%s,%s)
+                   ON CONFLICT DO NOTHING""",
+                (str(uuid4()), *args, body.tier if user["role"] == "admin" else "临时"),
             )
             loc = db.execute(
                 "SELECT id FROM locations WHERE lower(region)=lower(%s) AND lower(town)=lower(%s) AND lower(structure)=lower(%s)",
@@ -211,6 +224,34 @@ def note(wid: str, body: Note, user: User):
             return w
         db.execute("UPDATE warehouses SET note=%s,version=version+1 WHERE id=%s", (body.note, wid))
         return log(db, user, wid, "note")
+
+
+@router.patch("/warehouses/{wid}", response_model=Detail)
+def attributes(wid: str, body: Attributes, user: User):
+    """管理员修改仓库名称、类型或所属地点。库存与采集时间不变。"""
+    admin(user)
+    try:
+        with connect() as db:
+            w = get(db, wid, True)
+            version(w, body.version)
+            if (w["name"], w["access"], w["location_id"]) == (
+                body.name,
+                body.access,
+                body.location_id,
+            ):
+                return w
+            if not db.execute(
+                "SELECT 1 FROM locations WHERE id=%s", (body.location_id,)
+            ).fetchone():
+                raise HTTPException(422, "location_missing")
+            db.execute(
+                """UPDATE warehouses SET name=%s,access=%s,location_id=%s,version=version+1
+                   WHERE id=%s""",
+                (body.name, body.access, body.location_id, wid),
+            )
+            return log(db, user, wid, "edit")
+    except UniqueViolation:
+        raise HTTPException(409, "warehouse_identity_reserved") from None
 
 
 @router.post("/warehouses/{wid}/actions", response_model=Detail)
@@ -298,3 +339,58 @@ def totals(user: User):
         return db.execute("""SELECT r->>'name' AS name,coalesce(s->>'label','') AS label,sum((r->>'qty')::bigint)::bigint AS qty
    FROM warehouses w,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
    WHERE status IN ('active','paused') GROUP BY 1,2 ORDER BY 1,2""").fetchall()
+
+
+class Stock(BaseModel):
+    warehouse_id: str
+    section: int
+    label: str
+    row: int
+    name: str
+    qty: int
+
+
+@router.get("/stock", response_model=list[Stock])
+def stock(user: User, include_zero: bool = False):
+    """正常和暂停仓库的逐行库存，用于全库搜索、导出与分析。"""
+    with connect() as db:
+        return db.execute(
+            """SELECT w.id AS warehouse_id,(s.i-1)::int AS section,coalesce(s.v->>'label','') AS label,
+               (r.j-1)::int AS row,r.v->>'name' AS name,(r.v->>'qty')::bigint AS qty
+               FROM warehouses w,
+               jsonb_array_elements(w.sections) WITH ORDINALITY s(v,i),
+               jsonb_array_elements(s.v->'rows') WITH ORDINALITY r(v,j)
+               WHERE w.status IN ('active','paused') AND (%s OR (r.v->>'qty')::bigint>0)
+               ORDER BY w.id,s.i,r.j""",
+            (include_zero,),
+        ).fetchall()
+
+
+class Activity(BaseModel):
+    kind: Literal["warehouse", "location"]
+    target_id: str
+    target: str
+    action: str
+    version: int | None
+    at: AwareDatetime
+    username: str
+
+
+@router.get("/events", response_model=list[Activity])
+def events(user: User, limit: Annotated[int, Query(ge=1, le=1000)] = 200):
+    """全站最近的仓库与地点操作，新的在前。"""
+    admin(user)
+    with connect() as db:
+        return db.execute(
+            """(SELECT 'warehouse' AS kind,e.warehouse_id AS target_id,
+                 concat_ws(' / ',e.snapshot->>'region',e.snapshot->>'town',e.snapshot->>'structure',
+                   e.snapshot->>'name') AS target,e.action,e.version,e.at,a.username
+               FROM events e JOIN accounts a ON a.id=e.actor ORDER BY e.at DESC LIMIT %s)
+               UNION ALL
+               (SELECT 'location',e.location_id,
+                 concat_ws(' / ',e.snapshot->>'region',e.snapshot->>'town',e.snapshot->>'structure'),
+                 e.action,(e.snapshot->>'version')::bigint,e.at,a.username
+               FROM location_events e JOIN accounts a ON a.id=e.actor ORDER BY e.at DESC LIMIT %s)
+               ORDER BY at DESC LIMIT %s""",
+            (limit, limit, limit),
+        ).fetchall()

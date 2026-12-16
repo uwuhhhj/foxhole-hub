@@ -1,6 +1,6 @@
 import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foot,
   mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
-import {warehouses,summary,detail} from './inventory.js'
+import {warehouses,summary,detail,labels} from './inventory.js'
 
 let registering=false
 const form=$('#login'), fields=form.elements
@@ -110,16 +110,23 @@ async function accounts(show) {
 }
 
 async function archive(show){
-  const {logs,series}=await api('/inventory/archive')
+  const [{logs,series},recent]=await Promise.all([api('/inventory/archive'),api('/inventory/events?limit=500')])
   const lines=Object.values(series).sort((a,b)=>a.n.localeCompare(b.n,'zh'))
-  if(!show(title('ARCHIVE','历史档案','旧站迁移的只读记录。上线后的操作可在各仓库查看。')+
-    `<div class="tools"><select aria-label="档案类型" id="kind"><option value="log">操作日志（${logs.length}）</option>
+  if(!show(title('ARCHIVE','操作记录','新版的仓库与地点操作，以及旧站迁移的只读档案。')+
+    `<div class="tools"><select aria-label="档案类型" id="kind"><option value="recent">新版操作（${recent.length}）</option>
+      <option value="log">旧站日志（${logs.length}）</option>
       <option value="series">物品历史（${lines.length}）</option></select>
       <input type="search" id="filter" placeholder="搜索档案" aria-label="搜索档案"></div><div class="panel" id="records"></div>`))return
   const render=()=>{
     const term=$('#filter').value.toLowerCase()
     const match=text=>text.toLowerCase().includes(term)
-    $('#records').innerHTML=($('#kind').value==='log' ?
+    const kind=$('#kind').value
+    $('#records').innerHTML=(kind==='recent'?
+      recent.filter(e=>match([e.target,e.username,e.action,labels[e.action]].join(' '))).map(e=>`<div class="row"><div>
+        <b>${e.kind==='location'?'地点':'仓库'} · ${esc(locationLabels[e.action]&&e.kind==='location'?locationLabels[e.action]:labels[e.action]||e.action)}</b>　${esc(e.target)}
+        <p class="muted">${esc(e.username)} · ${time(e.at)}${e.version?' · v'+e.version:''}</p></div>
+        ${e.kind==='warehouse'?`<button data-open="${esc(e.target_id)}">查看</button>`:''}</div>`):
+      kind==='log' ?
       logs.filter(l=>match([l.op,l.action,l.detail].join(' '))).map(l=>`<div class="row"><div><b>${esc(l.action)}</b>　${esc(l.detail)}
         <p class="muted">${esc(l.op)} · ${time(l.t)}</p></div></div>`):
       lines.filter(l=>match(l.n)).map(l=>`<div class="row"><div><b>${esc(l.n)}</b>
@@ -127,8 +134,13 @@ async function archive(show){
     ).join('')||empty('没有匹配的历史记录')
   }
   $('#filter').oninput=$('#kind').onchange=render
+  $('#records').onclick=e=>{
+    const id=e.target.closest('[data-open]')?.dataset.open
+    if(id)navigate('detail',id)
+  }
   render()
 }
+const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
 let request=0
 function navigate(name,id){

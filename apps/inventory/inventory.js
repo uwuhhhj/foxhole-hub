@@ -1,46 +1,152 @@
 import {$, state, api, admin, dialog, modal, notify, title, foot, path, warehouse, esc,
-  options, types, statuses, status, place, time, empty} from './ui.js'
+  options, types, statuses, status, place, time, empty, tierBadge} from './ui.js'
 import {importStock, saveSnapshot, clockField} from './paste.js'
+import {batchImport} from './batch.js'
+import {downloadCsv, downloadXlsx, stamp} from './export.js'
+import {editLocation, removeLocation, locationNote, mapNote, editWarehouse} from './locations.js'
 
 const commands={active:['pause','archive','delete'],paused:['resume','archive','delete'],
   archived:['restore','delete'],deleted:['restore']}
-const labels={pause:'暂停同步',resume:'恢复同步',archive:'归档',delete:'删除',restore:'恢复',
-  snapshot:'更新库存',create:'创建仓库',resync:'重新同步',note:'修改备注'}
+export const labels={pause:'暂停同步',resume:'恢复同步',archive:'归档',delete:'删除',restore:'恢复',
+  snapshot:'更新库存',create:'创建仓库',resync:'重新同步',note:'修改备注',edit:'编辑仓库'}
 const explains={pause:'仍参与汇总，只有管理员可手动重新同步。',resume:'允许写入新的库存快照。',
   archive:'退出汇总并停止同步，保留全部库存。',delete:'移出汇总并标记为已删除，仍可由管理员恢复。',restore:'恢复后进入暂停状态，重新计入汇总。'}
 
+const placeOf=w=>[w.region,w.town,w.structure].join(' / ')
+
+async function exportAll(list,locs,maps,excel){
+  const stock=await api('/inventory/stock?include_zero=true')
+  const byId=new Map(list.map(w=>[w.id,w])), locById=new Map(locs.map(l=>[l.id,l]))
+  const mapNotes=new Map(maps.map(m=>[m.region,m.note]))
+  if(!excel){
+    const rows=[['地区','城镇','设施','地点标签','地点备注','地图备注','仓库','仓库类型','仓库状态','仓库备注','分组','物品','数量','采集时间']]
+    for(const r of stock){
+      const w=byId.get(r.warehouse_id)
+      if(!w)continue
+      const l=locById.get(w.location_id)
+      rows.push([w.region,w.town,w.structure,w.tier,l?.note||'',mapNotes.get(w.region)||'',w.name,types[w.access]||w.access,
+        statuses[w.status],w.note,r.label,r.name,r.qty,w.observed_at?new Date(w.observed_at).toLocaleString('zh-CN',{hour12:false}):''])
+    }
+    return downloadCsv(`库存明细-${stamp()}.csv`,rows)
+  }
+  const head=[['导出时间',new Date().toLocaleString('zh-CN',{hour12:false}),'导出人',state.user.game_name]]
+  const totals=await api('/inventory/summary')
+  const sheets=[{name:'全团汇总',rows:[...head,[],['分组','物品','数量'],...totals.filter(t=>t.qty>0)
+    .sort((a,b)=>a.label.localeCompare(b.label,'zh')||b.qty-a.qty).map(t=>[t.label,t.name,t.qty])],bold:[2]}]
+  const per=new Map()
+  for(const r of stock)if(r.qty>0){
+    if(!per.has(r.warehouse_id))per.set(r.warehouse_id,[])
+    per.get(r.warehouse_id).push(r)
+  }
+  for(const [id,rows] of per){
+    const w=byId.get(id)
+    if(!w)continue
+    sheets.push({name:w.town+' - '+w.name,rows:[[placeOf(w)+' / '+w.name],
+      ['采集时间',time(w.observed_at),'状态',statuses[w.status]],[],['分组','物品','数量'],
+      ...rows.map(r=>[r.label,r.name,r.qty])],bold:[0,3]})
+  }
+  downloadXlsx(`库存汇总-${stamp()}.xlsx`,sheets)
+}
+
 export async function warehouses(show,navigate){
-  const list=await api(path+(admin()?'?include_inactive=true':''))
+  const [list,locs,maps]=await Promise.all([api(path+(admin()?'?include_inactive=true':'')),
+    api('/inventory/locations'),api('/inventory/map-notes')])
   const active=list.filter(w=>w.status==='active'||w.status==='paused')
+  const noteOf=new Map(maps.map(m=>[m.region,m]))
+  const tierSet=[...new Set(locs.map(l=>l.tier))].sort((a,b)=>a.localeCompare(b,'zh'))
   if(!show(title('WAREHOUSES','仓库',`${new Set(active.map(w=>w.location_id)).size} 个地点 · ${active.length} 个仓库参与汇总`,
-    '<button id="refresh">刷新</button><button class="primary" id="create">＋ 新建仓库</button>')+
-    `<div class="tools"><input type="search" id="query" placeholder="搜索地点、仓库或备注" aria-label="搜索仓库">
+    `<button id="refresh">刷新</button><button id="csv">导出 CSV</button>${admin()?'<button id="xlsx">导出 Excel</button>':''}
+    <button id="batch">批量导入</button><button class="primary" id="create">＋ 新建仓库</button>`)+
+    `<div class="tools"><select aria-label="搜索范围" id="mode"><option value="place">搜仓库</option><option value="item">搜物品</option></select>
+      <input type="search" id="query" placeholder="搜索地点、仓库或备注" aria-label="搜索">
+      <select aria-label="地点标签" id="tier"><option value="">全部标签</option>${options(tierSet.map(t=>[t,t]))}</select>
       <select aria-label="仓库状态" id="scope"><option value="open">正常及暂停</option>
       ${options(Object.entries(statuses).filter(([key])=>admin()||['active','paused'].includes(key)))}
       ${admin()?'<option value="all">全部状态</option>':''}</select>
-      <span class="muted">点击仓库查看明细或导入库存</span></div><div id="locations"></div>`))return
-  $('#refresh').onclick=()=>navigate('list')
+      <span class="muted" id="hint">点击仓库查看明细或导入库存</span></div><div id="locations"></div>`))return
+  const reload=()=>navigate('list')
+  $('#refresh').onclick=reload
   $('#create').onclick=()=>importStock(null,navigate)
-  const render=()=>{
-    const query=$('#query').value.trim().toLowerCase(), mode=$('#scope').value
-    const groups=new Map()
+  $('#batch').onclick=()=>batchImport(navigate)
+  const exporting=excel=>async e=>{
+    const b=e.currentTarget
+    b.disabled=true
+    try{await exportAll(list,locs,maps,excel)}catch(err){notify(err.message)}finally{b.disabled=false}
+  }
+  $('#csv').onclick=exporting(false)
+  if(admin())$('#xlsx').onclick=exporting(true)
+  let stock=null
+  const items=async query=>{
+    stock??=await api('/inventory/stock')
+    const byId=new Map(active.map(w=>[w.id,w]))
+    const hits=stock.filter(r=>byId.has(r.warehouse_id)&&r.name.toLowerCase().includes(query)&&(!$('#tier').value||byId.get(r.warehouse_id).tier===$('#tier').value))
+      .sort((a,b)=>a.name.localeCompare(b.name,'zh')||b.qty-a.qty)
+    const total=new Map()
+    for(const r of hits)total.set(r.name,(total.get(r.name)||0)+r.qty)
+    $('#hint').textContent=query?`${total.size} 种物品 · ${hits.length} 处库存`:'输入物品名称，在所有正常及暂停仓库中查找'
+    if(!query)return $('#locations').innerHTML=empty('输入物品名称开始搜索')
+    $('#locations').innerHTML=hits.length?[...total].map(([name,sum])=>`<section class="panel">
+      <div class="bar"><h3>${esc(name)}</h3><strong class="mono">${sum.toLocaleString()}</strong></div>
+      ${hits.filter(r=>r.name===name).map(r=>{const w=byId.get(r.warehouse_id);return `<button class="list-row hit" data-id="${esc(w.id)}" data-item="${esc(name)}">
+        <strong>${esc(w.name)}</strong><small>${esc(placeOf(w))}</small><small>${esc(r.label||'未分组')}</small>
+        <b class="mono">${r.qty.toLocaleString()}</b><span>›</span></button>`}).join('')}</section>`).join(''):empty('没有找到库存大于零的匹配物品')
+  }
+  const places=()=>{
+    const query=$('#query').value.trim().toLowerCase(), mode=$('#scope').value, tier=$('#tier').value
+    const byLoc=new Map(locs.map(l=>[l.id,{loc:l,rows:[]}]))
     for(const w of list){
       if(mode==='open' ? !active.includes(w) : mode!=='all' && w.status!==mode)continue
-      if(![w.name,w.region,w.town,w.structure,w.note].join(' ').toLowerCase().includes(query))continue
-      if(!groups.has(w.location_id))groups.set(w.location_id,[])
-      groups.get(w.location_id).push(w)
+      byLoc.get(w.location_id)?.rows.push(w)
     }
-    $('#locations').innerHTML=Array.from(groups.values()).map(group=>`<section class="panel">
-      <div class="bar"><h2>${place(group[0])}</h2><small>${group.length} 个仓库</small></div>
-      ${group.map(w=>`<button class="list-row" data-id="${esc(w.id)}">
-        <strong>${esc(w.name)}</strong><small>${types[w.access]||esc(w.access)}</small><span>${status(w.status)}</span>
-        <small title="${esc(w.note)}">${esc(w.note||'—')}</small><small>${time(w.observed_at)}</small><span>›</span>
-      </button>`).join('')}</section>`).join('')||empty('暂无符合条件的仓库')
+    const regions=new Map()
+    for(const {loc,rows} of byLoc.values()){
+      if(tier&&loc.tier!==tier)continue
+      // 空地点只在默认视图向管理员显示，方便清理。
+      if(!rows.length&&!(admin()&&mode==='open'&&!loc.warehouses))continue
+      const text=[loc.region,loc.town,loc.structure,loc.note,noteOf.get(loc.region)?.note,...rows.flatMap(w=>[w.name,w.note])].join(' ').toLowerCase()
+      if(!text.includes(query))continue
+      if(!regions.has(loc.region))regions.set(loc.region,[])
+      regions.get(loc.region).push({loc,rows})
+    }
+    $('#hint').textContent='点击仓库查看明细或导入库存'
+    $('#locations').innerHTML=[...regions].sort((a,b)=>a[0].localeCompare(b[0],'zh')).map(([region,group])=>{
+      const m=noteOf.get(region)
+      return `<div class="region"><div class="bar plain"><h2>${esc(region)}</h2>
+        <button class="link" data-map="${esc(region)}">${m?'编辑地图备注':'＋ 地图备注'}</button></div>
+        ${m?`<p class="info">${esc(m.note)}<small> · ${esc(m.username||'旧站')} ${time(m.at)}</small></p>`:''}
+        ${group.map(({loc,rows})=>`<section class="panel">
+        <div class="bar"><div class="group"><h3>${esc(loc.town)} / ${esc(loc.structure)}</h3>${tierBadge(loc.tier)}<small>${rows.length} 个仓库</small></div>
+          <div class="group"><button class="link" data-loc-note="${esc(loc.id)}">备注</button>
+          ${admin()?`<button class="link" data-loc-edit="${esc(loc.id)}">编辑地点</button>
+          ${loc.warehouses?'':`<button class="link danger" data-loc-del="${esc(loc.id)}">删除</button>`}`:''}</div></div>
+        ${loc.note?`<div class="row note">${esc(loc.note)}</div>`:''}
+        ${rows.map(w=>`<button class="list-row" data-id="${esc(w.id)}">
+          <strong>${esc(w.name)}</strong><small>${types[w.access]||esc(w.access)}</small><span>${status(w.status)}</span>
+          <small title="${esc(w.note)}">${esc(w.note||'—')}</small><small>${time(w.observed_at)}</small><span>›</span>
+        </button>`).join('')||'<div class="row muted">没有仓库</div>'}</section>`).join('')}</div>`
+    }).join('')||empty('暂无符合条件的仓库')
   }
-  $('#scope').onchange=$('#query').oninput=render
+  const render=async()=>{
+    const item=$('#mode').value==='item'
+    $('#query').placeholder=item?'搜索物品名称':'搜索地点、仓库或备注'
+    $('#scope').disabled=item
+    if(!item)return places()
+    try{await items($('#query').value.trim().toLowerCase())}catch(e){notify(e.message)}
+  }
+  $('#mode').onchange=$('#scope').onchange=$('#tier').onchange=$('#query').oninput=render
+  const locOf=id=>locs.find(l=>l.id===id)
   $('#locations').onclick=e=>{
-    const row=e.target.closest('[data-id]')
-    if(row)navigate('detail',row.dataset.id)
+    const t=e.target.closest('[data-id],[data-map],[data-loc-note],[data-loc-edit],[data-loc-del]')
+    if(!t)return
+    const d=t.dataset
+    if(d.id){
+      state.focus=d.item||''
+      navigate('detail',d.id)
+    }
+    else if(d.map!==undefined)mapNote(d.map,noteOf.get(d.map),reload)
+    else if(d.locNote)locationNote(locOf(d.locNote),reload)
+    else if(d.locEdit)editLocation(locOf(d.locEdit),reload)
+    else if(d.locDel)removeLocation(locOf(d.locDel),reload)
   }
   render()
 }
@@ -58,9 +164,9 @@ export function cards(sections,filter=()=>true,editable=false) {
   }).join('') || empty('暂无匹配物品，请调整搜索条件或显示零库存。')
 }
 
-function controls(sections,editable=false){
+function controls(sections,editable=false,query=''){
   return `<div class="controls">
-    <input id="query" type="search" aria-label="搜索物品" placeholder="搜索物品名称">
+    <input id="query" type="search" aria-label="搜索物品" placeholder="搜索物品名称" value="${esc(query)}">
     <select id="section" aria-label="库存分组"><option value="">全部分组</option>
       ${options(sections.map((s,i)=>[i,s.label||'未分组']))}</select>
     <label class="check"><input type="checkbox" id="zeros" ${editable?'checked':''}>显示零库存</label>
@@ -97,8 +203,10 @@ export async function summary(show){
     groups.get(r.label).rows.push(r)
   }
   const sections=Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label,'zh'))
-  if(!show(title('INVENTORY','库存汇总','统计正常和已暂停仓库，同组同名物品合计。')+controls(sections)))return
+  if(!show(title('INVENTORY','库存汇总','统计正常和已暂停仓库，同组同名物品合计。','<button id="csv">导出 CSV</button>')+controls(sections)))return
   bindItems(sections)
+  $('#csv').onclick=()=>downloadCsv(`库存汇总-${stamp()}.csv`,[['分组','物品','数量'],
+    ...sections.flatMap(s=>s.rows.map(r=>[s.label,r.name,r.qty]))])
 }
 
 async function log(w){
@@ -128,8 +236,10 @@ function note(w,navigate){
 
 export async function detail(show,navigate,id){
   const w=await api(warehouse(id))
+  let focus=state.focus||''
+  state.focus=''
   const allowed=(w.status==='active'&&(w.access!=='Public'||admin()))||(w.status==='paused'&&admin())
-  const adminTools=admin()?`<button id="log">操作记录</button>${commands[w.status].map(key=>
+  const adminTools=admin()?`<button id="log">操作记录</button><button id="attrs">编辑仓库</button>${commands[w.status].map(key=>
     `<button class="${key==='delete'?'danger':''}" data-action="${key}">${labels[key]}</button>`).join('')}`:''
   const render=editable=>{
     const sections=structuredClone(w.sections)
@@ -139,17 +249,22 @@ export async function detail(show,navigate,id){
       `<div class="panel"><div class="bar"><div class="group">
         <button class="link" id="back">‹ 仓库列表</button><small>采集于 ${time(w.observed_at)} · v${w.version}</small>
         </div><div class="group">${editable?'':adminTools}
+        ${editable?'':'<button id="export">导出 CSV</button>'}
         ${allowed&&!editable?'<button id="note">修改备注</button>':''}</div></div>
         ${w.note?`<div class="row">${esc(w.note)}</div>`:''}</div>
       ${w.status==='paused'?'<p class="info warn">此仓库已暂停同步，库存仍计入汇总。管理员可手动重新同步。</p>':''}
-      ${controls(sections,editable)}
+      ${controls(sections,editable,focus)}
       ${editable?`<form class="actions" id="adjust"><span id="changes">已修改 0 行</span>${clockField()}
         <div class="group"><button type="button" id="cancel">取消</button>
         <button type="submit" class="primary">${w.status==='paused'?'重新同步':'保存库存'}</button></div>
         <p class="error" role="alert"></p></form>`:''}`))return
     $('#back').onclick=()=>navigate('list')
     bindItems(sections,editable,w.sections)
+    focus=''
     if(!editable){
+      $('#export').onclick=()=>downloadCsv(`${w.town}-${w.name}-${stamp()}.csv`,[['地点',placeOf(w),'仓库',w.name],
+        ['采集时间',time(w.observed_at),'版本',w.version],[],['分组','行','物品','数量'],
+        ...w.sections.flatMap(s=>s.rows.map((r,j)=>[s.label,j+1,r.name,r.qty]))])
       if(allowed){
         $('#edit').onclick=()=>{
           render(true)
@@ -160,6 +275,7 @@ export async function detail(show,navigate,id){
       }
       if(admin()){
         $('#log').onclick=()=>log(w)
+        $('#attrs').onclick=()=>editWarehouse(w,saved=>navigate('detail',saved.id)).catch(e=>notify(e.message))
         document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(w,b.dataset.action,navigate))
       }
       return

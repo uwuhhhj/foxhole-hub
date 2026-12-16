@@ -13,6 +13,8 @@ export const time = v => v ? new Date(v).toLocaleString('zh-CN',{
 }) : '未记录'
 export const roles = {admin:'管理员', member:'普通成员'}
 export const types = {Public:'公仓',Reserve:'储备',Private:'私有'}
+export const tiers = ['后勤','中转','前线','临时','其他']
+export const tierBadge = t => `<span class="badge tier">${esc(t)}</span>`
 export const statuses = {active:'正常',paused:'已暂停',archived:'已归档',deleted:'已删除'}
 export const status = s => `<span class="badge ${s}">${statuses[s]}</span>`
 export const place = w => [w.region, w.town, w.structure].map(esc).join(' / ')
@@ -43,7 +45,10 @@ const errors = {
   invalid_header:'无法识别表头，请检查地区、城镇和设施。',invalid_header_time:'请检查表头中的采集时间。',
   one_warehouse_at_a_time:'请每次粘贴一个仓库。',no_rows:'未识别到物品行。',
   ambiguous_rows:'同名行无法唯一匹配，请粘贴完整分组，或直接编辑库存数量。',
-  access_mismatch:'公仓数据不能写入此仓库。',inventory_too_large:'库存超出分组或行数限制。'
+  access_mismatch:'公仓数据不能写入此仓库。',inventory_too_large:'库存超出分组或行数限制。',
+  location_missing:'没有找到地点，请刷新后重试。',location_in_use:'地点下仍有仓库记录，请先把仓库移到其他地点。',
+  location_identity_reserved:'已有相同地区、城镇和设施的地点。',invalid_region:'请检查地图名称。',
+  missing_header:'缺少游戏表头，批量导入需要每段都带表头。',too_many_warehouses:'一次最多导入 40 个仓库。'
 }
 
 let timer

@@ -1,0 +1,6458 @@
+{
+ "commit": "f13e3bf28c105842e4890363b1196cd1e5569c2f",
+ "regions": {
+  "Acrithia": {
+   "hex": "AcrithiaHex",
+   "image": "acrithia.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Astero's Spear",
+     false,
+     0.6292714,
+     0.18665193
+    ],
+    [
+     "Camp Omicron",
+     true,
+     0.71446663,
+     0.12350824
+    ],
+    [
+     "Duelling Kegs",
+     false,
+     0.32337892,
+     0.71220475
+    ],
+    [
+     "Fated Heel",
+     false,
+     0.58800983,
+     0.3380633
+    ],
+    [
+     "Final March",
+     false,
+     0.80758244,
+     0.29250857
+    ],
+    [
+     "Heir Apparent",
+     true,
+     0.45826307,
+     0.094163164
+    ],
+    [
+     "Legion Ranch",
+     true,
+     0.7532782,
+     0.4639188
+    ],
+    [
+     "Nereid Keep",
+     true,
+     0.71448785,
+     0.63494116
+    ],
+    [
+     "Patridia",
+     true,
+     0.3927823,
+     0.609666
+    ],
+    [
+     "Riverlands",
+     false,
+     0.49876517,
+     0.83077586
+    ],
+    [
+     "Swordfort",
+     true,
+     0.2708097,
+     0.29338244
+    ],
+    [
+     "The Brinehold",
+     true,
+     0.49710044,
+     0.48647487
+    ],
+    [
+     "Thetus Ring",
+     true,
+     0.42926803,
+     0.32354346
+    ],
+    [
+     "Weary Slumber",
+     false,
+     0.31429753,
+     0.14879908
+    ]
+   ]
+  },
+  "Allod's Bight": {
+   "hex": "AllodsBightHex",
+   "image": "allodsbight.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "A Captain's Repose",
+     false,
+     0.5932731,
+     0.8355915
+    ],
+    [
+     "Allod's Children",
+     false,
+     0.11191041,
+     0.41417748
+    ],
+    [
+     "Belaying Trace",
+     true,
+     0.2464044,
+     0.5615137
+    ],
+    [
+     "Blunder Bight",
+     false,
+     0.6916226,
+     0.12754051
+    ],
+    [
+     "Breath of Cetus",
+     false,
+     0.696068,
+     0.6411313
+    ],
+    [
+     "Gangrenous Hollow",
+     false,
+     0.3076385,
+     0.7364839
+    ],
+    [
+     "Harpy's Perch",
+     false,
+     0.50235146,
+     0.3998172
+    ],
+    [
+     "Homesick",
+     true,
+     0.3531582,
+     0.38265672
+    ],
+    [
+     "Mercy's Wail",
+     true,
+     0.51238513,
+     0.5703627
+    ],
+    [
+     "Rumhold",
+     true,
+     0.25670072,
+     0.24363878
+    ],
+    [
+     "Scurvyshire",
+     true,
+     0.37265283,
+     0.20996757
+    ],
+    [
+     "The List",
+     false,
+     0.22667567,
+     0.80759597
+    ],
+    [
+     "The Rumroad",
+     false,
+     0.18821536,
+     0.28423867
+    ],
+    [
+     "The Stone Plank",
+     true,
+     0.7455613,
+     0.44608068
+    ],
+    [
+     "The Turncoat",
+     true,
+     0.38879034,
+     0.73078084
+    ],
+    [
+     "Titan's End",
+     false,
+     0.53741086,
+     0.109029606
+    ],
+    [
+     "Witch's Last Flight",
+     false,
+     0.6181798,
+     0.26963705
+    ]
+   ]
+  },
+  "Ash Fields": {
+   "hex": "AshFieldsHex",
+   "image": "ashfields.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Ashtown",
+     true,
+     0.5143172,
+     0.5525154
+    ],
+    [
+     "Camp Omega",
+     true,
+     0.7096968,
+     0.12712017
+    ],
+    [
+     "Cometa",
+     true,
+     0.27839515,
+     0.22447485
+    ],
+    [
+     "Electi",
+     true,
+     0.46130008,
+     0.133538
+    ],
+    [
+     "Gunslinger's Pass",
+     false,
+     0.40480655,
+     0.91855067
+    ],
+    [
+     "Mount Blackmoth",
+     false,
+     0.59724534,
+     0.2234254
+    ],
+    [
+     "Mount Brimstone",
+     false,
+     0.41860235,
+     0.8069577
+    ],
+    [
+     "Omega Valley",
+     false,
+     0.75688833,
+     0.30764285
+    ],
+    [
+     "Sootflow",
+     true,
+     0.71663564,
+     0.72119087
+    ],
+    [
+     "Tar Creek",
+     false,
+     0.25911945,
+     0.5969615
+    ],
+    [
+     "The Ashfort",
+     true,
+     0.75574505,
+     0.42160434
+    ],
+    [
+     "The Calamity",
+     true,
+     0.26671404,
+     0.44761574
+    ],
+    [
+     "The Red River",
+     false,
+     0.51841533,
+     0.3471736
+    ],
+    [
+     "The Stillness",
+     false,
+     0.37764594,
+     0.41737863
+    ],
+    [
+     "Twin Flames",
+     false,
+     0.7930806,
+     0.5975344
+    ],
+    [
+     "Wasteful Calm",
+     false,
+     0.45589614,
+     0.6622806
+    ]
+   ]
+  },
+  "Basin Sionnach": {
+   "hex": "BasinSionnachHex",
+   "image": "basinsionnach.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Basin Sionnach",
+     false,
+     0.37180838,
+     0.36804
+    ],
+    [
+     "Basinhome",
+     true,
+     0.35348263,
+     0.7858053
+    ],
+    [
+     "Cunning Cross",
+     false,
+     0.69363093,
+     0.22195037
+    ],
+    [
+     "Cuttail Station",
+     true,
+     0.6165509,
+     0.32046065
+    ],
+    [
+     "Lamplight",
+     true,
+     0.7055696,
+     0.5793747
+    ],
+    [
+     "Radiant Shore",
+     false,
+     0.23862335,
+     0.66145176
+    ],
+    [
+     "Sess",
+     true,
+     0.22391447,
+     0.41179398
+    ],
+    [
+     "Stoic",
+     true,
+     0.85562885,
+     0.42999405
+    ],
+    [
+     "The Den",
+     true,
+     0.4074,
+     0.5118155
+    ],
+    [
+     "The Foxfields",
+     false,
+     0.39967486,
+     0.18785414
+    ],
+    [
+     "Torchwood",
+     false,
+     0.73248684,
+     0.7331818
+    ]
+   ]
+  },
+  "Callahan's Passage": {
+   "hex": "CallahansPassageHex",
+   "image": "callahanspassage.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Callahan's Eye",
+     false,
+     0.30864334,
+     0.26224336
+    ],
+    [
+     "Chapel Access",
+     false,
+     0.8670075,
+     0.52318686
+    ],
+    [
+     "Cragsfield",
+     false,
+     0.5690361,
+     0.19898543
+    ],
+    [
+     "Cragsroad",
+     false,
+     0.44606456,
+     0.35310647
+    ],
+    [
+     "Cragstown",
+     true,
+     0.51669085,
+     0.13976866
+    ],
+    [
+     "Crumbling Post",
+     true,
+     0.35385895,
+     0.7248818
+    ],
+    [
+     "Lingering Lashes",
+     false,
+     0.39600572,
+     0.16319244
+    ],
+    [
+     "Lochan",
+     false,
+     0.54940885,
+     0.5079033
+    ],
+    [
+     "Lochan Berth",
+     true,
+     0.56270015,
+     0.42374668
+    ],
+    [
+     "Lost Tops",
+     false,
+     0.2450918,
+     0.87107843
+    ],
+    [
+     "Overlook Hill",
+     true,
+     0.5252302,
+     0.6481513
+    ],
+    [
+     "Scáth Passing",
+     true,
+     0.34909955,
+     0.53184307
+    ],
+    [
+     "Sioc Approach",
+     false,
+     0.6218272,
+     0.67211956
+    ],
+    [
+     "Solas Gateway",
+     false,
+     0.23241858,
+     0.42319626
+    ],
+    [
+     "Solas Gorge",
+     true,
+     0.19406947,
+     0.33073047
+    ],
+    [
+     "Soured Fields",
+     false,
+     0.09100611,
+     0.532157
+    ],
+    [
+     "The Crumbling Passage",
+     true,
+     0.45544657,
+     0.7847246
+    ],
+    [
+     "The Key",
+     false,
+     0.7205697,
+     0.9363465
+    ],
+    [
+     "The Lance",
+     false,
+     0.38485914,
+     0.07471772
+    ],
+    [
+     "The Latch",
+     true,
+     0.72713715,
+     0.68313295
+    ],
+    [
+     "The Procession",
+     true,
+     0.7513888,
+     0.43929663
+    ],
+    [
+     "The Rust Road",
+     false,
+     0.20239393,
+     0.69895375
+    ],
+    [
+     "The Stern",
+     false,
+     0.7807102,
+     0.7850171
+    ],
+    [
+     "Twisted Mumble",
+     false,
+     0.6754054,
+     0.17212075
+    ],
+    [
+     "Whispering Gulch",
+     false,
+     0.49615276,
+     1.0449303
+    ],
+    [
+     "White Chapel",
+     true,
+     0.7634679,
+     0.2669874
+    ],
+    [
+     "Winding Crag",
+     false,
+     0.52042425,
+     0.24549948
+    ]
+   ]
+  },
+  "Callum's Cape": {
+   "hex": "CallumsCapeHex",
+   "image": "callumscape.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Callum's Keep",
+     true,
+     0.3986264,
+     0.23518516
+    ],
+    [
+     "Camp Hollow",
+     true,
+     0.75129753,
+     0.2829856
+    ],
+    [
+     "Holdout",
+     true,
+     0.70983833,
+     0.5703603
+    ],
+    [
+     "Hollowhill",
+     false,
+     0.6174276,
+     0.16184537
+    ],
+    [
+     "Ire",
+     true,
+     0.4794494,
+     0.8495265
+    ],
+    [
+     "Lookout",
+     true,
+     0.75171673,
+     0.7793463
+    ],
+    [
+     "Naofa",
+     true,
+     0.14666781,
+     0.503729
+    ],
+    [
+     "Princefal Burn",
+     false,
+     0.19808379,
+     0.54685104
+    ],
+    [
+     "Scouts Jest",
+     true,
+     0.23736292,
+     0.7437504
+    ],
+    [
+     "The Dreg",
+     false,
+     0.53022766,
+     0.24204479
+    ],
+    [
+     "The Gunwall",
+     false,
+     0.4388706,
+     0.3766741
+    ],
+    [
+     "The River Vein",
+     false,
+     0.5539442,
+     0.49919212
+    ],
+    [
+     "Trail of the Dead",
+     false,
+     0.42227492,
+     0.623544
+    ],
+    [
+     "Valta Downs",
+     false,
+     0.64961797,
+     0.8310381
+    ],
+    [
+     "Vex",
+     false,
+     0.3795331,
+     0.8731494
+    ]
+   ]
+  },
+  "Clanshead Valley": {
+   "hex": "ClansheadValleyHex",
+   "image": "clansheadvalley.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Bramble Field",
+     false,
+     0.39181563,
+     0.5388692
+    ],
+    [
+     "Fallen Crown",
+     true,
+     0.28871924,
+     0.43574405
+    ],
+    [
+     "Fort Ealar",
+     true,
+     0.36983803,
+     0.71536714
+    ],
+    [
+     "Fort Esterwild",
+     true,
+     0.715624,
+     0.5858826
+    ],
+    [
+     "Fort Windham",
+     true,
+     0.40627274,
+     0.14023344
+    ],
+    [
+     "Lost Orphans",
+     false,
+     0.26198232,
+     0.6148583
+    ],
+    [
+     "Sweetholt",
+     true,
+     0.7795566,
+     0.34597865
+    ],
+    [
+     "Tallowild",
+     false,
+     0.30835137,
+     0.234913
+    ],
+    [
+     "The Bastard's Channel",
+     false,
+     0.5353866,
+     0.52028805
+    ],
+    [
+     "The King",
+     true,
+     0.5588858,
+     0.3841091
+    ],
+    [
+     "The Pike",
+     true,
+     0.58913374,
+     0.8464404
+    ],
+    [
+     "The Weathered Advance",
+     false,
+     0.36146507,
+     0.8574389
+    ],
+    [
+     "Throne of Druiminn",
+     false,
+     0.62811697,
+     0.16055289
+    ]
+   ]
+  },
+  "Deadlands": {
+   "hex": "DeadLandsHex",
+   "image": "deadlands.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Abandoned Ward",
+     true,
+     0.4065897,
+     0.4973474
+    ],
+    [
+     "Biting Tarn",
+     false,
+     0.82187194,
+     0.70537686
+    ],
+    [
+     "Border Concourse",
+     false,
+     0.8157356,
+     0.39016595
+    ],
+    [
+     "Border Thicket",
+     false,
+     0.575372,
+     0.32447058
+    ],
+    [
+     "Brine Glen",
+     true,
+     0.72561765,
+     0.7220242
+    ],
+    [
+     "Callahan's Belt",
+     false,
+     0.65850776,
+     0.31060126
+    ],
+    [
+     "Callahan's Boot",
+     true,
+     0.5475686,
+     0.4907771
+    ],
+    [
+     "Callahan's Gate",
+     true,
+     0.62483287,
+     0.110333465
+    ],
+    [
+     "Carpal Trail",
+     false,
+     0.29142216,
+     0.419198
+    ],
+    [
+     "Cemetary Junction",
+     false,
+     0.3243318,
+     0.5793932
+    ],
+    [
+     "Cemetary Lane",
+     false,
+     0.38247642,
+     0.6585629
+    ],
+    [
+     "Coracoid Footpath",
+     false,
+     0.107194014,
+     0.40021968
+    ],
+    [
+     "Crumbling Passage",
+     false,
+     0.41715685,
+     0.094843924
+    ],
+    [
+     "Hope's Causeway",
+     false,
+     0.52830327,
+     0.57945776
+    ],
+    [
+     "Iron's End",
+     true,
+     0.46120775,
+     0.26207438
+    ],
+    [
+     "Jaspar Range",
+     false,
+     0.28807592,
+     0.6632166
+    ],
+    [
+     "Liberation Point",
+     true,
+     0.24296169,
+     0.5517707
+    ],
+    [
+     "Mandible Crossroads",
+     false,
+     0.20130293,
+     0.33566573
+    ],
+    [
+     "Marrow Copse",
+     false,
+     0.35198447,
+     0.3130791
+    ],
+    [
+     "Mercy Meadow",
+     false,
+     0.12712973,
+     0.54193884
+    ],
+    [
+     "Mercy's End",
+     false,
+     0.6229164,
+     0.8306555
+    ],
+    [
+     "Overgrown Pasture",
+     false,
+     0.15952048,
+     0.6434271
+    ],
+    [
+     "Path to the Sun",
+     false,
+     0.2729478,
+     0.8931891
+    ],
+    [
+     "Pommel Annex",
+     false,
+     0.48857507,
+     0.39334437
+    ],
+    [
+     "Sun's Hollow",
+     true,
+     0.27335224,
+     0.7215378
+    ],
+    [
+     "Sunhaven Gateway",
+     false,
+     0.38722476,
+     0.56053424
+    ],
+    [
+     "Tarsal Pathway",
+     false,
+     0.20509845,
+     0.41586992
+    ],
+    [
+     "The Abbey Drag",
+     false,
+     0.7539659,
+     0.12900522
+    ],
+    [
+     "The Blade",
+     false,
+     0.5743842,
+     0.38184917
+    ],
+    [
+     "The Boneyard",
+     false,
+     0.5943891,
+     0.27163824
+    ],
+    [
+     "The Crossing",
+     false,
+     0.41764602,
+     0.4466156
+    ],
+    [
+     "The Great March",
+     false,
+     0.35632595,
+     0.88145
+    ],
+    [
+     "The Iron Passage",
+     false,
+     0.48119673,
+     0.31544363
+    ],
+    [
+     "The Iron Road",
+     false,
+     0.52781564,
+     0.13242057
+    ],
+    [
+     "The Pits",
+     true,
+     0.4651194,
+     0.6297798
+    ],
+    [
+     "The Plaza",
+     false,
+     0.42960146,
+     0.40103972
+    ],
+    [
+     "The Salt Farms",
+     true,
+     0.4569705,
+     0.8376134
+    ],
+    [
+     "The Salt March",
+     true,
+     0.82289404,
+     0.48192352
+    ],
+    [
+     "The Salt Trail",
+     false,
+     0.40397635,
+     0.7451171
+    ],
+    [
+     "The Shorn Fields",
+     false,
+     0.45553347,
+     0.91392154
+    ],
+    [
+     "The Spine",
+     true,
+     0.30697387,
+     0.23582822
+    ],
+    [
+     "The Steppes",
+     false,
+     0.66786224,
+     0.5271883
+    ]
+   ]
+  },
+  "Endless Shore": {
+   "hex": "EndlessShoreHex",
+   "image": "endlessshore.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Balor's Crown",
+     false,
+     0.6720318,
+     0.28519696
+    ],
+    [
+     "Battered Landing",
+     false,
+     0.3055171,
+     0.55011296
+    ],
+    [
+     "Brackish Point",
+     true,
+     0.30299953,
+     0.15477471
+    ],
+    [
+     "Dannan Coast",
+     false,
+     0.5379241,
+     0.100875914
+    ],
+    [
+     "Dearg's Fang",
+     false,
+     0.59473014,
+     0.36644128
+    ],
+    [
+     "Enduring Wake",
+     true,
+     0.20581831,
+     0.6122418
+    ],
+    [
+     "Iron Junction",
+     true,
+     0.35952666,
+     0.7956661
+    ],
+    [
+     "Kelpie's Mane",
+     false,
+     0.7760368,
+     0.63521427
+    ],
+    [
+     "Kelpie's Tail",
+     false,
+     0.7194254,
+     0.6748694
+    ],
+    [
+     "Liegehearth",
+     false,
+     0.30281493,
+     0.4512878
+    ],
+    [
+     "Merrow's Rest",
+     false,
+     0.7893252,
+     0.77107877
+    ],
+    [
+     "Saltbrook Channel",
+     true,
+     0.303757,
+     0.38162574
+    ],
+    [
+     "Sídhe Fall",
+     true,
+     0.48438844,
+     0.29702434
+    ],
+    [
+     "The Dark Road",
+     false,
+     0.83693856,
+     0.49502707
+    ],
+    [
+     "The Evil Eye",
+     false,
+     0.70691365,
+     0.45178506
+    ],
+    [
+     "The North Star",
+     false,
+     0.30252346,
+     0.26164305
+    ],
+    [
+     "The Old Jack Tar",
+     true,
+     0.1797868,
+     0.41211194
+    ],
+    [
+     "The Overland",
+     true,
+     0.57504135,
+     0.7966601
+    ],
+    [
+     "The Selkie Bluffs",
+     false,
+     0.57922477,
+     0.54058766
+    ],
+    [
+     "The Styx",
+     false,
+     0.464723,
+     0.6391649
+    ],
+    [
+     "The Whispering Waves",
+     false,
+     0.66084594,
+     0.5801161
+    ],
+    [
+     "Tuatha Watchpost",
+     true,
+     0.853922,
+     0.5507405
+    ],
+    [
+     "Wellchurch",
+     true,
+     0.5146297,
+     0.45945293
+    ],
+    [
+     "Woodbind",
+     true,
+     0.69931203,
+     0.7336695
+    ]
+   ]
+  },
+  "Farranac Coast": {
+   "hex": "FarranacCoastHex",
+   "image": "farranaccoast.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Apollo's Landing",
+     false,
+     0.4314927,
+     0.57976526
+    ],
+    [
+     "Cackling Strand",
+     false,
+     0.37053815,
+     0.19182852
+    ],
+    [
+     "Carrion Fields",
+     false,
+     0.61662257,
+     0.45785448
+    ],
+    [
+     "Cora Lushlands",
+     false,
+     0.54585594,
+     0.8671113
+    ],
+    [
+     "Cormac Beach",
+     false,
+     0.4727384,
+     0.78347987
+    ],
+    [
+     "Gulf of the Daughters",
+     false,
+     0.016857829,
+     0.5832988
+    ],
+    [
+     "Hermes Inlet",
+     false,
+     0.2707489,
+     0.432295
+    ],
+    [
+     "Huskhollow",
+     true,
+     0.5860919,
+     0.56278074
+    ],
+    [
+     "Iuxta Gulf",
+     false,
+     0.77839315,
+     0.14600633
+    ],
+    [
+     "Kardia",
+     false,
+     0.6261059,
+     0.86518013
+    ],
+    [
+     "Liberation Street",
+     false,
+     0.8314815,
+     0.8458243
+    ],
+    [
+     "Macha's Keening",
+     true,
+     0.70205057,
+     0.7824685
+    ],
+    [
+     "Mara",
+     true,
+     0.8549705,
+     0.48427492
+    ],
+    [
+     "McCarthy Fields",
+     false,
+     0.6015004,
+     0.7810918
+    ],
+    [
+     "Mooring Dens",
+     false,
+     0.5923805,
+     0.2851551
+    ],
+    [
+     "Pleading Wharf",
+     true,
+     0.6262762,
+     0.71746904
+    ],
+    [
+     "Scarp of Ambrose",
+     true,
+     0.4770394,
+     0.37934086
+    ],
+    [
+     "Scythe",
+     true,
+     0.78855526,
+     0.34850213
+    ],
+    [
+     "Sickle Hill",
+     false,
+     0.4659355,
+     0.44424376
+    ],
+    [
+     "Skeleton Road",
+     false,
+     0.59403133,
+     0.35402372
+    ],
+    [
+     "Sunder Beach",
+     false,
+     0.35613468,
+     0.4198639
+    ],
+    [
+     "Terra",
+     true,
+     0.6119086,
+     0.40515536
+    ],
+    [
+     "The Bay of Artemis",
+     false,
+     0.35195225,
+     0.6874335
+    ],
+    [
+     "The Bone Haft",
+     true,
+     0.50207216,
+     0.22624204
+    ],
+    [
+     "The Heart Road",
+     false,
+     0.66623056,
+     0.9169244
+    ],
+    [
+     "The Jade Cove",
+     true,
+     0.4322609,
+     0.6490256
+    ],
+    [
+     "The Mirror",
+     false,
+     0.8247223,
+     0.41111118
+    ],
+    [
+     "The Reaping Fields",
+     false,
+     0.6509468,
+     0.51992047
+    ],
+    [
+     "The River Mercy",
+     false,
+     0.57574064,
+     0.6521498
+    ],
+    [
+     "The Snag",
+     false,
+     0.89351374,
+     0.7870541
+    ],
+    [
+     "Transient Valley",
+     true,
+     0.6561139,
+     0.1455342
+    ],
+    [
+     "Victa",
+     true,
+     0.4417568,
+     0.8744741
+    ]
+   ]
+  },
+  "Fisherman's Row": {
+   "hex": "FishermansRowHex",
+   "image": "fishermansrow.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Arcadia",
+     true,
+     0.38920873,
+     0.73095393
+    ],
+    [
+     "Bident Crossroads",
+     false,
+     0.43450263,
+     0.6158199
+    ],
+    [
+     "Black Well",
+     true,
+     0.3884959,
+     0.3066156
+    ],
+    [
+     "Dankana Post",
+     true,
+     0.28446555,
+     0.60298705
+    ],
+    [
+     "Eidolo",
+     true,
+     0.46337456,
+     0.52302
+    ],
+    [
+     "Fort Ember",
+     true,
+     0.6044854,
+     0.3248994
+    ],
+    [
+     "Hangman's Court",
+     true,
+     0.7246986,
+     0.44283482
+    ],
+    [
+     "Heart of Rites",
+     false,
+     0.35531422,
+     0.46871832
+    ],
+    [
+     "House Roloi",
+     false,
+     0.26010418,
+     0.77387524
+    ],
+    [
+     "Lake Nerites",
+     false,
+     0.32699662,
+     0.54289067
+    ],
+    [
+     "Liberty Hill",
+     false,
+     0.36738095,
+     0.35783792
+    ],
+    [
+     "Oceanwatch",
+     true,
+     0.4720286,
+     0.12933528
+    ],
+    [
+     "Peripti Landing",
+     true,
+     0.29418412,
+     0.4540274
+    ],
+    [
+     "Progonos Watch",
+     false,
+     0.50500673,
+     0.44088435
+    ],
+    [
+     "The Rite Road",
+     false,
+     0.45041037,
+     0.38507676
+    ],
+    [
+     "The Satyr Stone",
+     true,
+     0.6965429,
+     0.80090946
+    ],
+    [
+     "Torch of Demeter",
+     false,
+     0.42485484,
+     0.6818757
+    ]
+   ]
+  },
+  "Godcrofts": {
+   "hex": "GodcroftsHex",
+   "image": "godcrofts.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Argosa",
+     true,
+     0.7429409,
+     0.44385427
+    ],
+    [
+     "Barreller's Way",
+     false,
+     0.6633694,
+     0.46910247
+    ],
+    [
+     "Den of Thieves",
+     false,
+     0.2886002,
+     0.28499076
+    ],
+    [
+     "Exile",
+     true,
+     0.42578155,
+     0.73800045
+    ],
+    [
+     "Fleecewatch",
+     true,
+     0.39515048,
+     0.1398176
+    ],
+    [
+     "Isawa",
+     true,
+     0.54864764,
+     0.1970142
+    ],
+    [
+     "Lipsia",
+     true,
+     0.7286327,
+     0.75959414
+    ],
+    [
+     "Peripti Depths",
+     false,
+     0.48257208,
+     0.80496967
+    ],
+    [
+     "Perpetua Channel",
+     false,
+     0.47322682,
+     0.37199098
+    ],
+    [
+     "Pig Island",
+     false,
+     0.49813956,
+     0.51225114
+    ],
+    [
+     "Primus Trames",
+     false,
+     0.5917489,
+     0.85785306
+    ],
+    [
+     "Protos",
+     true,
+     0.29480112,
+     0.4396915
+    ],
+    [
+     "Saegio",
+     true,
+     0.56165975,
+     0.4809213
+    ],
+    [
+     "The Axehead",
+     true,
+     0.26360834,
+     0.6095882
+    ],
+    [
+     "Ursa Base",
+     true,
+     0.6612842,
+     0.2427636
+    ],
+    [
+     "Vicit Bay",
+     false,
+     0.39551902,
+     0.5515155
+    ]
+   ]
+  },
+  "Great March": {
+   "hex": "GreatMarchHex",
+   "image": "greatmarch.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Camp Senti",
+     true,
+     0.37455705,
+     0.362185
+    ],
+    [
+     "Dalton Meadow",
+     false,
+     0.09930786,
+     0.6400397
+    ],
+    [
+     "Dendró Field",
+     true,
+     0.77124,
+     0.46152595
+    ],
+    [
+     "Eristown",
+     false,
+     0.78114384,
+     0.8727914
+    ],
+    [
+     "Fateless Grove",
+     false,
+     0.45355204,
+     0.090748146
+    ],
+    [
+     "Fengari",
+     false,
+     0.60990554,
+     0.74922425
+    ],
+    [
+     "Halting Valley",
+     false,
+     0.78852123,
+     0.3462852
+    ],
+    [
+     "Jack Field",
+     false,
+     0.41658077,
+     0.94294405
+    ],
+    [
+     "Jackboot Creek",
+     false,
+     0.2494908,
+     0.64345753
+    ],
+    [
+     "Legacy Pasture",
+     false,
+     0.7758614,
+     0.7780664
+    ],
+    [
+     "Leto",
+     true,
+     0.24598461,
+     0.5040848
+    ],
+    [
+     "Lionsfort",
+     true,
+     0.69568443,
+     0.12216068
+    ],
+    [
+     "Milowood",
+     false,
+     0.7739539,
+     0.6969876
+    ],
+    [
+     "Mors Range",
+     false,
+     0.69876003,
+     0.72293276
+    ],
+    [
+     "Myrmidon's Stay",
+     true,
+     0.6058823,
+     0.22973543
+    ],
+    [
+     "Remnant Acreage",
+     false,
+     0.52338797,
+     0.51566833
+    ],
+    [
+     "Remnant Villa",
+     true,
+     0.5511068,
+     0.43947107
+    ],
+    [
+     "Schala Estate",
+     false,
+     0.33548036,
+     0.635879
+    ],
+    [
+     "Scrabbling Motte",
+     false,
+     0.19585963,
+     0.17810662
+    ],
+    [
+     "Serpent Charm",
+     false,
+     0.28096482,
+     0.836178
+    ],
+    [
+     "Sitaria",
+     true,
+     0.537554,
+     0.6178947
+    ],
+    [
+     "The Black Wing",
+     false,
+     0.48719403,
+     0.7353476
+    ],
+    [
+     "The Great March",
+     false,
+     0.6500651,
+     0.7322658
+    ],
+    [
+     "The Midmarch",
+     false,
+     0.29200715,
+     0.02563422
+    ],
+    [
+     "The River Senti",
+     false,
+     0.30557615,
+     0.37844858
+    ],
+    [
+     "The Spice Road",
+     false,
+     0.37501228,
+     0.4377948
+    ],
+    [
+     "The Swan",
+     true,
+     0.40979624,
+     0.8734635
+    ],
+    [
+     "The White Wing",
+     false,
+     0.5537074,
+     0.83839923
+    ],
+    [
+     "Violet Fields",
+     false,
+     0.13429698,
+     0.32858482
+    ],
+    [
+     "Violethome",
+     true,
+     0.31300274,
+     0.19231363
+    ],
+    [
+     "Zealous Approach",
+     false,
+     0.4341586,
+     0.6098335
+    ]
+   ]
+  },
+  "Howl County": {
+   "hex": "HowlCountyHex",
+   "image": "howlcounty.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Austriaca Reservoir",
+     false,
+     0.5030339,
+     0.5478375
+    ],
+    [
+     "Checkpoint Titim",
+     false,
+     0.5060007,
+     0.41285184
+    ],
+    [
+     "Fort Red",
+     true,
+     0.8647111,
+     0.41167375
+    ],
+    [
+     "Fort Rider",
+     true,
+     0.35139802,
+     0.85675204
+    ],
+    [
+     "Great Warden Dam",
+     true,
+     0.6554019,
+     0.35621113
+    ],
+    [
+     "Hungry Wolf",
+     true,
+     0.17645623,
+     0.46003953
+    ],
+    [
+     "Little Lamb",
+     true,
+     0.5877111,
+     0.81540585
+    ],
+    [
+     "Sickleshire",
+     true,
+     0.69961804,
+     0.65790194
+    ],
+    [
+     "Slipgate Outpost",
+     true,
+     0.40390867,
+     0.38564897
+    ],
+    [
+     "Snakewall",
+     false,
+     0.3858706,
+     0.13108893
+    ],
+    [
+     "Teller Farm",
+     true,
+     0.40042853,
+     0.6461763
+    ],
+    [
+     "The Hunting Grounds",
+     false,
+     0.21771893,
+     0.6758163
+    ],
+    [
+     "Viperwalk",
+     false,
+     0.76696825,
+     0.8055809
+    ]
+   ]
+  },
+  "Kalokai": {
+   "hex": "KalokaiHex",
+   "image": "kalokai.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Baccae Ridge",
+     true,
+     0.45051804,
+     0.7249121
+    ],
+    [
+     "Bleary",
+     false,
+     0.21060354,
+     0.5777004
+    ],
+    [
+     "Camp Tau",
+     true,
+     0.68705684,
+     0.5941432
+    ],
+    [
+     "Clarity Meadow",
+     false,
+     0.6976708,
+     0.777257
+    ],
+    [
+     "Hallow",
+     true,
+     0.48302066,
+     0.4527824
+    ],
+    [
+     "Ichorus Amphitheatre",
+     false,
+     0.32009768,
+     0.3045658
+    ],
+    [
+     "Lost Greensward",
+     true,
+     0.5571165,
+     0.9006367
+    ],
+    [
+     "Night's Regret",
+     true,
+     0.21532287,
+     0.4738651
+    ],
+    [
+     "Sourtooth",
+     true,
+     0.6443212,
+     0.098580986
+    ],
+    [
+     "South March",
+     false,
+     0.40086308,
+     0.52384686
+    ],
+    [
+     "Sweethearth",
+     true,
+     0.654568,
+     0.21487646
+    ],
+    [
+     "The Stumble",
+     false,
+     0.37351593,
+     0.13980024
+    ],
+    [
+     "The Vineroad",
+     false,
+     0.8237945,
+     0.40639648
+    ],
+    [
+     "Vinum Rillet",
+     false,
+     0.3182327,
+     0.81660587
+    ]
+   ]
+  },
+  "King's Cage": {
+   "hex": "KingsCageHex",
+   "image": "kingscage.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Blackguard's Wood",
+     false,
+     0.6868487,
+     0.17017397
+    ],
+    [
+     "Bloodcroft",
+     false,
+     0.49353236,
+     0.7844939
+    ],
+    [
+     "Celes Thicket",
+     false,
+     0.3977919,
+     0.9276398
+    ],
+    [
+     "Concubine",
+     false,
+     0.40652373,
+     0.12856048
+    ],
+    [
+     "Den of Knaves",
+     true,
+     0.7129238,
+     0.32082525
+    ],
+    [
+     "Eastknife",
+     true,
+     0.6887851,
+     0.5304522
+    ],
+    [
+     "Gibbet Fields",
+     true,
+     0.67552125,
+     0.69022655
+    ],
+    [
+     "Jester's Foil",
+     false,
+     0.24492875,
+     0.34223396
+    ],
+    [
+     "Leafless Whim",
+     false,
+     0.17418413,
+     0.65651125
+    ],
+    [
+     "Ocelot Bridge",
+     false,
+     0.57395965,
+     0.43087277
+    ],
+    [
+     "Scarlethold",
+     true,
+     0.38535228,
+     0.7844939
+    ],
+    [
+     "Slipchain",
+     true,
+     0.2058332,
+     0.44086462
+    ],
+    [
+     "Southblade",
+     true,
+     0.58631134,
+     0.8250882
+    ],
+    [
+     "The Bailie",
+     true,
+     0.4612563,
+     0.19076172
+    ],
+    [
+     "The Manacle",
+     true,
+     0.38011876,
+     0.4641421
+    ],
+    [
+     "The River Blaise",
+     false,
+     0.5494889,
+     0.5984972
+    ],
+    [
+     "Wolfsbait",
+     false,
+     0.1547705,
+     0.53635985
+    ]
+   ]
+  },
+  "Kuura Strand": {
+   "hex": "KuuraStrandHex",
+   "image": "kuurastrand.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Diskanttileke",
+     false,
+     0.4984284,
+     0.7432242
+    ],
+    [
+     "Faden Point",
+     true,
+     0.36492845,
+     0.20000526
+    ],
+    [
+     "Lumia",
+     true,
+     0.39375672,
+     0.5652876
+    ],
+    [
+     "Martti",
+     true,
+     0.3664483,
+     0.819528
+    ],
+    [
+     "Menneen",
+     true,
+     0.26423877,
+     0.5158102
+    ],
+    [
+     "Pitkäjänne",
+     false,
+     0.30753502,
+     0.6890467
+    ],
+    [
+     "Sointuvasalmi",
+     false,
+     0.34110248,
+     0.2995752
+    ],
+    [
+     "Staccatosola",
+     false,
+     0.5657119,
+     0.18780534
+    ],
+    [
+     "Suosalo",
+     true,
+     0.47674507,
+     0.36991963
+    ],
+    [
+     "Talven",
+     true,
+     0.7429367,
+     0.38458812
+    ],
+    [
+     "Ukkos Gulf",
+     false,
+     0.6824638,
+     0.8255172
+    ],
+    [
+     "Virebridge",
+     false,
+     0.79757553,
+     0.49828428
+    ]
+   ]
+  },
+  "Loch Mór": {
+   "hex": "LochMorHex",
+   "image": "lochmor.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Bastard's Blade",
+     false,
+     0.21080314,
+     0.80878794
+    ],
+    [
+     "Chattering Prairie",
+     false,
+     0.6458292,
+     0.30650327
+    ],
+    [
+     "Escape",
+     false,
+     0.7199372,
+     0.9053458
+    ],
+    [
+     "Fallen Fields",
+     false,
+     0.51105756,
+     0.5317777
+    ],
+    [
+     "Feirmor",
+     true,
+     0.5025071,
+     0.43424636
+    ],
+    [
+     "Lake Severspring",
+     false,
+     0.13459364,
+     0.67867845
+    ],
+    [
+     "Loch Mor",
+     false,
+     0.46350145,
+     0.2706248
+    ],
+    [
+     "Market Road",
+     true,
+     0.20417798,
+     0.5151306
+    ],
+    [
+     "Mercy's Wish",
+     true,
+     0.45450157,
+     0.13036008
+    ],
+    [
+     "Missing Bones",
+     false,
+     0.8544347,
+     0.30717325
+    ],
+    [
+     "Moon's Copse",
+     true,
+     0.77075344,
+     0.5080013
+    ],
+    [
+     "Ousterdown",
+     false,
+     0.20533797,
+     0.66187173
+    ],
+    [
+     "Pockfields",
+     false,
+     0.5352733,
+     0.66082114
+    ],
+    [
+     "Rip",
+     false,
+     0.48696944,
+     0.7814131
+    ],
+    [
+     "Tear",
+     false,
+     0.6765988,
+     0.7775864
+    ],
+    [
+     "The Founding Fields",
+     false,
+     0.51761055,
+     0.9304205
+    ],
+    [
+     "The Glean",
+     false,
+     0.14058694,
+     0.49662516
+    ],
+    [
+     "The Reaping Road",
+     false,
+     0.30018386,
+     0.03367163
+    ],
+    [
+     "The Roilfort",
+     true,
+     0.5841027,
+     0.75919765
+    ],
+    [
+     "Tomb of the First",
+     true,
+     0.26635438,
+     0.20696227
+    ],
+    [
+     "Westmarch",
+     true,
+     0.62941134,
+     0.15675731
+    ],
+    [
+     "Widow's Wail",
+     false,
+     0.33518988,
+     0.76240003
+    ]
+   ]
+  },
+  "Lykos Isle": {
+   "hex": "LykosIsleHex",
+   "image": "lykosisle.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Aetherwood",
+     true,
+     0.6404501,
+     0.81776637
+    ],
+    [
+     "Astutia",
+     true,
+     0.7251627,
+     0.22410367
+    ],
+    [
+     "Cyrus",
+     true,
+     0.3056476,
+     0.46279287
+    ],
+    [
+     "Dancing Waves",
+     false,
+     0.60594493,
+     0.3157688
+    ],
+    [
+     "Duelling Daggers",
+     false,
+     0.6721475,
+     0.62107474
+    ],
+    [
+     "Erebus Islet",
+     true,
+     0.54390067,
+     0.59410506
+    ],
+    [
+     "Floria Pass",
+     false,
+     0.4247602,
+     0.72103286
+    ],
+    [
+     "Fort Guile",
+     true,
+     0.5939864,
+     0.16284257
+    ],
+    [
+     "Mount Lynel",
+     false,
+     0.43127146,
+     0.4007348
+    ],
+    [
+     "Mārudia",
+     true,
+     0.26935896,
+     0.81669015
+    ],
+    [
+     "Rolling Die",
+     false,
+     0.7906513,
+     0.2986235
+    ],
+    [
+     "The Squall",
+     true,
+     0.40719265,
+     0.10004899
+    ]
+   ]
+  },
+  "Marban Hollow": {
+   "hex": "MarbanHollow",
+   "image": "marbanhollow.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Bleating Plateau",
+     false,
+     0.2703532,
+     0.5908183
+    ],
+    [
+     "Bubble Basin",
+     false,
+     0.38355634,
+     0.42492712
+    ],
+    [
+     "Checkpoint Bua",
+     true,
+     0.6373692,
+     0.4179943
+    ],
+    [
+     "Deepfleet Valley",
+     false,
+     0.5971318,
+     0.65876913
+    ],
+    [
+     "Gaping Maw",
+     false,
+     0.5627757,
+     0.12033677
+    ],
+    [
+     "Lockheed",
+     true,
+     0.6407603,
+     0.8987701
+    ],
+    [
+     "Lockheed Breakers",
+     false,
+     0.55278087,
+     0.84404916
+    ],
+    [
+     "Lughbone Dam",
+     false,
+     0.60572416,
+     0.41988385
+    ],
+    [
+     "Maiden's Veil",
+     true,
+     0.51757264,
+     0.5214072
+    ],
+    [
+     "Mount Mac Tire",
+     false,
+     0.30355966,
+     0.91705936
+    ],
+    [
+     "Mox",
+     true,
+     0.71036744,
+     0.11743515
+    ],
+    [
+     "Oster Wall",
+     true,
+     0.7994043,
+     0.47127146
+    ],
+    [
+     "Pilgrimage",
+     false,
+     0.39667153,
+     0.10186438
+    ],
+    [
+     "Sanctum",
+     true,
+     0.22553757,
+     0.2721918
+    ],
+    [
+     "Slender Cove",
+     false,
+     0.7217157,
+     0.28977296
+    ],
+    [
+     "The Claim",
+     false,
+     0.7366861,
+     0.6668448
+    ],
+    [
+     "The Clutch",
+     false,
+     0.5142641,
+     0.27500752
+    ],
+    [
+     "The Curse",
+     false,
+     0.62511504,
+     0.5131462
+    ],
+    [
+     "The Spitrocks",
+     true,
+     0.3551116,
+     0.7273359
+    ]
+   ]
+  },
+  "Morgen's Crossing": {
+   "hex": "MorgensCrossingHex",
+   "image": "morgenscrossing.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Allsight",
+     true,
+     0.5831203,
+     0.14839464
+    ],
+    [
+     "Bastard's Block",
+     true,
+     0.60732245,
+     0.3378211
+    ],
+    [
+     "Callum's Descent",
+     true,
+     0.33839643,
+     0.7846021
+    ],
+    [
+     "Crimson Thread",
+     false,
+     0.39541408,
+     0.23941962
+    ],
+    [
+     "Eversus",
+     true,
+     0.3591508,
+     0.121744014
+    ],
+    [
+     "Lividus",
+     true,
+     0.61497265,
+     0.5383431
+    ],
+    [
+     "Quietus",
+     true,
+     0.29447103,
+     0.36270502
+    ],
+    [
+     "Rising Calm",
+     false,
+     0.47730553,
+     0.38211408
+    ],
+    [
+     "The Bastard Sea",
+     false,
+     0.3520537,
+     0.6329891
+    ],
+    [
+     "Ultimus",
+     false,
+     0.74739987,
+     0.1559431
+    ],
+    [
+     "Velian Storm",
+     false,
+     0.6330108,
+     0.4218454
+    ],
+    [
+     "Warmonger Bay",
+     false,
+     0.72384614,
+     0.73181903
+    ]
+   ]
+  },
+  "Nevish Line": {
+   "hex": "NevishLineHex",
+   "image": "nevishline.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Blackburn Canal",
+     false,
+     0.3770939,
+     0.8266504
+    ],
+    [
+     "Blackcoat Way",
+     true,
+     0.3481871,
+     0.6928178
+    ],
+    [
+     "Blinding Stones",
+     true,
+     0.39120665,
+     0.20742789
+    ],
+    [
+     "Graven Falls",
+     false,
+     0.5353815,
+     0.93596256
+    ],
+    [
+     "Grief Mother",
+     true,
+     0.70076466,
+     0.64825827
+    ],
+    [
+     "Interloper's Hook",
+     false,
+     0.115867175,
+     0.6093004
+    ],
+    [
+     "Mistle Shrine",
+     true,
+     0.8272536,
+     0.4370878
+    ],
+    [
+     "Nevish Trail",
+     false,
+     0.35606655,
+     0.07994193
+    ],
+    [
+     "Plumage",
+     false,
+     0.683647,
+     0.78385293
+    ],
+    [
+     "Princefal",
+     true,
+     0.56019706,
+     0.5336197
+    ],
+    [
+     "Princefal Burn",
+     false,
+     0.54545474,
+     0.70760274
+    ],
+    [
+     "Tear Road",
+     false,
+     0.3759352,
+     0.47364816
+    ],
+    [
+     "The Aging Ocean",
+     false,
+     0.16097441,
+     0.43393996
+    ],
+    [
+     "The Arrow",
+     false,
+     0.7917901,
+     0.5627346
+    ],
+    [
+     "The Burndocks",
+     false,
+     0.71211976,
+     0.41616037
+    ],
+    [
+     "The Scrying Belt",
+     true,
+     0.5950697,
+     0.23161027
+    ],
+    [
+     "Tomb Father",
+     true,
+     0.41435826,
+     0.8720155
+    ],
+    [
+     "Unruly",
+     true,
+     0.66272694,
+     0.07702675
+    ]
+   ]
+  },
+  "Olavi's Wake": {
+   "hex": "OlavisWakeHex",
+   "image": "olaviswake.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Arkku",
+     false,
+     0.22820088,
+     0.5326722
+    ],
+    [
+     "Ilmari Bridge",
+     true,
+     0.6580935,
+     0.39452603
+    ],
+    [
+     "Iltaku",
+     true,
+     0.7603526,
+     0.54999423
+    ],
+    [
+     "Jumakäärme",
+     false,
+     0.69808686,
+     0.24607655
+    ],
+    [
+     "Kaantörmä",
+     false,
+     0.6649445,
+     0.63924634
+    ],
+    [
+     "Koskinla",
+     true,
+     0.29484403,
+     0.32867146
+    ],
+    [
+     "Kulkue",
+     true,
+     0.6552321,
+     0.76339555
+    ],
+    [
+     "The Corpse Road",
+     false,
+     0.5628603,
+     0.6643968
+    ],
+    [
+     "Verisuisto",
+     false,
+     0.6380515,
+     0.4387205
+    ],
+    [
+     "Yöohja",
+     true,
+     0.53662115,
+     0.5121389
+    ],
+    [
+     "Äidintyyni",
+     false,
+     0.3712616,
+     0.72215617
+    ]
+   ]
+  },
+  "Origin": {
+   "hex": "OriginHex",
+   "image": "origin.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Arise",
+     true,
+     0.44631964,
+     0.42305315
+    ],
+    [
+     "Cado",
+     false,
+     0.2512543,
+     0.5381689
+    ],
+    [
+     "Dormio",
+     true,
+     0.8107748,
+     0.59095985
+    ],
+    [
+     "Exorior",
+     false,
+     0.5724993,
+     0.8865212
+    ],
+    [
+     "Finis",
+     true,
+     0.3178356,
+     0.5401409
+    ],
+    [
+     "Initium",
+     true,
+     0.6155851,
+     0.3369217
+    ],
+    [
+     "Noventus Passage",
+     false,
+     0.48205286,
+     0.095706396
+    ],
+    [
+     "Obsidio Island",
+     false,
+     0.21929407,
+     0.27333707
+    ],
+    [
+     "Teichotima",
+     true,
+     0.32080472,
+     0.78004307
+    ],
+    [
+     "Temple Field",
+     false,
+     0.71719706,
+     0.52028936
+    ],
+    [
+     "The Dreamer's Road",
+     false,
+     0.57505506,
+     0.48412567
+    ],
+    [
+     "The Echo",
+     false,
+     0.73223627,
+     0.6672341
+    ],
+    [
+     "The Steel Road",
+     true,
+     0.5859939,
+     0.11162431
+    ],
+    [
+     "The Sundering",
+     false,
+     0.46707276,
+     0.6354855
+    ],
+    [
+     "World Star",
+     true,
+     0.63621795,
+     0.7767595
+    ]
+   ]
+  },
+  "Palantine Berm": {
+   "hex": "PalantineBermHex",
+   "image": "palantineberm.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Dryfeld",
+     true,
+     0.281482,
+     0.3940425
+    ],
+    [
+     "Ensiferum",
+     false,
+     0.47256702,
+     0.6497426
+    ],
+    [
+     "Ikimeri",
+     false,
+     0.46169534,
+     0.8226134
+    ],
+    [
+     "Kaamos Lea",
+     false,
+     0.18810944,
+     0.29887763
+    ],
+    [
+     "Leiri Hermanni",
+     true,
+     0.52594763,
+     0.6734353
+    ],
+    [
+     "Lumivyöry Hillscape",
+     false,
+     0.5029514,
+     0.076378316
+    ],
+    [
+     "Parkukoti",
+     false,
+     0.46254733,
+     0.35943258
+    ],
+    [
+     "Rolling Boulders",
+     false,
+     0.74153787,
+     0.2596079
+    ],
+    [
+     "The Droll",
+     true,
+     0.5743719,
+     0.4771007
+    ],
+    [
+     "The Pippeli Stones",
+     true,
+     0.77051914,
+     0.37835345
+    ],
+    [
+     "Underlook",
+     true,
+     0.37200743,
+     0.17020741
+    ],
+    [
+     "Vendett",
+     true,
+     0.35645863,
+     0.5538068
+    ],
+    [
+     "Windburn Landing",
+     true,
+     0.6297259,
+     0.18420938
+    ],
+    [
+     "Wire Tail Islet",
+     false,
+     0.7593853,
+     0.78424484
+    ]
+   ]
+  },
+  "Pari Peak": {
+   "hex": "PariPeakHex",
+   "image": "paripeak.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Camp Surista",
+     true,
+     0.5580439,
+     0.7888256
+    ],
+    [
+     "Itään",
+     true,
+     0.4066018,
+     0.7409032
+    ],
+    [
+     "Kohina Base",
+     true,
+     0.7553912,
+     0.3873181
+    ],
+    [
+     "Kuunvaara",
+     false,
+     0.643007,
+     0.87777555
+    ],
+    [
+     "Little Raakkua",
+     true,
+     0.57255554,
+     0.42005637
+    ],
+    [
+     "Pariah",
+     true,
+     0.7055025,
+     0.72636664
+    ],
+    [
+     "Peittävä Ascent",
+     false,
+     0.3600173,
+     0.86844057
+    ],
+    [
+     "Sanguine Comet",
+     false,
+     0.8117662,
+     0.44928592
+    ],
+    [
+     "Sydänkolo",
+     false,
+     0.84806645,
+     0.75296277
+    ],
+    [
+     "Sykerö Bay",
+     false,
+     0.46910933,
+     0.50373834
+    ],
+    [
+     "Yaga's Leg",
+     false,
+     0.33700144,
+     0.20604205
+    ]
+   ]
+  },
+  "Piper's Enclave": {
+   "hex": "PipersEnclaveHex",
+   "image": "pipersenclave.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Aegocerus Fortress",
+     true,
+     0.6556824,
+     0.79182994
+    ],
+    [
+     "Balefire River",
+     false,
+     0.38998514,
+     0.70674205
+    ],
+    [
+     "Fulgur Forelands",
+     false,
+     0.52784586,
+     0.9065411
+    ],
+    [
+     "Hook and Crow",
+     false,
+     0.4850771,
+     0.23663516
+    ],
+    [
+     "House of Lyterius",
+     true,
+     0.34690276,
+     0.2666632
+    ],
+    [
+     "Levin Row",
+     false,
+     0.2650081,
+     0.37784296
+    ],
+    [
+     "Maenalius Cove",
+     true,
+     0.24910371,
+     0.6228737
+    ],
+    [
+     "Nitid Mountains",
+     false,
+     0.41492775,
+     0.5750565
+    ],
+    [
+     "Nomios Crossroads",
+     false,
+     0.16252905,
+     0.52072155
+    ],
+    [
+     "Pan's Villa",
+     true,
+     0.68959564,
+     0.5064528
+    ],
+    [
+     "Reedhurst",
+     true,
+     0.46567765,
+     0.4486747
+    ],
+    [
+     "Syrinx Pass",
+     true,
+     0.410132,
+     0.8087702
+    ],
+    [
+     "The Cairn",
+     false,
+     0.5327937,
+     0.72078156
+    ]
+   ]
+  },
+  "Reaching Trail": {
+   "hex": "ReachingTrailHex",
+   "image": "reachingtrail.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Brodytown",
+     true,
+     0.44412765,
+     0.3227743
+    ],
+    [
+     "Camp Eos",
+     false,
+     0.7520739,
+     0.70374876
+    ],
+    [
+     "Caragtais",
+     false,
+     0.45057085,
+     0.5294064
+    ],
+    [
+     "Duffy's Farm",
+     false,
+     0.2719318,
+     0.56807905
+    ],
+    [
+     "Dugan's Approach",
+     false,
+     0.6922709,
+     0.1538672
+    ],
+    [
+     "Dwyersfield",
+     false,
+     0.2087289,
+     0.26713523
+    ],
+    [
+     "Dwyerstown",
+     true,
+     0.15061852,
+     0.36391303
+    ],
+    [
+     "Elksford",
+     true,
+     0.33049652,
+     0.4971746
+    ],
+    [
+     "Featherfield",
+     false,
+     0.4406717,
+     0.798611
+    ],
+    [
+     "Fisherman's Floe",
+     false,
+     0.6400806,
+     0.5572313
+    ],
+    [
+     "Fort Mac Conaill",
+     true,
+     0.70212996,
+     0.8482764
+    ],
+    [
+     "Harpy",
+     true,
+     0.44333068,
+     0.9163655
+    ],
+    [
+     "Hookhall",
+     false,
+     0.36672696,
+     0.6498256
+    ],
+    [
+     "Humidus",
+     false,
+     0.27232808,
+     0.66734344
+    ],
+    [
+     "Ice Ranch",
+     true,
+     0.70420206,
+     0.3878927
+    ],
+    [
+     "Limestone Holdfast",
+     true,
+     0.29389253,
+     0.15557751
+    ],
+    [
+     "Mac Conaill's Pass",
+     false,
+     0.61724085,
+     0.985965
+    ],
+    [
+     "Mousetrap",
+     true,
+     0.8401006,
+     0.53316337
+    ],
+    [
+     "Nightchurch",
+     true,
+     0.37822467,
+     0.74487805
+    ],
+    [
+     "Pitfall",
+     false,
+     0.87784535,
+     0.37858298
+    ],
+    [
+     "Puncta",
+     false,
+     0.18530942,
+     0.5888269
+    ],
+    [
+     "Reprieve",
+     true,
+     0.54468614,
+     0.67606056
+    ],
+    [
+     "Scorpion",
+     false,
+     0.33854625,
+     0.86316854
+    ],
+    [
+     "The Ark",
+     true,
+     0.74158484,
+     0.5578975
+    ],
+    [
+     "The Bait",
+     false,
+     0.708999,
+     0.5577328
+    ],
+    [
+     "The Cairns",
+     false,
+     0.60312855,
+     0.23888308
+    ],
+    [
+     "The Chicken Coop",
+     false,
+     0.32071957,
+     0.4145506
+    ],
+    [
+     "The Deckard",
+     false,
+     0.4275156,
+     0.041210115
+    ],
+    [
+     "The Knot",
+     false,
+     0.44904447,
+     0.6583204
+    ],
+    [
+     "The Reaching Heights",
+     false,
+     0.546316,
+     0.547519
+    ],
+    [
+     "The Rime Ledge",
+     false,
+     0.89936477,
+     0.74528646
+    ],
+    [
+     "The Rousing Fields",
+     false,
+     0.23695965,
+     0.46786177
+    ],
+    [
+     "The Scar",
+     false,
+     0.29426545,
+     0.5436782
+    ],
+    [
+     "The Squeeze",
+     false,
+     0.3175878,
+     1.0565143
+    ],
+    [
+     "Thýlak",
+     false,
+     0.11808629,
+     0.7405652
+    ],
+    [
+     "Windy Way",
+     false,
+     0.22708872,
+     0.078611076
+    ]
+   ]
+  },
+  "Reaver's Pass": {
+   "hex": "ReaversPassHex",
+   "image": "reaverspass.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Billhook Reach",
+     false,
+     0.7386341,
+     0.28479356
+    ],
+    [
+     "Binnacle Pitch",
+     false,
+     0.20794858,
+     0.7788281
+    ],
+    [
+     "Blackjack Junction",
+     false,
+     0.4424266,
+     0.51454234
+    ],
+    [
+     "Blissfin Beach",
+     false,
+     0.82837766,
+     0.37167186
+    ],
+    [
+     "Breakwater",
+     true,
+     0.7303377,
+     0.4948302
+    ],
+    [
+     "Cape Balderstone",
+     false,
+     0.22160113,
+     0.31315333
+    ],
+    [
+     "Clay Coffer",
+     true,
+     0.6689306,
+     0.80417037
+    ],
+    [
+     "Fort Rictus",
+     true,
+     0.31985363,
+     0.19995931
+    ],
+    [
+     "Jeweller's Bay",
+     false,
+     0.7348795,
+     0.42902645
+    ],
+    [
+     "Keelhaul",
+     true,
+     0.4221427,
+     0.7107329
+    ],
+    [
+     "Mount Haulwind",
+     false,
+     0.58524585,
+     0.563418
+    ],
+    [
+     "Privateer's Bounty",
+     false,
+     0.48428428,
+     0.24685703
+    ],
+    [
+     "Scuttletown",
+     true,
+     0.27876934,
+     0.45872074
+    ],
+    [
+     "Sharkfin River",
+     false,
+     0.6809418,
+     0.2482856
+    ],
+    [
+     "The Bilge",
+     true,
+     0.51629263,
+     0.14708644
+    ],
+    [
+     "The Bustle",
+     false,
+     0.33234635,
+     0.472862
+    ],
+    [
+     "The Foreward Fathom",
+     false,
+     0.7567202,
+     0.56061375
+    ],
+    [
+     "The Furl",
+     false,
+     0.49399126,
+     0.8615662
+    ],
+    [
+     "The Whaler",
+     false,
+     0.12975131,
+     0.5750582
+    ],
+    [
+     "Thimble Base",
+     true,
+     0.33860835,
+     0.872634
+    ]
+   ]
+  },
+  "Red River": {
+   "hex": "RedRiverHex",
+   "image": "redriver.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Camp Upsilon",
+     true,
+     0.26564604,
+     0.27070302
+    ],
+    [
+     "Cannonsmoke",
+     true,
+     0.44220516,
+     0.64473647
+    ],
+    [
+     "Climb",
+     true,
+     0.70969653,
+     0.14353998
+    ],
+    [
+     "Fort Matchwood",
+     true,
+     0.5452665,
+     0.3911263
+    ],
+    [
+     "Fragment Knolls",
+     false,
+     0.17780334,
+     0.36585018
+    ],
+    [
+     "Gunpowder Lane",
+     false,
+     0.61301905,
+     0.24346162
+    ],
+    [
+     "Judicium",
+     true,
+     0.72171146,
+     0.36718932
+    ],
+    [
+     "Minos",
+     true,
+     0.36771578,
+     0.47254315
+    ],
+    [
+     "Penance",
+     true,
+     0.50271493,
+     0.16619161
+    ],
+    [
+     "Perish",
+     false,
+     0.28602916,
+     0.74904984
+    ],
+    [
+     "Red Crossing",
+     false,
+     0.61810666,
+     0.83563036
+    ],
+    [
+     "The Red River",
+     false,
+     0.52190596,
+     0.70736283
+    ],
+    [
+     "Twelve Drops",
+     false,
+     0.7133824,
+     0.4577753
+    ],
+    [
+     "Victoria Hill",
+     true,
+     0.77345693,
+     0.56334525
+    ]
+   ]
+  },
+  "Sableport": {
+   "hex": "SableportHex",
+   "image": "sableport.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Aeyrie Bay",
+     false,
+     0.25765997,
+     0.5815297
+    ],
+    [
+     "Barronhome",
+     true,
+     0.60463125,
+     0.70886564
+    ],
+    [
+     "Cinderwick",
+     true,
+     0.47070783,
+     0.28858405
+    ],
+    [
+     "Creeping Drought",
+     false,
+     0.552408,
+     0.47649437
+    ],
+    [
+     "Glimmerhaven",
+     false,
+     0.32666522,
+     0.6324297
+    ],
+    [
+     "Groggy Pinion",
+     false,
+     0.24321643,
+     0.19780892
+    ],
+    [
+     "Light's End",
+     true,
+     0.3591681,
+     0.7078175
+    ],
+    [
+     "Lord's Cellar",
+     false,
+     0.75890756,
+     0.821465
+    ],
+    [
+     "Lye Fields",
+     false,
+     0.45805374,
+     0.69130063
+    ],
+    [
+     "Riven Downs",
+     false,
+     0.72029334,
+     0.15452237
+    ],
+    [
+     "Simmerset",
+     false,
+     0.4681685,
+     0.8700067
+    ],
+    [
+     "Slumbering Meadow",
+     false,
+     0.48295644,
+     0.10353899
+    ],
+    [
+     "Suture Lowlands",
+     false,
+     0.1462633,
+     0.4258121
+    ],
+    [
+     "Talonsfort",
+     true,
+     0.35820884,
+     0.13484778
+    ],
+    [
+     "The Pendant",
+     true,
+     0.7150595,
+     0.33893856
+    ],
+    [
+     "The Robin's Nest",
+     true,
+     0.7684787,
+     0.58302045
+    ],
+    [
+     "The Whetstone",
+     true,
+     0.3226086,
+     0.46409044
+    ],
+    [
+     "Waspwood",
+     false,
+     0.36388937,
+     0.33813342
+    ],
+    [
+     "Wormskive",
+     false,
+     0.81779635,
+     0.44278026
+    ]
+   ]
+  },
+  "Shackled Chasm": {
+   "hex": "ShackledChasmHex",
+   "image": "shackledchasm.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "A Careless Net",
+     false,
+     0.43234968,
+     0.8701505
+    ],
+    [
+     "A New Spring",
+     false,
+     0.65531296,
+     0.26313987
+    ],
+    [
+     "Autumn Pyres",
+     false,
+     0.5103819,
+     0.3264112
+    ],
+    [
+     "Final Step",
+     false,
+     0.30303696,
+     0.1718076
+    ],
+    [
+     "Firstmarch",
+     true,
+     0.84196997,
+     0.38732836
+    ],
+    [
+     "Gorgon Grove",
+     true,
+     0.22335887,
+     0.35604578
+    ],
+    [
+     "Hades Ladder",
+     false,
+     0.4075216,
+     0.2975581
+    ],
+    [
+     "Legion's Dawn",
+     false,
+     0.34624228,
+     0.9482727
+    ],
+    [
+     "Limewood Holdfast",
+     true,
+     0.47156802,
+     0.4749517
+    ],
+    [
+     "Manky Hills",
+     false,
+     0.81251085,
+     0.59283257
+    ],
+    [
+     "Reflection",
+     true,
+     0.21630011,
+     0.60432374
+    ],
+    [
+     "Savages",
+     true,
+     0.39030778,
+     0.1846902
+    ],
+    [
+     "Silk Farms",
+     true,
+     0.4394004,
+     0.66509956
+    ],
+    [
+     "Simo's Run",
+     true,
+     0.71478575,
+     0.8589753
+    ],
+    [
+     "Southreach",
+     false,
+     0.4774761,
+     0.09446996
+    ],
+    [
+     "The Bell Toll",
+     true,
+     0.6211396,
+     0.3829189
+    ],
+    [
+     "The Blue",
+     false,
+     0.5409541,
+     0.8753167
+    ],
+    [
+     "The First Rung",
+     false,
+     0.35477364,
+     0.44228175
+    ],
+    [
+     "The Foolish Maidens",
+     false,
+     0.075329885,
+     0.57303905
+    ],
+    [
+     "The Grave of Erastos",
+     true,
+     0.6505256,
+     0.15729238
+    ],
+    [
+     "The Plunging",
+     false,
+     0.19269316,
+     0.75184214
+    ],
+    [
+     "The Vanguard",
+     true,
+     0.69273907,
+     0.6221794
+    ],
+    [
+     "Widow's Web",
+     false,
+     0.5278859,
+     0.6728514
+    ]
+   ]
+  },
+  "Speaking Woods": {
+   "hex": "SpeakingWoodsHex",
+   "image": "speakingwoods.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Calmland",
+     false,
+     0.83024323,
+     0.29554182
+    ],
+    [
+     "Cursed Court",
+     false,
+     0.49168083,
+     0.4426604
+    ],
+    [
+     "Fort Blather",
+     true,
+     0.74179506,
+     0.8028215
+    ],
+    [
+     "Hush",
+     true,
+     0.45665428,
+     0.22281247
+    ],
+    [
+     "Inari Base",
+     true,
+     0.74317586,
+     0.15739217
+    ],
+    [
+     "Mount Rell",
+     false,
+     0.1787769,
+     0.56465214
+    ],
+    [
+     "Mute",
+     false,
+     0.30032888,
+     0.29290342
+    ],
+    [
+     "Reaching River",
+     false,
+     0.7099959,
+     0.67985946
+    ],
+    [
+     "Rell Foothills",
+     false,
+     0.31728965,
+     0.66578835
+    ],
+    [
+     "Sotto Bank",
+     true,
+     0.5626012,
+     0.5431819
+    ],
+    [
+     "Stem",
+     true,
+     0.39363724,
+     0.71316886
+    ],
+    [
+     "The Filament",
+     true,
+     0.30684024,
+     0.47614998
+    ],
+    [
+     "Tine",
+     true,
+     0.62117475,
+     0.32557455
+    ],
+    [
+     "Wound",
+     true,
+     0.88332975,
+     0.4517844
+    ]
+   ]
+  },
+  "Stema Landing": {
+   "hex": "StemaLandingHex",
+   "image": "stemalanding.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Acies Overlook",
+     true,
+     0.54675734,
+     0.21768357
+    ],
+    [
+     "Alchimio Estate",
+     true,
+     0.38099903,
+     0.82105845
+    ],
+    [
+     "Base Ferveret",
+     true,
+     0.64359087,
+     0.64350903
+    ],
+    [
+     "Base Sagitta",
+     true,
+     0.82470584,
+     0.557183
+    ],
+    [
+     "Burnish Beach",
+     false,
+     0.6574877,
+     0.3254976
+    ],
+    [
+     "Desolation Beach",
+     false,
+     0.5923088,
+     0.5392233
+    ],
+    [
+     "Foreland",
+     false,
+     0.56535083,
+     0.26199642
+    ],
+    [
+     "Isle of Eros",
+     false,
+     0.43933237,
+     0.4522753
+    ],
+    [
+     "Stema Approach",
+     false,
+     0.8047542,
+     0.8447248
+    ],
+    [
+     "The Coil",
+     false,
+     0.5251296,
+     0.40668237
+    ],
+    [
+     "The Flair",
+     true,
+     0.32935584,
+     0.22535613
+    ],
+    [
+     "The North Wind",
+     false,
+     0.3277939,
+     0.09158743
+    ],
+    [
+     "The Spearhead",
+     true,
+     0.5968192,
+     0.33618543
+    ],
+    [
+     "The Wane",
+     true,
+     0.65546787,
+     0.82682943
+    ],
+    [
+     "The Wending Tether",
+     false,
+     0.32975417,
+     0.5703861
+    ],
+    [
+     "The West Line",
+     false,
+     0.73648494,
+     0.23043896
+    ],
+    [
+     "Ustio",
+     true,
+     0.44756553,
+     0.5223967
+    ],
+    [
+     "Verge Wing",
+     true,
+     0.18868819,
+     0.47480085
+    ]
+   ]
+  },
+  "Stlican Shelf": {
+   "hex": "StlicanShelfHex",
+   "image": "stlicanshelf.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Breaker Town",
+     true,
+     0.35331258,
+     0.44916558
+    ],
+    [
+     "Briar",
+     true,
+     0.3287869,
+     0.22730115
+    ],
+    [
+     "Broken Zephyr",
+     false,
+     0.4067395,
+     0.87126213
+    ],
+    [
+     "Calving",
+     false,
+     0.83334476,
+     0.5485096
+    ],
+    [
+     "Crystalfleet Inlet",
+     false,
+     0.44950658,
+     0.6240362
+    ],
+    [
+     "Desiccated Front",
+     false,
+     0.48045745,
+     0.46486002
+    ],
+    [
+     "Diarmaid's Plan",
+     false,
+     0.29483473,
+     0.05575947
+    ],
+    [
+     "Fort Hoarfrost",
+     true,
+     0.60775054,
+     0.58868766
+    ],
+    [
+     "Glassy Flats",
+     false,
+     0.28270105,
+     0.627241
+    ],
+    [
+     "Port of Rime",
+     true,
+     0.6745212,
+     0.3345703
+    ],
+    [
+     "Revenant's Walk",
+     false,
+     0.5058695,
+     0.2373997
+    ],
+    [
+     "Searing Blind",
+     false,
+     0.17697759,
+     0.37411928
+    ],
+    [
+     "The Old Mourn",
+     true,
+     0.28750673,
+     0.766004
+    ],
+    [
+     "The Pale House",
+     true,
+     0.18694079,
+     0.439909
+    ],
+    [
+     "The South Wind",
+     true,
+     0.6103042,
+     0.83921206
+    ],
+    [
+     "Thornhold",
+     true,
+     0.23308882,
+     0.595859
+    ],
+    [
+     "Vulpine Watch",
+     true,
+     0.4286188,
+     0.72822374
+    ]
+   ]
+  },
+  "Stonecradle": {
+   "hex": "StonecradleHex",
+   "image": "stonecradle.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Buckler Sound",
+     true,
+     0.51059383,
+     0.5146678
+    ],
+    [
+     "Daihbi Point",
+     false,
+     0.30176052,
+     0.11618838
+    ],
+    [
+     "Fading Lights",
+     true,
+     0.73406035,
+     0.69156134
+    ],
+    [
+     "Longing",
+     false,
+     0.36998627,
+     0.73207545
+    ],
+    [
+     "The Cord",
+     true,
+     0.5624944,
+     0.69426215
+    ],
+    [
+     "The Dais",
+     true,
+     0.59315604,
+     0.102234095
+    ],
+    [
+     "The Heir's Knife",
+     true,
+     0.2763725,
+     0.780616
+    ],
+    [
+     "The Loneliest Shore",
+     false,
+     0.525158,
+     0.25433654
+    ],
+    [
+     "The Long Fast",
+     true,
+     0.41714057,
+     0.8898146
+    ],
+    [
+     "The Pram",
+     false,
+     0.39138335,
+     0.47735217
+    ],
+    [
+     "The Reach",
+     true,
+     0.701072,
+     0.20528859
+    ],
+    [
+     "The Roiling Comets",
+     false,
+     0.85634106,
+     0.5443087
+    ],
+    [
+     "The Whorl",
+     false,
+     0.3053683,
+     0.34644526
+    ],
+    [
+     "Trammel Pool",
+     true,
+     0.77552485,
+     0.46081984
+    ],
+    [
+     "World's End",
+     true,
+     0.2149299,
+     0.55217665
+    ]
+   ]
+  },
+  "Tempest Island": {
+   "hex": "TempestIslandHex",
+   "image": "tempestisland.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Anchor",
+     false,
+     0.29604387,
+     0.33267847
+    ],
+    [
+     "Blackwatch",
+     true,
+     0.8498147,
+     0.40786892
+    ],
+    [
+     "Cirris Valve",
+     false,
+     0.7130552,
+     0.48503992
+    ],
+    [
+     "Eros Lagoon",
+     false,
+     0.14958856,
+     0.4612728
+    ],
+    [
+     "Isle of Psyche",
+     true,
+     0.15159309,
+     0.51369226
+    ],
+    [
+     "Liar's Haven",
+     true,
+     0.68130624,
+     0.6398232
+    ],
+    [
+     "Liar's League",
+     false,
+     0.7747576,
+     0.49161983
+    ],
+    [
+     "Lost Airchal",
+     false,
+     0.69053644,
+     0.828817
+    ],
+    [
+     "Pale Cnap",
+     false,
+     0.28975487,
+     0.103957765
+    ],
+    [
+     "Plana Fada",
+     true,
+     0.32775733,
+     0.8202186
+    ],
+    [
+     "Reef",
+     true,
+     0.70574933,
+     0.3034757
+    ],
+    [
+     "Sclera",
+     false,
+     0.53417295,
+     0.5819011
+    ],
+    [
+     "Skodio Isle",
+     false,
+     0.44565293,
+     0.15507607
+    ],
+    [
+     "Stratos Valve",
+     false,
+     0.5054258,
+     0.49301273
+    ],
+    [
+     "Surge Field",
+     false,
+     0.61058897,
+     0.58133745
+    ],
+    [
+     "Surge Gate",
+     true,
+     0.39956635,
+     0.45218205
+    ],
+    [
+     "Sweetworm",
+     false,
+     0.28520337,
+     0.6765304
+    ],
+    [
+     "The Gale",
+     true,
+     0.55610585,
+     0.71643656
+    ],
+    [
+     "The Iris",
+     true,
+     0.6266644,
+     0.48053998
+    ],
+    [
+     "The Outwood",
+     false,
+     0.6131708,
+     0.39710408
+    ],
+    [
+     "The Rush",
+     true,
+     0.526945,
+     0.33975324
+    ]
+   ]
+  },
+  "Terminus": {
+   "hex": "TerminusHex",
+   "image": "terminus.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Aspisa",
+     false,
+     0.46133813,
+     0.92605644
+    ],
+    [
+     "Bay of the Ward",
+     false,
+     0.5289373,
+     0.35276157
+    ],
+    [
+     "Bloody Palm Fort",
+     true,
+     0.8150946,
+     0.52829623
+    ],
+    [
+     "Cerberus Wake",
+     true,
+     0.26287487,
+     0.7303848
+    ],
+    [
+     "Dogbone",
+     false,
+     0.20944826,
+     0.42446396
+    ],
+    [
+     "Martyr's Fang",
+     false,
+     0.48804128,
+     0.43367526
+    ],
+    [
+     "Rising Loom",
+     false,
+     0.489286,
+     0.7042201
+    ],
+    [
+     "Sever",
+     false,
+     0.8255831,
+     0.40565625
+    ],
+    [
+     "The Legion's Bounty",
+     false,
+     0.29455715,
+     0.62074506
+    ],
+    [
+     "The Phalanx",
+     false,
+     0.37561497,
+     0.6187968
+    ],
+    [
+     "The Respite",
+     false,
+     0.40430403,
+     0.742963
+    ],
+    [
+     "Therizó",
+     true,
+     0.4532967,
+     0.7386244
+    ],
+    [
+     "Three Siblings",
+     false,
+     0.7733233,
+     0.7450966
+    ],
+    [
+     "Thunder Plains",
+     false,
+     0.2921307,
+     0.26187712
+    ],
+    [
+     "Thunderbolt",
+     true,
+     0.34465387,
+     0.0903161
+    ],
+    [
+     "Warlord's Stead",
+     true,
+     0.25277558,
+     0.35900182
+    ],
+    [
+     "Winding Bolas",
+     true,
+     0.77879095,
+     0.2834924
+    ]
+   ]
+  },
+  "The Clahstra": {
+   "hex": "ClahstraHex",
+   "image": "clahstra.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Bewailing Fort",
+     true,
+     0.1862475,
+     0.4753392
+    ],
+    [
+     "East Narthex",
+     true,
+     0.6847072,
+     0.72327536
+    ],
+    [
+     "Penitent Inlet",
+     false,
+     0.32504606,
+     0.45935994
+    ],
+    [
+     "Saint's Crossing",
+     false,
+     0.6889197,
+     0.3023229
+    ],
+    [
+     "Second Prayer",
+     false,
+     0.8228025,
+     0.40824884
+    ],
+    [
+     "Sleeping Choir",
+     false,
+     0.7558153,
+     0.6874023
+    ],
+    [
+     "Sly Passage",
+     false,
+     0.52440506,
+     0.8444923
+    ],
+    [
+     "The Four Pillars",
+     false,
+     0.58946913,
+     0.12745516
+    ],
+    [
+     "The Garth",
+     false,
+     0.5345241,
+     0.5945451
+    ],
+    [
+     "The Laity",
+     false,
+     0.23438673,
+     0.6618996
+    ],
+    [
+     "The Treasury",
+     true,
+     0.41098657,
+     0.49743772
+    ],
+    [
+     "The Vault",
+     true,
+     0.37365684,
+     0.252611
+    ],
+    [
+     "Third Chapter",
+     true,
+     0.563485,
+     0.2069063
+    ],
+    [
+     "Transept",
+     true,
+     0.30458647,
+     0.7428997
+    ],
+    [
+     "Watchful Nave",
+     true,
+     0.38035214,
+     0.8657404
+    ],
+    [
+     "Weephome",
+     true,
+     0.73456705,
+     0.39799002
+    ],
+    [
+     "Woodlouse Ledge",
+     false,
+     0.34729883,
+     0.14719062
+    ]
+   ]
+  },
+  "The Drowned Vale": {
+   "hex": "DrownedValeHex",
+   "image": "drownedvale.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Bootnap",
+     true,
+     0.80842125,
+     0.5582795
+    ],
+    [
+     "Coaldrifter Stead",
+     true,
+     0.66231805,
+     0.82284665
+    ],
+    [
+     "Eastmarch",
+     true,
+     0.2335479,
+     0.5278097
+    ],
+    [
+     "Esterfal",
+     false,
+     0.7868035,
+     0.6955586
+    ],
+    [
+     "Fleetsfall River",
+     false,
+     0.48596796,
+     0.08352051
+    ],
+    [
+     "Linger",
+     false,
+     0.4844155,
+     0.3447626
+    ],
+    [
+     "Loggerhead",
+     true,
+     0.4150385,
+     0.20794752
+    ],
+    [
+     "Singing Serpents",
+     true,
+     0.6632067,
+     0.31274968
+    ],
+    [
+     "Sop Fields",
+     false,
+     0.51988655,
+     0.6732017
+    ],
+    [
+     "Splinter Pens",
+     true,
+     0.47195154,
+     0.8008652
+    ],
+    [
+     "Sprite's Game",
+     false,
+     0.32643563,
+     0.4329372
+    ],
+    [
+     "The Baths",
+     true,
+     0.5683618,
+     0.52607054
+    ],
+    [
+     "The Other Vein",
+     false,
+     0.120904915,
+     0.6001116
+    ],
+    [
+     "The Saltcaps",
+     true,
+     0.63300836,
+     0.16928926
+    ],
+    [
+     "The Turtlerocks",
+     false,
+     0.5794284,
+     0.35845056
+    ],
+    [
+     "The Wash",
+     true,
+     0.38150814,
+     0.5121856
+    ],
+    [
+     "The Willow Wood",
+     false,
+     0.30738774,
+     0.8374743
+    ],
+    [
+     "Vessel",
+     true,
+     0.36351255,
+     0.715022
+    ],
+    [
+     "Wisp's Warning",
+     true,
+     0.33081633,
+     0.29379123
+    ]
+   ]
+  },
+  "The Fingers": {
+   "hex": "TheFingersHex",
+   "image": "thefingers.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Captain's Dread",
+     false,
+     0.69483316,
+     0.23571695
+    ],
+    [
+     "Cavitatis",
+     false,
+     0.43523237,
+     0.6119927
+    ],
+    [
+     "Fort Barley",
+     true,
+     0.4517946,
+     0.36775875
+    ],
+    [
+     "Grapeshot Islands",
+     false,
+     0.56575376,
+     0.23027809
+    ],
+    [
+     "Headsman's Villa",
+     true,
+     0.19618103,
+     0.44883764
+    ],
+    [
+     "Mount Talio",
+     false,
+     0.41691506,
+     0.4296799
+    ],
+    [
+     "Plankhouse",
+     true,
+     0.34952953,
+     0.6265077
+    ],
+    [
+     "Rusty Anchor",
+     false,
+     0.2610594,
+     0.33529818
+    ],
+    [
+     "Second Man",
+     true,
+     0.32955098,
+     0.85392964
+    ],
+    [
+     "Tears of Tethys",
+     false,
+     0.59436184,
+     0.50297385
+    ],
+    [
+     "Tethys Base",
+     true,
+     0.58998483,
+     0.54314834
+    ],
+    [
+     "The Old Captain",
+     true,
+     0.83037317,
+     0.57597953
+    ],
+    [
+     "The Tusk",
+     false,
+     0.29434407,
+     0.15143251
+    ],
+    [
+     "The Wary Nymphae",
+     false,
+     0.7113685,
+     0.80710125
+    ],
+    [
+     "Titancall",
+     true,
+     0.5383058,
+     0.80675787
+    ]
+   ]
+  },
+  "The Gutter": {
+   "hex": "GutterHex",
+   "image": "gutter.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Kuoppa",
+     true,
+     0.3424357,
+     0.4579873
+    ],
+    [
+     "Likainoja",
+     false,
+     0.262873,
+     0.45032746
+    ],
+    [
+     "Lost Kaivo",
+     true,
+     0.5176128,
+     0.615884
+    ],
+    [
+     "Maanpää",
+     false,
+     0.2768235,
+     0.73960555
+    ],
+    [
+     "Mutalanko",
+     false,
+     0.3259028,
+     0.14502895
+    ],
+    [
+     "Rikki Sarana",
+     true,
+     0.25081313,
+     0.2735655
+    ],
+    [
+     "Roskisranta",
+     false,
+     0.56773067,
+     0.63379925
+    ],
+    [
+     "Rotko Camp",
+     true,
+     0.35759872,
+     0.18996492
+    ],
+    [
+     "Salaoja Road",
+     true,
+     0.18523423,
+     0.5378892
+    ],
+    [
+     "Sumun Koti Spillway",
+     false,
+     0.4577964,
+     0.38796514
+    ],
+    [
+     "Suojus",
+     true,
+     0.59378743,
+     0.19512919
+    ],
+    [
+     "The Parras",
+     true,
+     0.6763039,
+     0.4319331
+    ],
+    [
+     "Ämpäri",
+     false,
+     0.5936032,
+     0.34961763
+    ]
+   ]
+  },
+  "The Heartlands": {
+   "hex": "HeartlandsHex",
+   "image": "heartlands.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "18th Sideroad",
+     false,
+     0.5635743,
+     0.07919855
+    ],
+    [
+     "Barronshire ",
+     false,
+     0.30404317,
+     0.5293029
+    ],
+    [
+     "Barronswall",
+     true,
+     0.39372203,
+     0.40942293
+    ],
+    [
+     "Barrony Ranch",
+     true,
+     0.3733477,
+     0.1098376
+    ],
+    [
+     "Barrony Road",
+     false,
+     0.4902308,
+     0.20186654
+    ],
+    [
+     "Cageroad",
+     false,
+     0.08390267,
+     0.58169395
+    ],
+    [
+     "Crater Basin",
+     false,
+     0.27787402,
+     0.20430255
+    ],
+    [
+     "Deeplaw Post",
+     true,
+     0.24315597,
+     0.43437782
+    ],
+    [
+     "Erimos Ranch",
+     false,
+     0.5130686,
+     0.84595346
+    ],
+    [
+     "Fort Providence",
+     true,
+     0.75807965,
+     0.3792637
+    ],
+    [
+     "Greenfield Orchard",
+     true,
+     0.7317328,
+     0.20453982
+    ],
+    [
+     "Harvester's Range",
+     false,
+     0.47385046,
+     0.5450412
+    ],
+    [
+     "Janus Field",
+     false,
+     0.41109726,
+     0.87362325
+    ],
+    [
+     "Kos Meadows",
+     false,
+     0.23384759,
+     0.87482136
+    ],
+    [
+     "Loftmire",
+     false,
+     0.5516043,
+     0.44199702
+    ],
+    [
+     "Lower Barrony Field",
+     false,
+     0.4626953,
+     0.31559077
+    ],
+    [
+     "Oleander Fields",
+     false,
+     0.67658395,
+     0.639753
+    ],
+    [
+     "Oleander Homestead",
+     true,
+     0.8278165,
+     0.4906847
+    ],
+    [
+     "Pandora Compound",
+     false,
+     0.44034275,
+     0.7100705
+    ],
+    [
+     "Proexí",
+     true,
+     0.65262276,
+     0.8350459
+    ],
+    [
+     "Providence Field",
+     false,
+     0.6118128,
+     0.3481131
+    ],
+    [
+     "The Blemish",
+     true,
+     0.6491603,
+     0.4668125
+    ],
+    [
+     "The Breach",
+     true,
+     0.36424437,
+     0.2708485
+    ],
+    [
+     "The Fuming Pen",
+     false,
+     0.19509101,
+     0.6871336
+    ],
+    [
+     "The Orchard Wall",
+     false,
+     0.69853735,
+     0.24974519
+    ],
+    [
+     "The Plough",
+     true,
+     0.54745007,
+     0.24971269
+    ],
+    [
+     "The Rollcage",
+     false,
+     0.15662682,
+     0.34313864
+    ],
+    [
+     "The Salt Crossing",
+     false,
+     0.78533167,
+     0.07084702
+    ],
+    [
+     "Upper Barrony Field",
+     false,
+     0.47143874,
+     0.092723675
+    ],
+    [
+     "Upper Heartlands",
+     false,
+     0.32511675,
+     0.11369127
+    ]
+   ]
+  },
+  "The Linn of Mercy": {
+   "hex": "LinnMercyHex",
+   "image": "linnmercy.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Blackroad",
+     false,
+     0.46516654,
+     0.16474915
+    ],
+    [
+     "Fort Duncan",
+     true,
+     0.73673666,
+     0.7660624
+    ],
+    [
+     "Gallant Gough Boulevard",
+     false,
+     0.09820685,
+     0.43021995
+    ],
+    [
+     "Hardline",
+     true,
+     0.35991466,
+     0.58879375
+    ],
+    [
+     "Lathair",
+     true,
+     0.7258961,
+     0.3119082
+    ],
+    [
+     "Merciful Strait",
+     false,
+     0.8419282,
+     0.67530245
+    ],
+    [
+     "Mudhole",
+     false,
+     0.5700142,
+     0.30238822
+    ],
+    [
+     "Nathair",
+     false,
+     0.5938587,
+     0.41346693
+    ],
+    [
+     "Outwich Ranch",
+     true,
+     0.8370126,
+     0.4868126
+    ],
+    [
+     "Rotdust",
+     true,
+     0.5856841,
+     0.15178874
+    ],
+    [
+     "Solas Burn",
+     false,
+     0.73095423,
+     0.22541259
+    ],
+    [
+     "The Crimson Gardens",
+     true,
+     0.22958569,
+     0.62841123
+    ],
+    [
+     "The Drone",
+     false,
+     0.19357644,
+     0.22261861
+    ],
+    [
+     "The First Coin",
+     true,
+     0.40840903,
+     0.7184508
+    ],
+    [
+     "The Great Scale",
+     false,
+     0.4111321,
+     0.29084763
+    ],
+    [
+     "The Last Grove",
+     true,
+     0.38268816,
+     0.8845894
+    ],
+    [
+     "The Long Whine",
+     true,
+     0.35783502,
+     0.209964
+    ],
+    [
+     "The Prairie Bazaar",
+     true,
+     0.6143232,
+     0.7404008
+    ],
+    [
+     "The River Mercy",
+     false,
+     0.64159554,
+     0.6174841
+    ],
+    [
+     "Ulster Falls",
+     true,
+     0.46410957,
+     0.45022747
+    ]
+   ]
+  },
+  "The Moors": {
+   "hex": "MooringCountyHex",
+   "image": "mooringcounty.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Borderlane",
+     true,
+     0.64305896,
+     0.06935562
+    ],
+    [
+     "Gravekeeper's Holdfast",
+     true,
+     0.4243501,
+     0.68474805
+    ],
+    [
+     "Headstone",
+     true,
+     0.47550824,
+     0.5106607
+    ],
+    [
+     "Luch's Workshop",
+     true,
+     0.7218184,
+     0.20239134
+    ],
+    [
+     "Lyon's Wood",
+     false,
+     0.88474876,
+     0.3929681
+    ],
+    [
+     "MacConmara Barrows",
+     true,
+     0.5829396,
+     0.8054959
+    ],
+    [
+     "Moon's Walk",
+     false,
+     0.42077473,
+     0.3419856
+    ],
+    [
+     "Morrighan's Grave",
+     true,
+     0.7286388,
+     0.6069982
+    ],
+    [
+     "Ogmaran",
+     true,
+     0.4312115,
+     0.17043234
+    ],
+    [
+     "Reaching River",
+     true,
+     0.22631325,
+     0.2707589
+    ],
+    [
+     "Riverhill",
+     false,
+     0.6587685,
+     0.23843731
+    ],
+    [
+     "Scáth Copse",
+     false,
+     0.8642956,
+     0.55962217
+    ],
+    [
+     "The Cut",
+     true,
+     0.2518527,
+     0.74158436
+    ],
+    [
+     "The Graveyard",
+     false,
+     0.3741754,
+     0.5396971
+    ],
+    [
+     "The Mound",
+     false,
+     0.5293958,
+     0.6347808
+    ],
+    [
+     "The Spade",
+     true,
+     0.24432048,
+     0.43665987
+    ],
+    [
+     "The Wind Hills",
+     true,
+     0.37567636,
+     0.89409083
+    ],
+    [
+     "Wiccwalk",
+     true,
+     0.77282596,
+     0.7926232
+    ],
+    [
+     "Wiccwood",
+     false,
+     0.64314055,
+     0.4514375
+    ]
+   ]
+  },
+  "The Oarbreaker Isles": {
+   "hex": "OarbreakerHex",
+   "image": "oarbreaker.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Barrenson",
+     false,
+     0.24767084,
+     0.2208438
+    ],
+    [
+     "Bronze",
+     false,
+     0.66815794,
+     0.4888049
+    ],
+    [
+     "Castor",
+     false,
+     0.4789629,
+     0.09901617
+    ],
+    [
+     "Cat Step",
+     false,
+     0.6744288,
+     0.7488926
+    ],
+    [
+     "Fort Fogwood",
+     true,
+     0.7877533,
+     0.44151908
+    ],
+    [
+     "Gold",
+     true,
+     0.20602363,
+     0.42764127
+    ],
+    [
+     "Grisly Refuge",
+     true,
+     0.35761848,
+     0.16928288
+    ],
+    [
+     "Integrum",
+     true,
+     0.36254406,
+     0.80967134
+    ],
+    [
+     "Kofteri Channel",
+     false,
+     0.5092714,
+     0.39937374
+    ],
+    [
+     "Lion's Head Pass",
+     false,
+     0.45677686,
+     0.8037557
+    ],
+    [
+     "Obitum",
+     false,
+     0.6195281,
+     0.3360275
+    ],
+    [
+     "Partisan Island",
+     true,
+     0.7380649,
+     0.66234607
+    ],
+    [
+     "Pollux",
+     false,
+     0.43340716,
+     0.0915714
+    ],
+    [
+     "Posterus",
+     true,
+     0.5713095,
+     0.7933425
+    ],
+    [
+     "Reliqua Lagoon",
+     false,
+     0.65778786,
+     0.6379261
+    ],
+    [
+     "Sandalwood Beach",
+     false,
+     0.67388934,
+     0.14898765
+    ],
+    [
+     "Silver",
+     true,
+     0.48876172,
+     0.5460644
+    ],
+    [
+     "Skull Beach",
+     false,
+     0.26718807,
+     0.4458782
+    ],
+    [
+     "The Conclave",
+     true,
+     0.59638935,
+     0.20631017
+    ],
+    [
+     "The Dirk",
+     true,
+     0.32627067,
+     0.69577914
+    ]
+   ]
+  },
+  "Tyrant Foothills": {
+   "hex": "TyrantFoothillsHex",
+   "image": "tyrantfoothills.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Azmar",
+     true,
+     0.3785969,
+     0.8437445
+    ],
+    [
+     "Bandolier Base",
+     true,
+     0.23924962,
+     0.49938223
+    ],
+    [
+     "Duelist's Scarp",
+     true,
+     0.38989255,
+     0.2219096
+    ],
+    [
+     "Epomisward",
+     false,
+     0.64282537,
+     0.17459065
+    ],
+    [
+     "Harpe Balliwick",
+     false,
+     0.4566291,
+     0.05714712
+    ],
+    [
+     "Lugria",
+     true,
+     0.4895104,
+     0.331722
+    ],
+    [
+     "Northern Sky Hold",
+     true,
+     0.6375391,
+     0.2415531
+    ],
+    [
+     "Onioncap",
+     true,
+     0.82647866,
+     0.54000795
+    ],
+    [
+     "Sauroter Livery",
+     false,
+     0.7967819,
+     0.6127301
+    ],
+    [
+     "Scrapegrace",
+     true,
+     0.6047484,
+     0.8396364
+    ],
+    [
+     "Strigil Croft",
+     false,
+     0.24613892,
+     0.36371276
+    ],
+    [
+     "The Thorax",
+     false,
+     0.44823062,
+     0.5828269
+    ],
+    [
+     "Velia Grip",
+     false,
+     0.74950254,
+     0.36138487
+    ]
+   ]
+  },
+  "Umbral Wildwood": {
+   "hex": "UmbralWildwoodHex",
+   "image": "umbralwildwood.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Adze Crossroads",
+     false,
+     0.357383,
+     0.38652703
+    ],
+    [
+     "Amethyst",
+     true,
+     0.8178504,
+     0.38884524
+    ],
+    [
+     "Atropos' Fate",
+     true,
+     0.5730031,
+     0.7843336
+    ],
+    [
+     "Clotho's Refuge",
+     true,
+     0.61337584,
+     0.32398352
+    ],
+    [
+     "Dredgefield",
+     false,
+     0.7840042,
+     0.85631174
+    ],
+    [
+     "Golden Concourse",
+     false,
+     0.15095828,
+     0.71263796
+    ],
+    [
+     "Goldenroot Ranch",
+     true,
+     0.15671077,
+     0.5505076
+    ],
+    [
+     "Hermit's Rest",
+     true,
+     0.67122585,
+     0.6176634
+    ],
+    [
+     "Lachesis' Tally ",
+     true,
+     0.840556,
+     0.54475015
+    ],
+    [
+     "Leatherback Pathway",
+     false,
+     0.7109991,
+     0.37403926
+    ],
+    [
+     "Sentry",
+     true,
+     0.395983,
+     0.8252861
+    ],
+    [
+     "Steely Fields",
+     false,
+     0.16732694,
+     0.32295418
+    ],
+    [
+     "Stray",
+     true,
+     0.6767252,
+     0.1845278
+    ],
+    [
+     "Terrapin Woods",
+     false,
+     0.73006326,
+     0.49094966
+    ],
+    [
+     "The Dredgewood",
+     false,
+     0.78483456,
+     0.66172403
+    ],
+    [
+     "The Foundry",
+     true,
+     0.27597004,
+     0.2246597
+    ],
+    [
+     "The Frontier",
+     false,
+     0.61156416,
+     0.721657
+    ],
+    [
+     "The Gap",
+     false,
+     0.42371795,
+     0.5318492
+    ],
+    [
+     "The Strands",
+     false,
+     0.5069804,
+     0.23784174
+    ],
+    [
+     "Thunder Row",
+     false,
+     0.26085073,
+     0.66316617
+    ],
+    [
+     "Thunderfoot",
+     true,
+     0.34593302,
+     0.51468116
+    ],
+    [
+     "Vagrant Bastion",
+     true,
+     0.5076587,
+     0.1616039
+    ],
+    [
+     "Wasting Holt",
+     false,
+     0.5504174,
+     0.9400169
+    ],
+    [
+     "Weaver's Trail",
+     false,
+     0.55006844,
+     0.44620684
+    ]
+   ]
+  },
+  "Viper Pit": {
+   "hex": "ViperPitHex",
+   "image": "viperpit.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Afric's Approach",
+     false,
+     0.26043177,
+     0.6742477
+    ],
+    [
+     "Austriaca River",
+     false,
+     0.48925853,
+     0.8535161
+    ],
+    [
+     "Blackthroat",
+     true,
+     0.38273838,
+     0.82834363
+    ],
+    [
+     "Deadsteps",
+     false,
+     0.5428198,
+     0.21101783
+    ],
+    [
+     "Earl Crowley",
+     true,
+     0.816489,
+     0.5138778
+    ],
+    [
+     "Earl's Welcome",
+     false,
+     0.14588471,
+     0.40977678
+    ],
+    [
+     "Fleck Crossing",
+     true,
+     0.5321962,
+     0.5375857
+    ],
+    [
+     "Fort Viper",
+     true,
+     0.3418565,
+     0.599041
+    ],
+    [
+     "Hardcaps",
+     false,
+     0.45871973,
+     0.032195564
+    ],
+    [
+     "Kirknell",
+     true,
+     0.28270397,
+     0.548087
+    ],
+    [
+     "Lake Mioira",
+     false,
+     0.21370772,
+     0.10093846
+    ],
+    [
+     "Moltworth",
+     true,
+     0.6234502,
+     0.71039724
+    ],
+    [
+     "Path of the Charmed",
+     false,
+     0.681991,
+     0.9418296
+    ],
+    [
+     "Serenity's Blight",
+     true,
+     0.44389725,
+     0.3511407
+    ],
+    [
+     "Snakehead Lake",
+     false,
+     0.40173814,
+     0.20830554
+    ],
+    [
+     "The Bloody Bowery",
+     false,
+     0.27641982,
+     0.45773628
+    ],
+    [
+     "The Friars",
+     true,
+     0.26904154,
+     0.8157426
+    ],
+    [
+     "The Lady's Lake",
+     false,
+     0.19556984,
+     0.6328041
+    ],
+    [
+     "The Rockaway",
+     false,
+     0.78050023,
+     0.7048233
+    ],
+    [
+     "The Slithering Scales",
+     false,
+     0.5787324,
+     0.43142855
+    ],
+    [
+     "The Tongue",
+     false,
+     0.69369084,
+     0.1546878
+    ],
+    [
+     "Twin Fangs",
+     false,
+     0.37024617,
+     0.40132323
+    ]
+   ]
+  },
+  "Weathered Expanse": {
+   "hex": "WeatheredExpanseHex",
+   "image": "weatheredexpanse.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Barrowsfield",
+     false,
+     0.43067294,
+     0.4653978
+    ],
+    [
+     "Crow's Nest",
+     true,
+     0.27000988,
+     0.52244484
+    ],
+    [
+     "Dullahan's Crest",
+     false,
+     0.14920744,
+     0.61690384
+    ],
+    [
+     "Eapoe",
+     false,
+     0.4408721,
+     0.6718143
+    ],
+    [
+     "Foxcatcher",
+     true,
+     0.5164818,
+     0.7780801
+    ],
+    [
+     "Frostmarch",
+     true,
+     0.15492144,
+     0.4631941
+    ],
+    [
+     "Huntsfort",
+     true,
+     0.48584694,
+     0.5349745
+    ],
+    [
+     "Kirkyard",
+     false,
+     0.29680702,
+     0.622848
+    ],
+    [
+     "Necropolis",
+     true,
+     0.34740227,
+     0.688721
+    ],
+    [
+     "Revenant's Path",
+     false,
+     0.83726317,
+     0.58904344
+    ],
+    [
+     "Rime Wastes",
+     false,
+     0.2378497,
+     0.39045998
+    ],
+    [
+     "Shadeport",
+     false,
+     0.7080908,
+     0.41980824
+    ],
+    [
+     "Shattered Advance",
+     true,
+     0.38944197,
+     0.30851248
+    ],
+    [
+     "Spirit Watch",
+     true,
+     0.6523898,
+     0.7255189
+    ],
+    [
+     "The Ivory Bank",
+     false,
+     0.42168927,
+     0.92702323
+    ],
+    [
+     "The Ivory Sea",
+     false,
+     0.17670101,
+     0.7257215
+    ],
+    [
+     "The Spear",
+     false,
+     0.5642589,
+     0.2829563
+    ],
+    [
+     "The Stand",
+     false,
+     0.089226045,
+     0.36507604
+    ],
+    [
+     "The Weathered Wall",
+     false,
+     0.18046375,
+     0.18551047
+    ],
+    [
+     "The Weathering Halls",
+     true,
+     0.46095482,
+     0.157184
+    ],
+    [
+     "Wightwalk",
+     true,
+     0.69054574,
+     0.49786863
+    ],
+    [
+     "Wraith's Gate",
+     false,
+     0.5287201,
+     0.43321595
+    ]
+   ]
+  },
+  "Westgate": {
+   "hex": "WestgateHex",
+   "image": "westgate.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Candle Hills",
+     false,
+     0.3809478,
+     0.876076
+    ],
+    [
+     "Cattle March",
+     false,
+     0.43200865,
+     0.178799
+    ],
+    [
+     "Ceo Highlands",
+     false,
+     0.6742479,
+     0.9047628
+    ],
+    [
+     "Coasthill",
+     false,
+     0.7492962,
+     0.5232728
+    ],
+    [
+     "Cobber's Lane",
+     false,
+     0.81818783,
+     0.3048373
+    ],
+    [
+     "Fand's Chain",
+     false,
+     0.25625914,
+     0.14081238
+    ],
+    [
+     "Fields of Badb",
+     false,
+     0.51419544,
+     0.15018566
+    ],
+    [
+     "Flidais' Pasture",
+     false,
+     0.6924164,
+     0.22017962
+    ],
+    [
+     "Handsome Hideaway",
+     false,
+     0.33405593,
+     0.4992943
+    ],
+    [
+     "Hillcrest",
+     false,
+     0.64205915,
+     0.6253394
+    ],
+    [
+     "Holdfast",
+     true,
+     0.46443552,
+     0.27771717
+    ],
+    [
+     "Inkwell Lane",
+     false,
+     0.5928621,
+     0.10583429
+    ],
+    [
+     "Kardia Road",
+     false,
+     0.5908896,
+     0.178799
+    ],
+    [
+     "Killian Quarter",
+     false,
+     0.7891662,
+     0.16007636
+    ],
+    [
+     "Kingstone",
+     true,
+     0.64355624,
+     0.41088805
+    ],
+    [
+     "Longstone",
+     true,
+     0.6454746,
+     0.7234395
+    ],
+    [
+     "Lord's Mouth",
+     true,
+     0.82933867,
+     0.4307491
+    ],
+    [
+     "Lost Partition",
+     true,
+     0.8150013,
+     0.5756538
+    ],
+    [
+     "Rancher's Fast",
+     true,
+     0.69447815,
+     0.18181983
+    ],
+    [
+     "Reaver's Cove",
+     false,
+     0.4750435,
+     0.5243521
+    ],
+    [
+     "Sanctified Path",
+     false,
+     0.63349,
+     0.8222307
+    ],
+    [
+     "Síochána Valley",
+     false,
+     0.5804643,
+     0.8998509
+    ],
+    [
+     "Taswell Point",
+     false,
+     0.54965186,
+     0.79319614
+    ],
+    [
+     "The Aging Ocean",
+     false,
+     0.114025585,
+     0.663528
+    ],
+    [
+     "The Bulwark",
+     false,
+     0.76893073,
+     0.6432597
+    ],
+    [
+     "The Divide",
+     false,
+     0.48302627,
+     0.8998509
+    ],
+    [
+     "The Gallows",
+     true,
+     0.3637351,
+     0.1061458
+    ],
+    [
+     "The Hem",
+     false,
+     0.7906987,
+     0.74425286
+    ],
+    [
+     "The King's Road",
+     false,
+     0.7325495,
+     0.4098496
+    ],
+    [
+     "The Knight's Edge",
+     false,
+     0.579454,
+     0.28919458
+    ],
+    [
+     "Triton's Curse",
+     false,
+     0.2009395,
+     0.88355315
+    ],
+    [
+     "Warden Walk",
+     false,
+     0.8698958,
+     0.5327038
+    ],
+    [
+     "Western Heartlands",
+     false,
+     0.7199143,
+     0.343739
+    ],
+    [
+     "Westgate Keep",
+     true,
+     0.59599173,
+     0.56367874
+    ],
+    [
+     "Wire Road",
+     false,
+     0.69118434,
+     0.2610858
+    ],
+    [
+     "Wyattwick",
+     true,
+     0.29039606,
+     0.81640434
+    ],
+    [
+     "Zeus' Demise",
+     true,
+     0.4019617,
+     0.7723668
+    ]
+   ]
+  },
+  "Wresta": {
+   "hex": "WrestaHex",
+   "image": "wresta.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Adripio",
+     true,
+     0.66581273,
+     0.5378169
+    ],
+    [
+     "Argan Isle",
+     true,
+     0.26862493,
+     0.49600297
+    ],
+    [
+     "Blue Jack Rut",
+     false,
+     0.81212574,
+     0.5947501
+    ],
+    [
+     "Flintknap",
+     false,
+     0.74891585,
+     0.20556827
+    ],
+    [
+     "Garion Slip",
+     true,
+     0.46805745,
+     0.55587137
+    ],
+    [
+     "Holystone Fell",
+     false,
+     0.5329779,
+     0.7754465
+    ],
+    [
+     "Latro Manor",
+     true,
+     0.6784458,
+     0.27855852
+    ],
+    [
+     "Ratchet",
+     true,
+     0.8060116,
+     0.51670545
+    ],
+    [
+     "Scallyhold",
+     true,
+     0.35190904,
+     0.77904105
+    ],
+    [
+     "The Capstan",
+     false,
+     0.45271972,
+     0.37134892
+    ],
+    [
+     "Toad's Plinth",
+     true,
+     0.6396617,
+     0.8201927
+    ],
+    [
+     "Wyrd Bridge",
+     false,
+     0.365045,
+     0.55842406
+    ],
+    [
+     "Yeaning Hideaway",
+     false,
+     0.2915546,
+     0.6446441
+    ]
+   ]
+  },
+  "Ónyx": {
+   "hex": "OnyxHex",
+   "image": "onyx.webp",
+   "size": [
+    1024,
+    888
+   ],
+   "towns": [
+    [
+     "Achates Hills",
+     false,
+     0.30642992,
+     0.73719925
+    ],
+    [
+     "Beholder's Span",
+     true,
+     0.5799522,
+     0.308248
+    ],
+    [
+     "Cisterna Run",
+     true,
+     0.7415734,
+     0.31065243
+    ],
+    [
+     "Dexam",
+     true,
+     0.58648497,
+     0.81379586
+    ],
+    [
+     "Garland",
+     true,
+     0.51274353,
+     0.11661802
+    ],
+    [
+     "Lapis Coastlands",
+     false,
+     0.6393892,
+     0.08847798
+    ],
+    [
+     "Lazuli Hills",
+     false,
+     0.3202487,
+     0.0073971567
+    ],
+    [
+     "Opallios Flight",
+     false,
+     0.5126475,
+     0.6492916
+    ],
+    [
+     "The Adamant",
+     false,
+     0.53117424,
+     0.3921712
+    ],
+    [
+     "The Brink",
+     true,
+     0.54019576,
+     0.56618124
+    ],
+    [
+     "The Waif",
+     true,
+     0.19902845,
+     0.59313
+    ]
+   ]
+  }
+ },
+ "source": "https://github.com/clapfoot/warapi"
+}

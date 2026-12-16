@@ -33,8 +33,11 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /inventory/templates 返回核对表（网页已不再使用，接口保留）；管理员 POST 创建，PUT /inventory/templates/{tid} 带 version 修改，DELETE ?version= 软删除。核对在前端按 item_key 合计。
 - GET /inventory/trends?item=&days= 返回新版全团总量阶梯曲线 points 与旧站同名曲线 legacy，二者分开展示。仓库写入时同一事务记录变化。
 - GET /inventory/demand 返回需求模板，基础（base）必选且排最前。items 每项为 item（game-data 物品 id，未收录的用原名）、need、front、prio。合计 = 基础 + enabled 的模板。管理员 POST 创建，PUT /inventory/demand/{lid} 带 version 修改，DELETE ?version= 软删除；基础不能停用或删除（409 base_required）。基础的优先级存于 /inventory/priorities，其余模板存于自身 prio。
-- GET /tasks 返回管理员任务，POST 提交 text、level 1 至 3，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回有效领取及剩余 seconds，所有成员可 POST key、claimed 领取或取消，60 分钟失效。
+- GET /tasks 返回管理员任务，POST 提交 text、level 1 至 3，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
 - GET /notice 返回公告或 null，管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
+- GET /guides/frontline 返回前线厂说明或 null，管理员 PUT 提交 text、version，规则同公告。任务页「我的任务」在领取改装任务后显示。
+- GET /maps/{hex}/structures 返回地区图上的海港、仓库、工厂、大规模生产工厂和精炼厂，hex 为官方代号（如 TerminusHex），坐标 0 到 1，原点在左上角。数据由服务器从官方 War API 的 Live-1 读取（HUB_WAR_API 可改），缓存 10 分钟，读取失败返回旧数据并标记 stale。底图和图标由 scripts/import_maps.py 写入 packages/game-data/maps，许可 CC BY-NC 4.0，弹窗须保留来源说明。
+- 表头坐标经 /inventory/parse 的 header.position 返回，创建、快照和重新同步可带 position（x、y）更新地点位置；仅在表头与目标是同一地点时传。地点改名后坐标清空。
 - GET/POST /feedback 查看和提交反馈；管理员 PATCH /feedback/{id} 改 status；管理员或作者 DELETE 软删除。
 - POST /presence 为心跳，前台页面约 30 秒一次，返回 75 秒内在线成员。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。

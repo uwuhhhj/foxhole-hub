@@ -1,42 +1,185 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc} from './ui.js'
-import {load,reset as clearData,items,byId,cats,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,notice,placesIn,tasks,split,claimsOf,minutesLeft,toggleClaim,saveLayer} from './board-data.js'
+import {load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
+  loading,CAPACITY,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
+import {openMap} from './map.js'
 import {batchImport} from './batch.js'
 import {showTrend} from './trends.js'
 
 const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
 const trains={large:['大火车',14],small:['小火车',4]}
-const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',layer:'all',writing:'',newPrio:1,train:'large',cars:14,loaded:new Set(),drafts:new Map()})
+const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',layer:'',writing:'',newPrio:1,train:'large',cars:14,loaded:new Set(),drafts:new Map()})
+// 后勤储备列默认收起，是否展开记在本机。
+let showRear=localStorage.getItem('needs-rear')==='1'
+// 下单表的排序：[列, 方向]，方向 1 为从大到小。
+let sortBy=(localStorage.getItem('needs-sort')||'kind:1').split(':')
 let view=fresh(), go=()=>{}, ready=false
 
 const icon=i=>i.icon?`<img class="ico" src="${i.icon}" alt="" loading="lazy">`:'<span class="ico"></span>'
 const thing=(i,note=i.nick)=>`<span class="thing" title="${esc(i.name+(i.nick?' · '+i.nick:''))}">${icon(i)}<span>${esc(i.name)}${note?`<small>${esc(note)}</small>`:''}</span></span>`
 const meter=(have,need)=>`<span class="meter"><i data-w="${need?Math.min(100,have/need*100):0}"></i></span>`
 const rank=p=>p?`<em class="rank p${p}">${prios[p]}</em>`:''
-const facts=list=>`<p class="facts">${list.map(([n,l,c=''])=>`<span class="${c}"><b>${num(n)}</b> ${l}</span>`).join('')}</p>`
+const facts=list=>`<p class="facts">${list.filter(([n],k)=>n||!k).map(([n,l,c=''])=>`<span class="${c}"><b>${num(n)}</b> ${l}</span>`).join('')}</p>`
 const none=t=>`<p class="none">${t}</p>`
 /** 侧栏分组 [键, 标题, 当前选择, 内容]。宽屏竖排全部展开；窄屏只剩一排按钮，点开一组、选完收起。 */
-const frame=(groups,bar,main)=>`<div class="frame"><aside class="side"><div class="openers">${groups.map(([id,title,now])=>
+const frame=(groups,bar,main,top='')=>`<div class="frame"><aside class="side"><div class="openers">${groups.map(([id,title,now])=>
   `<button data-panel="${id}" aria-expanded="${view.panel===id}"><small>${title}</small><span>${esc(now)}</span></button>`).join('')}</div>${groups.map(([id,title,,html])=>
-  `<section class="fold g-${id} ${view.panel===id?'open':''}"><h3>${title}</h3>${html}</section>`).join('')}</aside><div><div class="strip">${bar}</div>${main}</div></div>`
+  `<section class="fold g-${id} ${view.panel===id?'open':''}"><h3>${title}</h3>${html}</section>`).join('')}</aside><div>${top}${bar&&`<div class="strip">${bar}</div>`}${main}</div></div>`
 /** 一个大分类就是一个独立区块，标题带用分类颜色。 */
 const block=(c,extra,body)=>`<section class="block" data-color="${category(c).color}"><h2><span>${category(c).zh}</span>${extra}</h2><div class="rows">${body}</div></section>`
 const board=part=>view.cat?`<div class="single">${part(view.cat)}</div>`:`<div class="board">${columns.map(col=>`<div>${col.map(part).join('')}</div>`).join('')}</div>`
-const catList=()=>['cat','分类',view.cat?category(view.cat).zh:'全部',`<button class="pick ${view.cat?'':'on'}" data-cat="">全部</button>${cats.filter(c=>items.some(i=>i.cat===c)).map(c=>
-  `<button class="pick ${view.cat===c?'on':''}" data-cat="${c}" data-color="${category(c).color}"><span>${category(c).zh}</span><i></i></button>`).join('')}`]
+/** 横排分类栏，放在内容上方。 */
+const catBar=packs=>`<div class="cats" role="group" aria-label="分类"><button data-cat="" aria-pressed="${!view.cat}"><span class="all" aria-hidden="true"></span>全部</button>${Object.keys(tabs).filter(c=>isPacked(c)?packs:items.some(i=>i.cat===c)).map(c=>
+  `<button ${isPacked(c)?'class="packed"':''} data-cat="${c}" aria-pressed="${view.cat===c}"><span class="mark">${icon(byId.get(tabs[c])||{}).replace(' loading="lazy"','')}</span>${category(c).zh}</button>`).join('')}</div>`
+/** 大件库存的构成，两种状态都有才需要说明。 */
+const makeupOf=(crates,units)=>[units&&`未打包 ${num(units)} 件`,crates&&`打包 ${num(crates)} 箱`].filter(Boolean).join('，')
+const haulText=i=>{const {crates,units}=haul(i);return [crates&&`打包 ${num(crates)} 箱`,units&&`未打包 ${num(units)} 件`].filter(Boolean).join(' + ')}
 
 /* 任务：按优先级告诉成员先做什么、去哪做。公告和手写任务由管理员在本页发布。 */
 const bands={1:'先做这些',2:'然后',3:'有余力再做'}
-const SHOWN=8, PARTS=24
+const SHOWN=5, PARTS=24
 const hue=who=>[...who].reduce((h,c)=>(h*31+c.codePointAt())%360,7)
-/** 一小份任务。领取后留在原位，显示领取人和剩余分钟。 */
-const claim=(key,label,about)=>{
-  const got=claimsOf(key), mine=got.some(c=>c.mine)
-  const tip=got.length?`${got.map(c=>`${c.game_name}，剩 ${minutesLeft(c)} 分钟`).join('；')}。${mine?'再点一次取消':'点击一起做'}`:'点击领取，60 分钟内有效'
-  return `<button class="claim ${got.length?'taken':''} ${mine?'mine':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="${esc(about)}，${esc(tip)}" title="${esc(tip)}"><b>${label}</b>${
-    got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${minutesLeft(got.at(-1))}分</small>`:''}</button>`
+const left=c=>minutesLeft(c)<100?minutesLeft(c)+' 分钟':Math.ceil(minutesLeft(c)/60)+' 小时'
+/** 一小份任务。领取后留在原位，显示领取人和剩余分钟；完成后变绿，等库存更新。 */
+const claim=(key,label,about,extra='')=>{
+  const all=claimsOf(key), over=all.filter(c=>c.done), done=over.length>0, got=done?over:all, mine=got.some(c=>c.mine)
+  const tip=done?`${got[0].game_name} 已完成，等库存更新。${left(got[0])}后或库存变化时消失${mine||admin()?'，点击可以撤销':''}`:got.length?`${got.map(c=>`${c.game_name}，剩 ${minutesLeft(c)} 分钟`).join('；')}。${mine?'再点一次取消，右键标记完成':'点击一起做'}`:'点击领取，60 分钟内有效'
+  return `<button ${extra} class="claim ${got.length?'taken':''} ${mine?'mine':''} ${done?'finished':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="${esc(about)}，${esc(tip)}" title="${esc(tip)}"><b>${label}</b>${
+    got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
+}
+const matName={bmat:'Cloth',rmat:'Wood',emat:'Explosive',hemat:'HeavyExplosive'}
+/** 可以点开地图的名词。focus 为空看仓库所在地点，否则看离它最近的那类建筑。 */
+const term=(text,w,focus='')=>w?`<button type="button" class="term" data-spot="${esc(w.id)}" data-focus="${focus}">${esc(text)}</button>`:esc(text)
+/** 给任务说明里的地点和工厂加上地图链接。 */
+function linked(text){
+  const {w,short}=hub(), marks=[[short,''],['「大规模生产工厂」','mpf'],['「工厂」','factory'],['精炼厂','refinery']]
+  return !w?esc(text):marks.reduce((html,[word,focus])=>html.replace(esc(word),()=>term(word,w,focus)),esc(text))
+}
+/** 领取键的显示名，如「水桶 4 箱」。内容已经不在清单上的返回空。 */
+function claimName(key){
+  const [kind,id]=key.split(':')
+  if(kind==='order')return orders.find(o=>o.id===+id)?.text||''
+  if(kind==='kit')return kits[id]?.name||''
+  const p=partsOf(key)[0]
+  return p?`${p.i.name} ${num(p.size)} ${bulky.has(p.i.cat)&&!kind.endsWith('工厂')?'件':'箱'}`:byId.get(key.slice(kind.length+1,key.lastIndexOf(':')))?.name||''
+}
+/** 确认后直接标记完成，不用等 60 分钟。 */
+function finish(key){
+  const c=claimsOf(key).find(c=>c.mine&&!c.done)
+  if(!c)return
+  modal('标记完成 · '+claimName(key),`<form><p>${key.startsWith('order:')?'会显示为已完成':'左侧的需求会先减去这一份'}，${c.keeps>3600?c.keeps/3600+' 小时':'60 分钟'}后消失。${key.startsWith('order:')?'':'这期间库存一变就以库存为准。'}</p>${foot('确认完成')}</form>`,async()=>{
+    await settled()
+    dialog.close()
+    await commit(()=>setClaim(key,true,true))
+  })
+}
+/** 点一份任务：领取、取消，或撤销已经标记的完成。 */
+function press(key){
+  const got=claimsOf(key), over=got.find(c=>c.done)
+  if(!over){
+    const mine=got.some(c=>c.mine)
+    if(!mine)localStorage.setItem('claims-made',+localStorage.getItem('claims-made')+1)
+    return commit(()=>setClaim(key,!mine))
+  }
+  if(!admin()&&!got.some(c=>c.done&&c.mine))return notify(`${over.game_name} 已经做完这一份，等库存更新。`)
+  modal('撤销完成 · '+claimName(key),`<form><p>${esc(over.game_name)} 标记了完成。撤销后这一份重新变成待领取。</p>${foot('确认撤销')}</form>`,async()=>{
+    await settled()
+    dialog.close()
+    await commit(()=>setClaim(key,false))
+  })
+}
+/** 我的任务：把自己领取的任务排成照着做的步骤，领取或取消后马上更新。 */
+function myCard(){
+  const {rows,mats,crowded}=plan(), of=k=>rows.filter(r=>r.kind===k), home=hub()
+  const line=(r,amount,detail)=>`<li><button data-item="${esc(r.i.id)}">${thing(r.i,'')}<b>${amount}</b></button>${detail?`<p>${detail}</p>`:''}</li>`
+  const size=r=>bulky.has(r.i.cat)?`${num(r.n)} 箱（${num(r.n*perCrate(r.i.id))} 件）`:`${num(r.n)} 箱`
+  const step=(name,body,side='')=>`<li><h4>${name}${side&&`<b>${side}</b>`}</h4>${body}</li>`
+  const trip=(name,steps)=>`<section><h3>${name}</h3><ol class="steps">${steps.join('')}</ol></section>`
+  const back=what=>step('送回 '+esc(home.short),`<p>${what}存进 ${term(home.short,home.w)}${home.full?`（${esc(home.full)}）`:''}的后勤仓库。</p>`)
+
+  // 制造：先看队列再取料，免得拆了包、运到了才发现排不进去。
+  const plants=['大工厂','普通工厂'].filter(k=>of(k).length), load=sum(mats,m=>m.crates)
+  const queue=plants.map(kind=>{
+    const {cap,lines}=linesOf(kind,of(kind).map(r=>r.i))
+    return `<p>在游戏地图上打开${term(`「${onMap[kind]}」`,home.w,kind==='大工厂'?'mpf':'factory')}，看${lines.length>1?'这几类':'这一类'}有没有空位：</p><ul class="lines">${lines.map(g=>`<li>${icon(g.icon||{})}${esc(g.name)}</li>`).join('')}</ul><p>显示 ${cap}/${cap} 就是满了，换一座或等一会。</p>`
+  }).join('')
+  const taking=mats.map(({i,n,crates})=>{
+    const {from,short}=sources(i,crates)
+    return `<li><button data-item="${esc(i.id)}">${thing(i,'')}<b>${num(crates)} 箱</b></button><p class="exact"><span>${from.map(({w,have})=>`${term(`${w.short} ${w.name}`,w)}，有 ${num(have)} 箱`).join('<br>')}${short?`<span class="warn">${from.length?'还':''}差 ${num(short)} 箱，要先精炼</span>`:''}</span><span>${num(n)}</span></p></li>`
+  }).join('')
+  const locked=mats.some(({i,crates})=>sources(i,crates).from.some(({w})=>w.access==='Reserve'))
+  const carried=load?`<p class="carry">${carry(load).map(c=>`<span title="每${c.id==='TruckC'?'趟':'个'} ${c.of} 箱"><b>${num(c.n)}×</b>${icon(byId.get(c.id)||{})}${c.name}</span>`).join('<i>或</i>')}<small>卡车要先拆包，拆开后不能存回私人仓库</small></p>`:''
+  const cost=r=>[...r.cost].map(([m,n])=>`${esc(byId.get(matName[m])?.name||m)} ${num(n)}${r.saved.get(m)?`<em>减免 ${num(r.saved.get(m))}</em>`:''}`).join('，')||'没有配方数据'
+  const ordering=plants.map(kind=>`<p>在${kind}下单${kind==='大工厂'?'，每单内逐箱减免 10% 到 50%':`，每单最多 4 箱，一共分 ${Math.ceil(sum(of(kind),r=>r.n)/4)} 单`}：</p><ul>${of(kind).map(r=>line(r,size(r),`${cost(r)}${kind==='大工厂'&&r.orders.length>1?`<br>分 ${r.orders.length} 单：${r.orders.join('、')} 箱`:''}`)).join('')}</ul>`).join('')
+    +crowded.map(c=>`<p class="warn">${c.name}有 ${c.n} 单，每人每类同时只能下一单，需要分次下或请人帮忙。</p>`).join('')
+  const making=plants.length?trip('制造',[step('先看队列',queue),
+    step('取料',`${carried}<ul>${taking}</ul>${locked?'<p>储备仓要密码，不知道就问管理员。</p>':''}`,load?`总计 ${num(load)} 箱`:''),
+    step('下单',ordering),back('做好后取出来，')]):''
+
+  const refined=of('精炼厂')
+  const refining=refined.length?trip('精炼',[step('采集原料',`<ul>${refined.map(r=>line(r,r.raw?`${r.raw[0]} ×${num(r.raw[1]*r.n)}`:'没有原料数据',`做成 ${num(r.n)} 箱`)).join('')}</ul>`),
+    step('送进精炼厂',`<p>找离 ${esc(home.short)} ${term('最近的精炼厂',home.w,'refinery')}，把原料放进去，等它炼完。</p>`),back('炼好后装箱，')]):''
+
+  const base=r=>{
+    const b=byId.get(r.i.base)
+    return b?`底车 ${esc(b.name)} ${num(r.n)} 件，现有未打包 ${num(b.singles)} 件${b.packs?`、打包 ${num(b.packs)} 箱`:''}${b.singles<r.n?`<br><span class="warn">${b.packs?'未打包的不够，先拆箱':'底车不够，先去制造'}</span>`:''}`:'底车没有记录，请按游戏内提示准备'
+  }
+  const note=`<p class="briefing">${frontline?esc(frontline.text):`还没有说明${admin()?'，成员领取改装任务后会在这里看到':'，请向管理员询问位置'}`}</p>`
+  const edit=admin()?`<button class="quiet" data-write="frontline">${frontline?'编辑':'填写说明'}</button>`:''
+  const form=`<form class="place" data-guide><textarea name="text" rows="4" maxlength="4000" aria-label="前线厂说明" placeholder="写清前线厂的位置、怎么进、要带什么，留空即撤下">${esc(frontline?.text)}</textarea><div><button class="solid">保存说明</button><button type="button" class="quiet" data-write="">取消</button></div></form>`
+  const place=view.writing==='frontline'?form:note, upgrade=of('改装')
+  const upgrading=upgrade.length?trip('改装',[step('开上底车',`<ul>${upgrade.map(r=>line(r,`${num(r.n)} 件`,base(r))).join('')}</ul>`),step('到前线厂改装'+edit,place),
+    step('停回 '+esc(home.short),`<p>改好后停到 ${term(home.short,home.w)}${home.full?`（${esc(home.full)}）`:''}的后勤仓库。</p>`)]):''
+
+  const other=of('其他来源')
+  const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'没有配方，来源请问老玩家')).join('')}</ul></section>`:''
+  const idle=rows.length?'':starterCard()+kitCard()
+  const own=held().filter(c=>c.mine).map(c=>({c,name:claimName(c.key)})).filter(x=>x.name).sort((a,b)=>a.c.done-b.c.done)
+  const tally=own.length?`<section class="tally"><h3>我领取的</h3><ul>${own.map(({c,name})=>`<li class="${c.done?'over':''}"><span>${esc(name)}<small>${c.done?`完成，${left(c)}后消失`:`${left(c)}后自动完成`}</small></span>${
+    c.done?'':`<button class="solid" data-finish="${esc(c.key)}" aria-label="完成 ${esc(name)}">完成</button>`}<button class="quiet" data-claim="${esc(c.key)}" aria-label="${c.done?'撤销完成':'取消领取'} ${esc(name)}">${c.done?'撤销':'取消'}</button></li>`).join('')}</ul>
+    <p class="idle">没做成要记得取消，否则到时会自动算完成。完成只是临时减去需求，库存一变就以库存为准。</p></section>`:''
+  return `<aside class="calc" aria-label="我的任务"><h2>我的任务<button class="quiet" data-tour>新手教程</button></h2>${idle}${making}${refining}${upgrading}${finding}${tally}${admin()&&!upgrade.length?`<div class="place"><h3>前线厂${edit}</h3>${place}</div>`:''}</aside>`
+}
+const onMap={大工厂:'大规模生产工厂',普通工厂:'工厂'}
+/** 给新人推荐一小份：先找精炼，不用先取料；没有再找普通工厂。领过三次就不再推荐。 */
+function starter(){
+  if(+localStorage.getItem('claims-made')>=3)return
+  const all=tasks().flatMap(b=>b.list)
+  for(const kind of ['精炼厂','普通工厂']){
+    const parts=all.filter(t=>t.kind===kind).flatMap(t=>byLine(kind,t.list).flatMap(g=>g.list.slice(0,SHOWN)))
+      .flatMap(({i})=>split(kind,i,i.make).slice(0,PARTS).map((size,k)=>({kind,i,size,key:`${kind}:${i.id}:${k}`})))
+      .filter(p=>p.size<=10&&!bulky.has(p.i.cat)&&!claimsOf(p.key).length).sort((a,b)=>a.size-b.size)
+    if(parts.length)return parts[0]
+  }
+}
+function starterCard(){
+  const p=starter()
+  if(!p)return ''
+  const raw=rawOf(p.i,p.size)
+  return `<div class="starter"><b>第一次来？先做这个</b><div>${thing(p.i,'')}<strong>${p.size} 箱</strong></div>
+    <p>${raw?`采集${raw[0]} ×${num(raw[1])}，送进精炼厂就行，不用先去仓库取料。`:'量小，用普通工厂就能做。'}领取后这里会告诉你每一步怎么做。</p><button class="solid" data-claim="${esc(p.key)}">领取这一份</button></div>`
+}
+/** 没领任务时总有活可做：两份常用的，不看缺口。 */
+const kitCard=()=>`<section class="kits"><h3>没想好做什么？<small>这些随时都用得上</small></h3>${Object.entries(kits).map(([k,{name,kind}])=>{
+  const {key,doing}=kitState(k), parts=kitParts(k), raw=kind==='精炼厂'&&rawOf(parts[0].i,parts[0].size)
+  return `<div class="kit"><div><b>${name}</b><p>${parts.map(({i,size})=>`<span title="${esc(i.name)}，现有 ${num(i.total)} 箱">${icon(i)}${size} 箱</span>`).join('')}</p>
+    <small>${raw?`采集${raw[0]} ×${num(raw[1])}，做好正好一卡车`:`要带${kitNeed(k).map(({i,n})=>`${esc(i.name)} ${num(n)} 箱`).join('、')}，在小工厂下单`}${doing.length?`。${esc([...new Set(doing.map(c=>c.game_name))].join('、'))} 在做`:''}</small></div><button class="claim" data-claim="${key}" aria-label="领取 ${name}"><b>领取</b></button></div>`}).join('')}
+  <p class="idle">也可以点左侧的任意一份，这里会列出照着做的步骤。</p></section>`
+/** 新手教程：第一次打开任务页时出现一次，之后从「我的任务」重新打开。 */
+const lessons=[
+  ['挑一份',()=>`<div class="demo"><span class="claim"><b>9 箱</b></span><i>→</i><span class="claim taken mine"><b>9 箱</b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
+    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
+  ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${esc(hub().short)}</h4></li></ol>
+    <p>领取后，「我的任务」会列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
+  ['更新库存',()=>`<p>东西送到后，网站不会自己知道。在游戏里打开仓库，复制库存，回到网站按 <b>Ctrl+V</b>，核对后确认。</p><p>库存更新后，做完的任务会自动变少。不会导入也没关系，告诉管理员一声就行。</p>`]]
+function tour(at=0){
+  localStorage.setItem('tour-seen','1')
+  const [name,body]=lessons[at], last=at===lessons.length-1
+  modal(`${at+1}/${lessons.length} ${name}`,`<div class="tour hub">${body()}<div class="turn">${last?'':'<button class="quiet" data-close>跳过</button>'}${at?'<button class="quiet" data-to="-1">上一步</button>':''}<button class="solid" data-to="1">${last?'开始':'下一步'}</button></div></div>`)
+  dialog.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>b.dataset.to==='1'&&last?dialog.close():tour(at+ +b.dataset.to))
+  paint()
+  dialog.querySelector('.solid').focus()
 }
 const unset=what=>`<div class="none"><p>还没有设定${what}，暂时算不出缺口。${admin()?'':'请管理员到「需求」页设定。'}</p>${admin()?'<button class="solid" data-go="needs">去设定需求</button>':''}</div>`
 function tasksView(){
@@ -46,37 +189,47 @@ function tasksView(){
     :`<div class="bulletin"><p>${notice?esc(notice.text):'暂无公告'}</p><div>${posted?`<small>${esc(notice.author||'')} ${posted.getMonth()+1}月${posted.getDate()}日发布</small>`:''}${admin()?'<button class="quiet" data-write="notice">编辑公告</button><button class="quiet" data-write="order">发布任务</button>':''}</div></div>`
   const compose=view.writing!=='order'?'':`<form class="compose" data-order><input name="text" maxlength="120" required aria-label="任务内容" placeholder="发布一条任务，例如：去前线厂填料">
     <div class="seg" role="group" aria-label="优先级">${[1,2,3].map(p=>`<button type="button" data-level="${p}" aria-pressed="${view.newPrio===p}">${prios[p]}</button>`).join('')}</div><button class="solid">发布任务</button><button type="button" class="quiet" data-write="">取消</button></form>`
-  const needs=t=>t.need?.length?`<p class="stuff">备料 ${t.need.map(({i,n})=>`<span class="${i.total<n?'low':''}" title="现有 ${num(i.total)} 箱">${esc(i.name)} ${num(n)} 箱${i.total<n?`，现有 ${num(i.total)}`:''}</span>`).join('')}</p>`:''
-  const spend=t=>t.extra?.length?`<p class="stuff">制造全部缺口另需 ${t.extra.map(({i,n})=>`<span>${esc(i.name)} ${num(n)} 箱</span>`).join('')}</p>`:''
-  const good=(t,{i,n})=>{
-    const unit=bulky.has(i.cat)?['件','件']:['c','箱'], parts=split(t.kind,i,n)
-    return `<div class="good"><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b>${num(n)}</b></button><div class="claims">${
-      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`)).join('')}${parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
+  const needAttr=(name,need)=>need?.length?`data-for="${esc(name)}" data-need="${esc(JSON.stringify(need.map(x=>[x.i.id,x.n,x.exact])))}"`:''
+  const needs=t=>t.need?.length?`<dl class="stuff" data-all="全部备料"><dt>全部备料</dt>${t.need.map(({i,n,exact})=>`<dd class="${i.total<n?'low':''}" data-mat="${esc(i.id)}" data-n="${n}" data-exact="${exact}">${icon(i)}<span>${esc(i.name)}</span><b>${num(n)} 箱</b><i>${num(exact)}</i><small>现有 ${num(i.total)}</small></dd>`).join('')}</dl>`:''
+  const spend=t=>t.extra?.length?`<dl class="stuff"><dt>补齐全部制造缺口还要用掉</dt>${t.extra.map(({i,n})=>`<dd>${icon(i)}<span>${esc(i.name)}</span><b>${num(n)}</b><small>箱</small></dd>`).join('')}</dl>`:''
+  const good=(t,{i,n,need})=>{
+    const crated=t.kind.endsWith('工厂'), unit=bulky.has(i.cat)&&!crated?[' 件','件']:[' 箱','箱'], parts=split(t.kind,i,i.make), done=doneOf(i)
+    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${
+      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
   }
-  const task=(t,n)=>`<li class="task"><b class="no">${n}</b><div><h3>${esc(t.title)}</h3><p>${esc(t.guide)}</p>${needs(t)}${spend(t)}</div>
-    <div class="goods">${t.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${
-      t.list.length>SHOWN?`<button class="quiet" data-go="${t.go}">另有 ${t.list.length-SHOWN} 种，去${pages[t.go][0]}页看</button>`:''}</div></li>`
-  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3><p>${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'已领取':'领取',o.text)}${admin()?`<button class="quiet" data-drop="${o.id}">撤下</button>`:''}</li>`
+  const lot=(t,g)=>`<div class="${g.name?'lot':''}">${g.name?`<div class="lot-name" title="补齐缺口要下 ${g.orders} 单">${icon(g.icon||{})}<span>${esc(g.name)}</span><small>${num(g.orders)} 单</small></div>`:''}<div>${g.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${
+    g.list.length>SHOWN?`<button class="quiet" data-go="${t.go}">另有 ${g.list.length-SHOWN} 种，去${pages[t.go][0]}页看</button>`:''}</div></div>`
+  const task=(t,n)=>`<li class="task"><b class="no">${n}</b><div><h3>${esc(t.title)}</h3><p>${linked(t.guide)}</p>${needs(t)}${spend(t)}</div>
+    <div class="goods">${byLine(t.kind,t.list).map(g=>lot(t,g)).join('')}</div></li>`
+  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3><p>${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'':'领取',o.text)}${admin()?`<button class="quiet" data-drop="${o.id}">撤下</button>`:''}</li>`
   let n=0
   const list=tasks().filter(b=>b.orders.length||b.list.length).map(b=>`<section class="band b${b.level}"><h2>${bands[b.level]}<small>${b.level===3?'三级和普通':prios[b.level]+'优先'}</small></h2>
     <ol>${b.orders.map(o=>order(o,++n)).join('')}${b.list.map(t=>task(t,++n)).join('')}</ol></section>`).join('')
   const planned=items.some(i=>i.need)
-  return `<div class="tasks">${top}${compose}${list}${planned?list?'':none('需求都已满足，暂时没有任务'):unset('需求')}</div>`
+  return `<div class="tasks with-calc"><div>${top}${compose}</div>${myCard()}<div>${list}${planned?list?'':none(items.some(i=>i.ship)?'没有要制造的，待运物资见运输页':'需求都已满足，暂时没有任务'):unset('需求')}</div></div>`
 }
 
 /* 库存：默认是真实数量，「对比需求」才显示差额、目标和缺货状态。选分类时列出该类全部物品。 */
 function stockView(){
   const p=view.place, w=warehouses.find(x=>x.id===p), front=p==='front'||w?.zone==='front'
-  const have=i=>!p?i.total:w?i.qty[p]:i[p], need=i=>!view.gap?0:!p?i.need:front?i.frontNeed:w?i.need:0
+  // 库存数量模式下，大件只数未打包的，打包的在「打包载具」「打包建筑」里按箱数；对比需求时合并折算成件。
+  const have=i=>countIn(i,!view.gap&&bulky.has(i.cat)?'units':'qty',p), need=i=>!view.gap?0:!p?i.need:front?i.frontNeed:w?i.need:0
+  const packRow=i=>`<button class="cell t-plain" data-item="${esc(i.id)}" title="每箱 ${perCrate(i.id)} 件，拆箱后成为${category(i.cat).zh}">${thing(i)}<strong>${num(countIn(i,'crates',p))} 箱</strong></button>`
   const row=i=>{
+    const packs=bulky.has(i.cat)?countIn(i,'crates',p):0
     const h=have(i), n=need(i), tone=!n?(h?'plain':'empty'):p?(front&&h<n?'make':'plain'):i.state
     const value=p&&view.gap?`<strong>${num(h)}</strong><span class="of">${n?'/ '+num(n):''}</span>`:`<strong>${n?signed(h-n):num(h)}</strong>`
-    return `<button class="cell ${p&&view.gap?'at':''} t-${tone} ${view.state&&!inState(i,view.state)?'dim':''}" data-item="${esc(i.id)}" title="现有 ${num(i.total)}${view.gap&&i.need?`，需求 ${num(i.need)}`:''}">${thing(i)}${value}</button>`
+    return `<button class="cell ${p&&view.gap?'at':''} t-${tone} ${view.state&&!inState(i,view.state)?'dim':''}" data-item="${esc(i.id)}" title="现有 ${num(i.total)}${view.gap&&i.need?`，需求 ${num(i.need)}`:''}${packs?`，${view.gap?'含':'另有'}打包 ${num(packs)} 箱`:''}">${thing(i,view.gap&&packs?`含打包 ${num(packs)} 箱`:i.nick)}${value}</button>`
   }
   const part=c=>{
+    if(isPacked(c)){
+      if(view.gap)return ''
+      const list=items.filter(i=>packedOf(i)===c&&countIn(i,'crates',p)).sort((a,b)=>countIn(b,'crates',p)-countIn(a,'crates',p)||a.index-b.index)
+      return list.length||!p||view.cat?block(c,'',list.map(packRow).join('')||none('没有库存')):''
+    }
     const list=items.filter(i=>i.cat===c&&(view.cat||have(i)||need(i)))
     if(!view.gap)list.sort((a,b)=>have(b)-have(a)||a.index-b.index)
-    return list.length||!p&&['Vehicles','Modified'].includes(c)?block(c,'',list.map(row).join('')||none('没有库存')):''
+    return list.length||!p&&['Vehicles','Modified','FieldGun'].includes(c)?block(c,'',list.map(row).join('')||none('没有库存')):''
   }
   const line=x=>{
     const seen=x.observed_at&&new Date(x.observed_at), old=!seen||(Date.now()-seen)/864e5>3, on=!skipped.has(x.id)
@@ -86,14 +239,13 @@ function stockView(){
   const places=`<button class="pick ${p?'':'on'}" data-place="">全部仓库</button>${Object.entries(zones).map(([z,l])=>{
     const ws=warehouses.filter(x=>x.zone===z), spots=[...new Set(ws.map(x=>x.place))]
     return ws.length?`<button class="pick zone ${p===z?'on':''}" data-place="${z}">${l}</button>${spots.map(s=>`<p class="spot" title="${esc(ws.find(x=>x.place===s).town)}">${esc(s)}${ws.find(x=>x.place===s).short!==s?`（${esc(ws.find(x=>x.place===s).short)}）`:''}</p>${ws.filter(x=>x.place===s).map(line).join('')}`).join('')}`:''}).join('')}`
-  const held=items.filter(have), small=held.filter(i=>!bulky.has(i.cat)), big=held.filter(i=>bulky.has(i.cat))
   const left=view.gap?`<div class="filters" role="group" aria-label="按状态筛选">${Object.entries(states).map(([k,l])=>
-    `<button class="filter f-${k}" data-state="${k}" aria-pressed="${view.state===k}"><b>${items.filter(i=>inState(i,k)).length}</b> ${l}</button>`).join('')}</div>`
-    :facts([[held.length,'种物品'],[sum(small,have),'箱物资'],[sum(big,have),'件大件']])
-  const filters=`${left}<div class="seg mode push" role="group" aria-label="显示方式"><button data-gap="" aria-pressed="${!view.gap}">库存数量</button><button data-gap="1" aria-pressed="${view.gap}">对比需求</button></div>
-    ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:''}<button class="quiet" data-go="list">仓库管理</button><button class="solid" data-import>导入库存</button>`
+    `<button class="filter f-${k}" data-state="${k}" aria-pressed="${view.state===k}"><b>${items.filter(i=>inState(i,k)).length}</b> ${l}</button>`).join('')}</div>`:''
+  // 选中单个仓库时「仓库管理」换成该仓库的详情，按钮总宽不变。
+  const tools=`<div class="tools"><div class="seg mode" role="group" aria-label="显示方式"><button data-gap="" aria-pressed="${!view.gap}">库存数量</button><button data-gap="1" aria-pressed="${view.gap}">对比需求</button></div>
+    ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:'<button class="quiet" data-go="list">仓库管理</button>'}<button class="solid" data-import>导入库存</button></div>`
   if(!warehouses.length)return `<div class="tasks">${none('还没有仓库。在游戏里打开仓库复制库存，回到这里按 Ctrl+V，或点下面的按钮粘贴。')}<button class="solid" data-import>导入库存</button></div>`
-  return frame([['place','仓库',w?w.name:p?zones[p]:'全部仓库',places],catList()],filters,board(part))
+  return frame([['place','仓库',w?w.name:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`)
 }
 
 /* 需求：基础加上勾选的叠加模板。「合计」看结果和构成，点进某一套才编辑它自己的量。 */
@@ -103,29 +255,80 @@ const draft=t=>view.drafts.get(t.id)?.map||new Map()
 const valueIn=(t,i)=>draft(t).get(i.id)||t.values.get(i.id)||zero
 const target=i=>tpl()?valueIn(tpl(),i):combine(applied().map(t=>t.values.get(i.id)))
 const names=()=>applied().map(t=>t.name).join(' + ')
-const limit=i=>bulky.has(i.cat)?Math.max(20,target(i).need*2):Math.max(200,Math.ceil(target(i).need*2/100)*100)
+// 快捷加量。普通物资按箱：一箱、十箱、一百箱；大件按件：一件、一箱、大工厂一单。
+const steps=i=>bulky.has(i.cat)?[[1,'一件'],[perCrate(i.id),'一箱'],[5*perCrate(i.id),'大工厂一单']]:[[1,'一箱'],[10,'十箱'],[100,'一百箱']]
+const against=(need,have)=>`${num(need)}，现有 ${num(have)}，${have<need?`<b class="low">还缺 ${num(need-have)}</b>`:`多出 ${num(have-need)}`}`
+/** 编辑区底部的结果：总需求由前线和后勤相加，叠加模板另外给出合计。 */
 const gapText=i=>{
-  const t=tpl(), n=combine(layers.filter(x=>x.enabled||x===t).map(x=>valueIn(x,i))).need
-  return `${t?`${t.enabled?'合计':'叠加后合计'} ${num(n)}，`:''}现有 ${num(i.total)}${n?`，${i.total<n?`还缺 ${num(n-i.total)}`:`多出 ${num(i.total-n)}`}`:''}`
+  const t=tpl(), v=combine(layers.filter(x=>x.enabled||x===t).map(x=>valueIn(x,i)))
+  const own=t&&!t.base?`<span>本模板 +${num(valueIn(t,i).need)}${t.enabled?'':'，尚未启用'}</span>`:''
+  return `${own}<span>${t&&!t.base?'叠加后总需求':'总需求'} ${against(v.need,i.total)}</span>${v.front?`<span>其中前线 ${against(v.front,i.front)}</span>`:''}`
+}
+const sumText=v=>`前线 ${num(v.front)} + 后勤储备 ${num(v.need-v.front)}`
+/** 按所有启用的模板加上正在编辑的这套，和现有库存比。 */
+const wanted=i=>combine(layers.filter(x=>x.enabled||x===tpl()).map(x=>valueIn(x,i))).need
+const lackText=i=>{
+  const n=wanted(i)
+  return !n?'':i.total<n?`<b class="low">缺 ${num(n-i.total)}</b>`:`<span>够</span>`
+}
+const sorts={kind:'类型',name:'名称',prio:'优先级',front:'前线需求',rear:'后勤储备',need:'总需求',stock:'现有',gap:'差额'}
+// 每列的排序值；undefined 表示没有需求，始终排在最后。
+const sortValue={prio:i=>{const p=target(i).prio;return p?4-p:0},front:i=>target(i).front||undefined,rear:i=>target(i).need-target(i).front||undefined,
+  need:i=>target(i).need||undefined,stock:i=>i.total,gap:i=>{const n=wanted(i);return n?n-i.total:undefined}}
+/** 排好后记住次序，改数量时行不会跳走；换模板、换分类、点表头或保存后才重排。 */
+function ordered(){
+  const [key,dir]=sortBy, stamp=[view.layer,view.cat,key,dir].join()
+  if(view.order?.stamp!==stamp){
+    const f=sortValue[key], value=new Map(items.map(i=>[i.id,f?.(i)]))
+    const list=[...items].sort(key==='name'?(a,b)=>a.name.localeCompare(b.name,'zh',{numeric:true})
+      :key==='kind'?(a,b)=>kindOf(a)[1]-kindOf(b)[1]||a.index-b.index
+      :(a,b)=>{const x=value.get(a.id), y=value.get(b.id);return (x===undefined)-(y===undefined)||(x===undefined?0:(y-x)*dir)||a.index-b.index})
+    view.order={stamp,at:new Map(list.map((i,n)=>[i.id,n]))}
+  }
+  const {at}=view.order
+  return [...items].sort((a,b)=>(at.get(a.id)??1e9)-(at.get(b.id)??1e9))
+}
+function setSort(key){
+  const [now,dir]=sortBy
+  // 数值列：从大到小、从小到大、回到按类型。
+  sortBy=key===now&&sortValue[key]?(+dir===1?[key,-1]:['kind',1]):[key,1]
+  localStorage.setItem('needs-sort',sortBy.join(':'))
 }
 const amount=(v,unset='设定')=>v.need?(tpl()&&!tpl().base?'+':'')+num(v.need):unset
 function needsView(){
   const t=tpl(), base=t?.base, edit=admin()
-  const slide=(i,key,label,max)=>{
-    const v=target(i)[key]
-    return `<label><span>${label}</span><input type="range" min="0" max="${max}" step="${bulky.has(i.cat)?1:5}" value="${v}" data-edit="${esc(i.id)}" data-key="${key}">
-      <input type="number" min="0" value="${v}" data-edit="${esc(i.id)}" data-key="${key}" aria-label="${esc(i.name)} ${label}"></label>`
+  const field=(i,key,label,v)=>`<div class="order" role="group" aria-label="${esc(i.name)} ${label}"><span class="cap">${label}</span><input type="number" min="0" inputmode="numeric" value="${v}" data-edit="${esc(i.id)}" data-key="${key}" aria-label="${esc(i.name)} ${label}">${
+    [[0,'清零'],...steps(i)].map(([n,tip])=>`<button data-step="${n}" data-id="${esc(i.id)}" data-key="${key}" title="${tip}">${n?'+'+n:'=0'}</button>`).join('')}</div>`
+  /** 下单行：数量、优先级都在行内直接改，不用展开。 */
+  const deal=(i,kind='',cut=false)=>{
+    const v=target(i), changed=draft(t).has(i.id)
+    return `<div class="need deal ${changed?'edited':''} ${v.need?'':'unset'} ${cut?'cut':''}"><button class="goods-name" data-item="${esc(i.id)}">${thing(i)}${kind?`<em class="kind">${kind}</em>`:''}</button>
+      <select class="p${v.prio}" data-rank="${esc(i.id)}" aria-label="${esc(i.name)} 优先级">${[1,2,3,0].map(p=>`<option value="${p}" ${v.prio===p?'selected':''}>${prios[p]}</option>`).join('')}</select>
+      ${field(i,'front','前线',v.front)}${field(i,'rear','后勤',v.need-v.front)}
+      <strong data-show="need" title="${sumText(v)}">${amount(v,'0')}</strong><span class="stock-now" title="其中前线 ${num(i.front)}${i.packs?`；${makeupOf(i.packs,i.singles)}，每箱 ${perCrate(i.id)} 件`:''}">${num(i.total)}</span><span class="gap" data-show="gap">${lackText(i)}</span>
+      <button class="quiet" data-revert="${esc(i.id)}" ${changed?'':'hidden'}>还原</button></div>`
   }
-  const editor=(i,v)=>`<div class="edit">${slide(i,'need',base?'总需求':'增加',limit(i))}${slide(i,'front','其中前线',Math.max(1,v.need))}
-    <div class="level"><span>优先级</span><div class="seg">${[1,2,3,0].map(p=>`<button data-prio="${p}" data-id="${esc(i.id)}" aria-pressed="${v.prio===p}">${prios[p]}</button>`).join('')}</div></div>
-    <p data-show="gap">${gapText(i)}</p></div>`
+  const [by,dir]=sortBy, list0=edit&&t?ordered():items
+  const head=(key,label=sorts[key])=>`<small><button data-sort="${key}" aria-pressed="${by===key}" title="按${label}排序">${label}<i>${by===key?(+dir===1?'↓':'↑'):''}</i></button></small>`
+  const rows=list=>{
+    const split=by==='kind'&&new Set(list.map(i=>kindOf(i)[0])).size>1
+    // 小类名写在每组第一行里，不另占一行，换排序时总行数不变。
+    return list.map((i,n)=>{
+      const kind=kindOf(i)[0], first=split&&(!n||kind!==kindOf(list[n-1])[0])
+      return deal(i,first?kind:'',first&&n>0)
+    }).join('')
+  }
+  const sheet=c=>{
+    const list=list0.filter(i=>i.cat===c&&(view.cat||target(i).need||draft(t).has(i.id)))
+    return list.length?`<section class="block" data-color="${category(c).color}"><h2 class="deal"><span><button class="by" data-sort="${by==='kind'?'name':'kind'}" title="${by==='kind'?'当前按类型，点击改为按名称排序':'点击改为按类型排序'}">${category(c).zh}<i>${by==='name'?'↓':''}</i></button></span>${head('prio')}${head('front')}${head('rear')}${head('need',base?'总需求':'增加')}${head('stock')}${head('gap')}</h2><div class="rows">${rows(list)}</div></section>`:''
+  }
   const makeup=i=>`<div class="edit">${applied().filter(x=>x.base||x.values.get(i.id)?.need).map(x=>{
     const v=x.values.get(i.id)||zero
-    return `<button class="part" data-tpl="${x.id}" data-keep="${esc(i.id)}"><span>${esc(x.name)}</span><span>前线 ${num(v.front)}</span><b>${x.base?'':'+'}${num(v.need)}</b><em>${edit?'修改':'查看'}</em></button>`}).join('')}<p>${gapText(i)}</p></div>`
+    return `<button class="part" data-tpl="${x.id}" data-keep="${esc(i.id)}"><span>${esc(x.name)}</span><span>前线 ${num(v.front)}</span><b>${x.base?'':'+'}${num(v.need)}</b><em>${edit?'修改':'查看'}</em></button>`}).join('')}<div class="result"><p>${gapText(i)}</p></div></div>`
   const row=i=>{
     const v=target(i), open=view.open===i.id
     return `<div class="need ${open?'open':''} ${t&&draft(t).has(i.id)?'edited':''} ${v.need?'':'unset'}"><button class="line" data-open="${esc(i.id)}" aria-expanded="${open}">${thing(i)}<span>${rank(v.prio)}</span>
-      <span data-show="front">${v.front?num(v.front):''}</span><strong data-show="need">${amount(v,t&&edit?'设定':'0')}</strong></button>${open?(!t?makeup(i):edit?editor(i,v):`<div class="edit"><p>${gapText(i)}</p></div>`):''}</div>`
+      <span data-show="front">${v.front?num(v.front):''}</span><strong data-show="need">${amount(v,t&&edit?'设定':'0')}</strong></button>${open?(!t?makeup(i):`<div class="edit"><p>${gapText(i)}</p></div>`):''}</div>`
   }
   const part=c=>{
     const list=items.filter(i=>i.cat===c&&(target(i).need||view.open===i.id||t&&edit&&view.cat))
@@ -136,15 +339,15 @@ function needsView(){
     return `<div class="wh layer ${x.enabled?'':'idle'}"><input type="checkbox" data-layer="${x.id}" ${x.enabled?'checked':''} ${must||!edit?'disabled':''} aria-label="启用 ${esc(x.name)}" title="${must?'必选':edit?'勾选后累加到合计，对所有人生效':'由管理员启用'}">
       <button class="pick sub ${x===t?'on':''}" data-tpl="${x.id}"><span>${esc(x.name)}</span><small>${must?'必选':x.enabled?'已启用':''}</small></button></div>`
   }
-  const left=`${layers.map(pick).join('')}
+  const left=`${layers.map(pick).join('')}${edit?'<button class="pick sub add" data-new title="新建一套只写增加量的模板，勾选后累加到合计"><span>新建模板</span></button>':''}
     <button class="pick sum ${t?'':'on'}" data-tpl="all"><span>合计</span><small>${items.filter(i=>i.need).length} 种</small></button>
-    ${edit?'<button class="pick add" data-new>新建叠加模板</button>':''}`
+    `
   const changed=t?draft(t).size:0, hint=t?.enabled?'已启用，累加到合计':'未启用，勾选后才计入合计'
   const bar=t?`${base||!edit?`<h1 class="heading">${esc(t.name)}</h1><span class="using">${base?'必选，始终计入合计':hint}</span>`:`<input class="heading" data-name value="${esc(t.name)}" maxlength="20" aria-label="模板名称"><span class="using">${hint}</span>`}
-    ${edit?`<div class="push"><span class="save" id="save" ${changed?'':'hidden'}><span id="changed">改了 ${changed} 种</span><button class="quiet" data-undo>撤销</button><button class="solid" data-save>保存</button></span>
-    ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">合计</h1><span class="using">${esc(names())}</span>`
+    ${edit?`<div class="push"><select class="sortby ${showRear?'wide':''}" data-sorter aria-label="排序方式">${Object.entries(sorts).map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>按${l}</option>`).join('')}</select><button class="quiet" data-rear aria-pressed="${showRear}">${showRear?'隐藏':'显示'}后勤储备</button><span class="save" id="save" ${changed?'':'hidden'}><span id="changed">改了 ${changed} 种</span><button class="quiet" data-undo>撤销</button><button class="solid" data-save>保存</button></span>
+    ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">合计</h1><span class="using">由「${esc(names())}」组成，点物品看构成</span>`
   const empty=!view.cat&&!items.some(i=>target(i).need)
-  return frame([['tpl','模板，可多选',t?t.name:'合计',left],catList()],bar,empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):board(part))
+  return frame([['tpl','模板，可多选',t?t.name:'合计',left]],bar,empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):edit&&t?`<div class="sheet ${showRear?'':'slim'}">${(view.cat?[view.cat]:cats).map(sheet).join('')}</div>`:board(part),catBar())
 }
 
 /* 制造：按产地分栏，优先级在前，缺口已扣除在产订单。 */
@@ -153,17 +356,15 @@ function makeView(){
   const make=items.filter(i=>i.make).sort((a,b)=>byPrio(a,b)||a.total/a.need-b.total/b.need)
   const note=i=>{const b=byId.get(i.base);return b?`底车 ${b.name}，有 ${b.total}`:i.nick}
   const row=i=>`<button class="job ${i.base?'mod':''}" data-item="${esc(i.id)}">${thing(i,note(i))}${rank(i.prio)||'<em></em>'}${i.base?'':meter(i.total,i.need)}<strong>${num(i.make)}</strong></button>`
-  const lane=(source,hint,empty='没有缺口')=>{
+  const lane=(source,hint)=>{
     const list=make.filter(i=>i.source===source)
-    return `<section class="lane"><header><h2>${source}</h2><span>${hint}</span></header>${cats.map(c=>{
+    return !list.length?'':`<section class="lane"><header><h2>${source}</h2><span>${hint}</span></header>${cats.map(c=>{
       const l=list.filter(i=>i.cat===c)
-      return l.length?block(c,`<small>缺 ${num(sum(l,i=>i.make))}</small>`,l.map(row).join('')):''}).join('')||none(empty)}</section>`
+      return l.length?block(c,`<small>缺 ${num(sum(l,i=>i.make))}</small>`,l.map(row).join('')):''}).join('')}</section>`
   }
+  const big=lane('大工厂','每单 9 箱，大件 5 箱'), rest=lane('精炼厂','材料')+lane('普通工厂','大工厂做不了的')+lane('改装','玩家设施，需要先有底车')+lane('其他来源','游戏数据里没有配方')
   return `<div class="strip">${facts([[make.length,'种要造','low'],[sum(make.filter(i=>!bulky.has(i.cat)),i=>i.make),'箱物资'],[sum(make.filter(i=>bulky.has(i.cat)),i=>i.make),'件大件']])}
-    <span class="push using">按 ${esc(names())} 计算</span></div><div class="board lanes">
-    <div>${lane('大工厂','每类一队，每队最多 9 单')}</div>
-    <div>${lane('普通工厂','工具、医疗')}${lane('精炼厂','材料')}</div>
-    <div>${lane('改装','玩家设施，需要先有底车','当前需求里没有改装载具')}${make.some(i=>i.source==='其他来源')?lane('其他来源','游戏数据里没有配方'):''}</div></div>`
+    <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`
 }
 
 /* 运输：60 箱一个集装箱，一节平板一个集装箱，按火车分组。 */
@@ -190,38 +391,41 @@ function shipView(){
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} 节货</small></button>`).join('')}
     <label class="cars-input">每列挂 <input type="number" min="1" max="${trains[view.train][1]}" value="${view.cars}" data-cars> 节平板</label>`
   const short=lack.map(i=>`<button class="pick" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small class="low">差 ${num(i.frontGap-i.ship)}</small></button>`).join('')
-  const big=loose.length?`<section class="train"><header><h2>大件</h2><span>不进集装箱，单独运</span></header><div class="loose">${loose.map(i=>`<button data-item="${esc(i.id)}">${thing(i)}<b>${num(i.ship)}</b></button>`).join('')}</div></section>`:''
+  const big=loose.length?`<section class="train"><header><h2>大件</h2><span>不进集装箱。打包的整箱运，未打包的单独运</span></header><div class="loose">${loose.map(i=>`<button data-item="${esc(i.id)}">${thing(i)}<b>${haulText(i)}</b></button>`).join('')}</div></section>`:''
   return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'个集装箱'],[sum(routes,r=>sum(r.boxes,b=>b.used)),'箱'],[view.loaded.size,'个已装车','ok']]),(runs+big)||none('前线不缺货'))
 }
 
 function openItem(i){
-  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&`后勤运 ${num(i.ship)} 到前线`].filter(Boolean)
+  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&`后勤运 ${bulky.has(i.cat)?haulText(i):num(i.ship)} 到前线`].filter(Boolean)
   const zone=([z,l])=>{
-    const ws=warehouses.filter(w=>w.zone===z)
-    return ws.length?`<section><h3>${l}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}</small></span>${meter(i.qty[w.id],i.total)}<b>${num(i.qty[w.id])}</b></button>`).join('')}</section>`:''
+    const ws=warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])
+    return `<section class="${ws.length?'':'nil'}"><h3>${l}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${meter(i.qty[w.id],i.total)}<b>${num(i.qty[w.id])}</b></button>`).join('')}</section>`
   }
-  $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><button class="quiet" data-close>关闭</button></header>
+  $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><div><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>关闭</button></div></header>
     ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}
-    <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}</span></p>
-    ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}<button class="quiet" data-trend="${esc(i.raw)}">库存趋势</button>${Object.entries(zones).map(zone).join('')}`
+    <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}</span></p>${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
+    ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${Object.entries(zones).map(zone).join('')}`
   $('#drawer').hidden=false
+  view.item=i.id
   paint()
 }
 
 const pages={tasks:['任务',tasksView],stock:['库存',stockView],needs:['需求',needsView],make:['制造',makeView],ship:['运输',shipView]}
 function paint(){
+  page.querySelectorAll('[data-item]').forEach(e=>e.classList.toggle('sel',e.dataset.item===view.item))
   document.querySelectorAll('[data-w]').forEach(e=>{e.style.width=e.dataset.w+'%'})
   document.querySelectorAll('[data-hue]').forEach(e=>e.style.setProperty('--h',e.dataset.hue))
   document.querySelectorAll('[data-color]').forEach(e=>e.style.setProperty('--c',e.dataset.color))
 }
 function render(){
   if(!pages[state.page]||!ready)return
-  const at=scrollY
+  const at=scrollY, side=$('.cats')?.scrollLeft||0
   page.innerHTML=pages[state.page][1]()
   paint()
+  if($('.cats'))$('.cats').scrollLeft=side
   scrollTo(0,at)
 }
-const writing=()=>view.writing||document.activeElement?.closest?.('#page input:not([type=checkbox]),#page textarea')
+const writing=()=>view.writing||document.activeElement?.closest?.('#page input:not([type=checkbox]),#page select,#page textarea')
 /** 打开一个看板页。有缓存时先显示，再读取最新数据。 */
 export async function openBoard(show){
   if(view.key!==state.page)Object.assign(view,{key:state.page,panel:'',state:'',cat:'',open:'',writing:''})
@@ -229,9 +433,12 @@ export async function openBoard(show){
   if(cached)render()
   const changed=await load()
   ready=true
+  // 管理员直接进入可编辑的基础模板，其他成员看合计。
+  view.layer||=admin()&&layers.find(l=>l.base)?.id||'all'
   if(!cached&&!show(''))return
   if(!cached||changed)view.loaded.clear()
   if(!cached||!writing())render()
+  if(state.page==='tasks'&&!dialog.open&&!localStorage.getItem('tour-seen'))tour()
 }
 /** 心跳后的静默刷新。正在输入时不重绘；任务页每次都重绘以更新剩余分钟。 */
 export async function refreshBoard(){
@@ -250,12 +457,20 @@ export function resetBoard(navigate){
 export function closeItem(){
   $('#drawer').hidden=true
   $('#drawer').replaceChildren()
+  view.item=''
+  paint()
 }
 export const isBoard=name=>Object.hasOwn(pages,name)
 
 function change(i,key,value){
-  const t=tpl(), saved=t.values.get(i.id)||zero, next={...target(i),[key]:value}
-  next.front=Math.min(next.front,next.need)
+  const t=tpl(), saved=t.values.get(i.id)||zero, next={...target(i)}
+  if(key==='prio')next.prio=value
+  else{
+    // 前线和后勤各自独立，总需求是两者之和，改一边不动另一边。
+    const part={front:next.front,rear:next.need-next.front}, other=key==='front'?part.rear:part.front
+    part[key]=Math.min(1e6-other,Math.max(0,Math.floor(value)||0))
+    next.front=part.front;next.need=part.front+part.rear
+  }
   if(!view.drafts.has(t.id))view.drafts.set(t.id,{version:t.version,map:new Map()})
   const {map}=view.drafts.get(t.id)
   if(Object.keys(saved).every(k=>saved[k]===next[k]))map.delete(i.id)
@@ -265,6 +480,8 @@ function change(i,key,value){
 }
 /** 写入服务器后重新读取。失败时提示原因，草稿保留。 */
 let busy=false
+/** 等上一次写入结束。commit 会丢掉重叠的操作，已经确认过的不能丢。 */
+const settled=async()=>{while(busy)await new Promise(r=>setTimeout(r,50))}
 async function commit(write,done){
   if(busy)return
   busy=true
@@ -305,34 +522,53 @@ function click(e){
   if(d.item)return openItem(byId.get(d.item))
   if('close' in d)return closeItem()
   if(d.trend)return showTrend(d.trend)
+  if(d.step){
+    const i=byId.get(d.id), v=target(i), now=d.key==='front'?v.front:v.need-v.front
+    return adjust(i,d.key,+d.step?now+ +d.step:0,b.closest('.need'))
+  }
   if(d.detail){state.focus=d.focus||'';return go('detail',d.detail)}
   if(d.go)return go(d.go)
   if('import' in d)return batchImport(go)
   if(d.panel){view.panel=view.panel===d.panel?'':d.panel;return render()}
   if('place' in d||'cat' in d||d.tpl||d.train)view.panel=''
-  if(d.claim)return commit(()=>toggleClaim(d.claim))
+  if('tour' in d)return tour()
+  if(d.spot){
+    const w=warehouses.find(x=>x.id===d.spot)
+    return openMap(w,d.focus,warehouses.filter(x=>x.location_id===w.location_id&&x.access!=='Private').map(x=>x.name)).catch(e=>notify(e.message))
+  }
+  if(d.claim)return press(d.claim)
+  if(d.finish)return finish(d.finish)
   if(d.drop)return commit(()=>api('/tasks/'+d.drop,'DELETE'),'任务已撤下。')
   if('new' in d)return commit(async()=>{
     const t=await api('/inventory/demand','POST',{name:'新模板'})
     Object.assign(view,{layer:t.id,cat:'',open:''})
-  })
+  },'已新建，先起个名字，再选分类加物品。').then(()=>$('[data-name]')?.select())
   if('remove' in d)return removeLayer(tpl())
   if('save' in d){
     const t=tpl(), {version,map}=view.drafts.get(t.id)
-    return commit(async()=>{await saveLayer(t,{version,drafts:map});view.drafts.delete(t.id)},'需求已保存。')
+    return commit(async()=>{await saveLayer(t,{version,drafts:map});view.drafts.delete(t.id);view.order=null},'需求已保存。')
   }
   if(d.state){view.state=view.state===d.state?'':d.state;view.place=''}
-  else if('gap' in d){view.gap=!!d.gap;view.state=''}
+  else if('gap' in d){view.gap=!!d.gap;view.state='';if(view.gap&&isPacked(view.cat))view.cat=''}
   else if('place' in d){view.place=d.place;view.state=''}
-  else if('cat' in d){view.cat=d.cat;view.open=''}
+  else if('cat' in d){view.cat=d.cat;view.open='';if(isPacked(d.cat)){view.gap=false;view.state=''}}
   else if(d.open)view.open=view.open===d.open?'':d.open
-  else if(d.prio)change(byId.get(d.id),'prio',+d.prio)
   else if(d.tpl){view.layer=d.tpl;view.open=d.keep||''}
   else if('write' in d)view.writing=d.write
   else if(d.level){
     const text=$('[data-order] input').value
     view.newPrio=+d.level;render();$('[data-order] input').value=text
     return
+  }
+  else if(d.revert){
+    const {map}=view.drafts.get(view.layer)
+    map.delete(d.revert)
+    if(!map.size)view.drafts.delete(view.layer)
+  }
+  else if(d.sort){view.order=null;setSort(d.sort)}
+  else if('rear' in d){
+    showRear=!showRear
+    localStorage.setItem('needs-rear',showRear?'1':'0')
   }
   else if('undo' in d)view.drafts.delete(view.layer)
   else if(d.train){view.train=d.train;view.cars=trains[d.train][1]}
@@ -343,25 +579,58 @@ function click(e){
 }
 page.addEventListener('click',click)
 $('#drawer').addEventListener('click',click)
+page.addEventListener('contextmenu',e=>{
+  const key=e.target.closest('.claim')?.dataset.claim
+  if(!key||!claimsOf(key).some(c=>c.mine&&!c.done))return
+  e.preventDefault()
+  finish(key)
+})
+/** 改一种物品，只更新这一行，连续点击时按钮不会跳动。 */
+function adjust(i,key,value,row,source){
+  const v=change(i,key,value), map=draft(tpl()), show=k=>row.querySelector(`[data-show=${k}]`)
+  const parts={front:v.front,rear:v.need-v.front}
+  row.querySelectorAll('input[data-key]').forEach(x=>{if(x!==source||+x.value!==parts[x.dataset.key])x.value=parts[x.dataset.key]})
+  row.querySelector('select').className='p'+v.prio
+  show('need').textContent=amount(v,'0')
+  show('need').title=sumText(v)
+  show('gap').innerHTML=lackText(i)
+  row.querySelector('[data-revert]').hidden=!map.has(i.id)
+  row.classList.toggle('edited',map.has(i.id))
+  row.classList.toggle('unset',!v.need)
+  $('#save').hidden=!map.size
+  $('#changed').textContent=`改了 ${map.size} 种`
+}
+/** 指向任务右侧某个产品或其中一份时，左侧备料改为只做它要用的量：大字箱数，小字精确数量；行数不变，用不到的材料变淡。 */
+function showStuff(good){
+  const list=(good||stuffOf)?.closest('.task')?.querySelector('.stuff[data-all]')
+  stuffOf=good
+  if(!list)return
+  const only=good&&new Map(JSON.parse(good.dataset.need).map(([id,...v])=>[id,v]))
+  list.querySelector('dt').textContent=good?`只做 ${good.dataset.for}`:list.dataset.all
+  list.querySelectorAll('[data-mat]').forEach(e=>{
+    const [n,exact]=only?only.get(e.dataset.mat)||[0,0]:[+e.dataset.n,+e.dataset.exact]
+    e.querySelector('b').textContent=n?num(n)+' 箱':'—'
+    e.querySelector('i').textContent=n?num(exact):''
+    e.classList.toggle('low',byId.get(e.dataset.mat).total<n)
+    e.classList.toggle('off',!n)
+  })
+}
+let stuffOf=null
+const point=e=>{
+  const good=e.target.closest?.('[data-need]')||null
+  if(good===stuffOf)return
+  // 换到另一条任务时，先把原来那条恢复成全部。
+  if(stuffOf)showStuff(null)
+  if(good)showStuff(good)
+}
+page.addEventListener('pointerover',point)
+page.addEventListener('focusin',point)
+page.addEventListener('pointerleave',()=>{if(stuffOf)showStuff(null)})
 page.addEventListener('input',e=>{
   const t=e.target, d=t.dataset
-  if(!d.edit||!pages[state.page])return
-  // 拖动时只改这一行，避免重绘打断滑条。
-  const i=byId.get(d.edit), v=change(i,d.key,Math.min(1e6,Math.max(0,Math.floor(+t.value||0)))), row=t.closest('.need'), show=k=>row.querySelector(`[data-show=${k}]`)
-  row.querySelectorAll('[data-key]').forEach(x=>{
-    if(x.type==='range'&&x.dataset.key==='front')x.max=Math.max(1,v.need)
-    if(x.type==='range'&&x.dataset.key==='need'&&v.need>+x.max)x.max=v.need
-    if(x!==t||+x.value!==v[x.dataset.key])x.value=v[x.dataset.key]
-  })
-  const size=draft(tpl()).size
-  show('need').textContent=amount(v)
-  show('front').textContent=v.front?num(v.front):''
-  show('gap').textContent=gapText(i)
-  row.classList.toggle('edited',draft(tpl()).has(i.id))
-  row.classList.toggle('unset',!v.need)
-  $('#save').hidden=!size
-  $('#changed').textContent=`改了 ${size} 种`
+  if(d.edit&&pages[state.page])adjust(byId.get(d.edit),d.key,+t.value,t.closest('.need'),t)
 })
+page.addEventListener('focusin',e=>{if(e.target.dataset.edit)e.target.select()})
 page.addEventListener('change',e=>{
   const t=e.target, d=t.dataset
   if(!pages[state.page])return
@@ -374,6 +643,8 @@ page.addEventListener('change',e=>{
     const l=layers.find(x=>x.id===d.layer)
     return commit(()=>amend(l,{enabled:t.checked}))
   }
+  else if(d.rank)return adjust(byId.get(d.rank),'prio',+t.value,t.closest('.need'))
+  else if('sorter' in d){view.order=null;sortBy=['kind',1];setSort(t.value)}
   else if('cars' in d)view.cars=Math.min(trains[view.train][1],Math.max(1,Math.floor(+t.value||1)))
   else if('name' in d){
     const name=t.value.trim(), l=tpl()
@@ -385,13 +656,13 @@ page.addEventListener('change',e=>{
 })
 page.addEventListener('submit',e=>{
   const d=e.target.dataset
-  if(!('notice' in d)&&!('order' in d))return
+  if(!('notice' in d)&&!('order' in d)&&!('guide' in d))return
   e.preventDefault()
   const text=new FormData(e.target).get('text').trim()
   if('order' in d&&!text)return
   const button=e.target.querySelector('.solid')
   button.disabled=true
-  const send='notice' in d?api('/notice','PUT',{text,version:notice?.version||0}):api('/tasks','POST',{text,level:view.newPrio})
+  const send='guide' in d?api('/guides/frontline','PUT',{text,version:frontline?.version||0}):'notice' in d?api('/notice','PUT',{text,version:notice?.version||0}):api('/tasks','POST',{text,level:view.newPrio})
   send.then(async()=>{view.writing='';await load();render()}).catch(err=>{button.disabled=false;notify(err.message)})
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)closeItem()})

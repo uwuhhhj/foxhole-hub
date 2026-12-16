@@ -1,5 +1,6 @@
-"""后勤看板：可叠加的需求模板、管理员发布的任务、60 分钟有效的领取。"""
+"""后勤看板：可叠加的需求模板、管理员发布的任务、60 分钟有效的领取和临时的完成标记。"""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -171,55 +172,83 @@ def drop_task(tid: int, user: User):
 
 
 class ClaimChange(Input):
-    """key 由网页按「来源:物品:份数序号」或「order:任务编号」生成。"""
+    """key 由网页按「来源:物品:份数序号」「kit:名称:序号」或「order:任务编号」生成。
+    items 是这一份涉及的物品名，领取时提交；done 为直接标记完成。"""
 
     key: str = Field(min_length=1, max_length=240)
     claimed: bool
+    done: bool = False
+    items: list[Annotated[str, Field(min_length=1, max_length=180)]] = Field([], max_length=40)
 
 
 class Claim(BaseModel):
+    """seconds 是当前阶段（领取中或已完成）的剩余秒数，keeps 是完成标记总共保留的秒数。"""
+
     key: str
     game_name: str
     mine: bool
+    done: bool
     seconds: int
+    keeps: int
+
+
+# 领取到时没有取消，就算完成。完成标记只是临时展示：大工厂保留 24 小时，其余 60 分钟，
+# 相关物品的库存总量一变就作废，以库存为准。
+FINISH = f"coalesce(c.done_at,c.at+make_interval(mins=>{CLAIM_MINUTES}))"
+KEEP = "make_interval(hours=>CASE WHEN starts_with(c.key,'大工厂:') THEN 24 ELSE 1 END)"
+LIVE = f"""({FINISH}>now() OR {FINISH}+{KEEP}>now() AND NOT EXISTS(
+ SELECT FROM stock_history h WHERE h.item=ANY(c.items) AND h.at>{FINISH}))"""
 
 
 def active(db, user):
     return db.execute(
-        """SELECT c.key,a.game_name,c.account_id=%(me)s AS mine,
-           ceil(extract(epoch FROM c.at+make_interval(mins=>%(span)s)-now()))::int AS seconds
-           FROM task_claims c JOIN accounts a ON a.id=c.account_id
-           WHERE c.at>now()-make_interval(mins=>%(span)s) ORDER BY c.at""",
-        {"me": user["id"], "span": CLAIM_MINUTES},
+        f"""SELECT c.key,a.game_name,c.account_id=%s AS mine,{FINISH}<=now() AS done,
+           ceil(extract(epoch FROM {FINISH}-now()
+             +CASE WHEN {FINISH}<=now() THEN {KEEP} ELSE interval '0' END))::int AS seconds,
+           extract(epoch FROM {KEEP})::int AS keeps
+           FROM task_claims c JOIN accounts a ON a.id=c.account_id WHERE {LIVE} ORDER BY c.at""",
+        (user["id"],),
     ).fetchall()
 
 
 @router.get("/tasks/claims", response_model=list[Claim])
 def claims(user: User):
-    """seconds 为剩余有效秒数，由服务器计算，不受客户端时钟影响。"""
+    """剩余秒数由服务器计算，不受客户端时钟影响。"""
     with connect() as db:
         return active(db, user)
 
 
 @router.post("/tasks/claims", response_model=list[Claim])
 def claim(body: ClaimChange, user: User):
-    """领取或取消自己的领取，同一份可多人领取。重复领取不会延长时间。返回全部有效领取。"""
+    """领取、标记完成或取消，同一份可多人领取。重复领取不会延长时间。返回全部有效领取。"""
+    if body.done and not body.claimed:
+        raise HTTPException(422, "done_needs_claim")
     with connect() as db:
-        db.execute(
-            "DELETE FROM task_claims WHERE at<=now()-make_interval(mins=>%s)", (CLAIM_MINUTES,)
-        )
-        if body.claimed:
+        db.execute(f"DELETE FROM task_claims c WHERE NOT {LIVE}")
+        if body.done:
+            if not db.execute(
+                f"""UPDATE task_claims c SET done_at=least(now(),{FINISH})
+                   WHERE c.key=%s AND c.account_id=%s RETURNING c.key""",
+                (body.key, user["id"]),
+            ).fetchone():
+                raise HTTPException(404, "claim_missing")
+        elif body.claimed:
             held = db.execute(
                 "SELECT count(*) AS n FROM task_claims WHERE account_id=%s", (user["id"],)
             ).fetchone()["n"]
             if held >= CLAIM_LIMIT:
                 raise HTTPException(409, "too_many_claims")
             db.execute(
-                "INSERT INTO task_claims(key,account_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
-                (body.key, user["id"]),
+                """INSERT INTO task_claims(key,account_id,items)
+                   VALUES(%s,%s,(SELECT coalesce(array_agg(DISTINCT item_key(n)),'{}')
+                                 FROM unnest(%s::text[]) n)) ON CONFLICT DO NOTHING""",
+                (body.key, user["id"], body.items),
             )
         else:
+            # 管理员可以撤销别人误标的完成，不能取消别人进行中的领取。
             db.execute(
-                "DELETE FROM task_claims WHERE key=%s AND account_id=%s", (body.key, user["id"])
+                f"""DELETE FROM task_claims c WHERE c.key=%s
+                   AND (c.account_id=%s OR %s AND {FINISH}<=now())""",
+                (body.key, user["id"], user["role"] == "admin"),
             )
         return active(db, user)

@@ -1,10 +1,10 @@
 // 游戏静态数据（/game/，来自 packages/game-data）。加载失败时页面照常显示，只是没有图标。
 import {createItemNormalizer, isCrateName, normItemName} from '/game/normalize.js'
 
-let items=null
+let items=null, aliases={}
 export const ready=fetch('/game/aliases.json',{cache:'no-cache'})
   .then(r=>r.ok?r.json():Promise.reject(Error('game data')))
-  .then(data=>{items=createItemNormalizer(data)})
+  .then(data=>{items=createItemNormalizer(data);aliases=data.aliases||{}})
   .catch(()=>{})
 
 const glyph=path=>path?`<img class="glyph" src="/game/${path}" alt="" loading="lazy" decoding="async">`:'<span class="glyph"></span>'
@@ -60,6 +60,9 @@ export function itemKey(name){
   const id=items?.itemId(name)
   return id?'id:'+id:'n:'+normItemName(name)
 }
+
+/** 一种物品在库存里可能出现的全部名称。 */
+export const namesOf=id=>[id,...Object.keys(aliases).filter(k=>aliases[k]===id)]
 
 /** {id, category, cratable, combat_vehicle, display}；需先 await loadItems()。未知物品字段为 null/false。 */
 export function itemInfo(name){

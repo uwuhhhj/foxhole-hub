@@ -711,7 +711,9 @@ def main(prev: dict) -> None:
     files = sorted(
         p
         for p in OUT.rglob("*")
-        if p.is_file() and p.name != "manifest.json" and "__pycache__" not in p.parts
+        if p.is_file()
+        and p.name != "manifest.json"
+        and not {"__pycache__", "maps"} & set(p.parts)
     )
     entries = {
         p.relative_to(OUT).as_posix(): {"bytes": p.stat().st_size, "sha256": sha256(p)}

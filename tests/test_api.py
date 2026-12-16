@@ -431,11 +431,50 @@ def test_tasks_and_claims(admin):
     assert [x["game_name"] for x in left] == ["Tester"]
     with connect() as db:
         db.execute("UPDATE task_claims SET at=now()-interval '61 minutes'")
+    over = admin.get(c).json()
+    assert over[0]["done"] and 3500 < over[0]["seconds"] <= 3600 == over[0]["keeps"]
+    with connect() as db:
+        db.execute("UPDATE task_claims SET at=now()-interval '121 minutes'")
     assert admin.get(c).json() == []
     assert len(admin.post(c, json={"key": key, "claimed": True}).json()) == 1
     assert admin.delete(f"{t}/{task['id']}").status_code == 204
     assert admin.get(t).json() == admin.get(c).json() == []
     assert admin.delete(f"{t}/{task['id']}").status_code == 404
+
+
+def test_claim_done(admin):
+    c, key = "/api/v1/tasks/claims", "大工厂:Sample:0"
+    post = lambda **b: admin.post(c, json={"key": key, "claimed": True, **b})
+    assert post(done=True).status_code == 404
+    assert post(claimed=False, done=True).status_code == 422
+    assert not post(items=["Sample (Crate)", "sample"]).json()[0]["done"]
+    row = post(done=True).json()[0]
+    assert row["done"] and row["mine"] and 86390 < row["seconds"] <= 86400 == row["keeps"]
+    # 到时自动完成后再点完成，不会重新计时。
+    with connect() as db:
+        db.execute("UPDATE task_claims SET done_at=NULL,at=now()-interval '3 hours'")
+    assert post(done=True).json()[0]["seconds"] <= 22 * 3600
+    other = {"username": "second", "password": "test-Only-123"}
+    admin.post(A + "/register", json={**other, "game_name": "Second"})
+    token = admin.post(A + "/login", json=other).json()["token"]
+    h = {"Authorization": "Bearer " + token}
+    off = {"key": key, "claimed": False}
+    assert len(admin.post(c, json=off, headers=h).json()) == 1
+    # 只有相关物品的库存变化会清掉完成标记，进行中的领取不受影响。
+    admin.post(c, json={"key": "普通工厂:Sample:0", "claimed": True, "items": ["Sample"]})
+    sql = "INSERT INTO stock_history(item,at,qty) VALUES(%s,now(),1)"
+    with connect() as db:
+        db.execute(sql, ("other",))
+    assert len(admin.get(c).json()) == 2
+    with connect() as db:
+        db.execute(sql, ("sample",))
+    assert [x["key"] for x in admin.get(c).json()] == ["普通工厂:Sample:0"]
+    # 管理员可以撤销别人的完成，但不能取消别人进行中的领取。
+    mine = {"key": key, "claimed": True}
+    admin.post(c, json=mine, headers=h)
+    assert len(admin.post(c, json=off).json()) == 2
+    admin.post(c, json={**mine, "done": True}, headers=h)
+    assert len(admin.post(c, json=off).json()) == 1
 
 
 def test_member_logistics_limits(member):
@@ -444,6 +483,21 @@ def test_member_logistics_limits(member):
     assert member.post(I + "/templates", json=body).status_code == 403
     assert member.put("/api/v1/notice", json={"text": "x", "version": 0}).status_code == 403
     assert member.get("/api/v1/notice").json() is None
+    guide = "/api/v1/guides/frontline"
+    assert member.put(guide, json={"text": "x", "version": 0}).status_code == 403
+    assert member.get(guide).json() is None
+
+
+def test_frontline_guide(admin):
+    g = "/api/v1/guides/frontline"
+    assert admin.get(g).json() is None
+    assert admin.put(g, json={"text": "T港北侧", "version": 0}).json()["version"] == 1
+    assert admin.put(g, json={"text": "旧版本", "version": 0}).status_code == 409
+    changed = admin.put(g, json={"text": "T港南侧", "version": 1}).json()
+    assert (changed["text"], changed["version"], changed["author"]) == ("T港南侧", 2, "Tester")
+    assert admin.get("/api/v1/inventory/export").json()["guides"][0]["text"] == "T港南侧"
+    assert admin.put(g, json={"text": " ", "version": 2}).json() is None
+    assert admin.get("/api/v1/guides/other").status_code == 422
 
 
 def test_notice_feedback_presence(admin):
@@ -639,3 +693,54 @@ def test_item_custom_and_disable(member):
         other.post(A + "/login", json={"username": "other", "password": "password1"}).status_code
         == 200
     )
+
+
+def test_location_position(member):
+    body = {**data, "position": {"x": 0.45, "y": 0.66}}
+    made = member.post(W, json=body).json()
+    assert (made["x"], made["y"]) == (0.45, 0.66)
+    path = W + "/" + made["id"]
+    # 没有坐标的写入保留原位置。
+    assert member.put(path + "/snapshot", json=snapshot()).json()["x"] == 0.45
+    moved = {**snapshot(2, 3), "position": {"x": 0.5, "y": 0.6}}
+    assert member.put(path + "/snapshot", json=moved).json()["x"] == 0.5
+    bad = {**snapshot(3, 4), "position": {"x": 5, "y": 0.6}}
+    assert member.put(path + "/snapshot", json=bad).status_code == 422
+    for xy, expected in (("X: 0.45 Y: 0.66", {"x": 0.45, "y": 0.66}), ("X: 0 Y: 0", None)):
+        text = f"r - t - port - Depot - Reserve - {xy},2026.01.01-08.00.00\nsample,1"
+        parsed = member.post(I + "/parse", json={"text": text}).json()
+        assert parsed["header"]["position"] == expected
+
+
+def test_map_structures(client, member, monkeypatch):
+    from hub import maps
+
+    maps.failed.clear()
+    path = "/api/v1/maps/TerminusHex/structures"
+    calls = []
+    port = {"kind": "seaport", "team": "COLONIALS", "x": 0.4, "y": 0.6}
+
+    def fetch(hex_id):
+        calls.append(hex_id)
+        return [port]
+
+    def down(hex_id):
+        calls.append(hex_id)
+        raise OSError
+
+    monkeypatch.setattr(maps, "fetch", down)
+    assert member.get(path).status_code == 503
+    maps.failed.clear()
+    monkeypatch.setattr(maps, "fetch", fetch)
+    assert member.get(path).json()["items"] == [port]
+    assert member.get(path).json()["stale"] is False and len(calls) == 2
+    with connect() as db:
+        db.execute("UPDATE map_structures SET at=now()-interval '1 day'")
+    monkeypatch.setattr(maps, "fetch", down)
+    old = member.get(path).json()
+    assert old["stale"] and old["items"] == [port]
+    # 失败后短时间内不再重复请求。
+    assert member.get(path).json()["stale"] and len(calls) == 3
+    assert member.get("/api/v1/maps/a.b/structures").status_code == 404
+    del client.headers["Authorization"]
+    assert client.get(path).status_code == 401

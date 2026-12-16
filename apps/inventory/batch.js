@@ -51,7 +51,7 @@ export function batchImport(navigate,text=''){
           if(zero&&!values['zero-'+i])throw Error('整仓为零，请先勾选确认。')
           if(item.issues?.problems.length&&!values['override-'+i])throw Error('有未通过校验的行，请核对后勾选「仍然导入」。')
           const body={observed_at:new Date(clock).toISOString(),sections:item.preview.sections,complete:true,
-            confirm_empty:zero}
+            confirm_empty:zero,...(h.position?{position:h.position}:{})}
           const saved=item.warehouse_id
             ?await api(warehouse(item.warehouse_id)+(item.status==='paused'?'/resync':'/snapshot'),item.status==='paused'?'POST':'PUT',{...body,version:item.version})
             :await api(path,'POST',{...body,region:h.region,town:h.town,structure:h.structure,name:h.name,

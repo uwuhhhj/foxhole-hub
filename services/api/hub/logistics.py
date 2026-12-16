@@ -200,7 +200,7 @@ def export(user: User) -> dict:
     """管理员整库业务备份（JSON）。不含账号凭据与会话；恢复请使用数据库备份。"""
     admin(user)
     queries = {
-        "locations": "SELECT id,region,town,structure,tier,note,note_at,version FROM locations",
+        "locations": "SELECT id,region,town,structure,tier,note,note_at,version,x,y FROM locations",
         "warehouses": """SELECT id,location_id,name,access,note,status,version,observed_at,sections
                          FROM warehouses""",
         "map_notes": "SELECT region,note,version,at FROM map_notes",
@@ -212,6 +212,7 @@ def export(user: User) -> dict:
         "tasks": """SELECT t.id,t.text,t.level,t.at,a.game_name AS author FROM board_tasks t
                     JOIN accounts a ON a.id=t.author WHERE NOT t.deleted""",
         "notice": "SELECT text,version,at FROM site_notice",
+        "guides": "SELECT key,text,version,at FROM site_guides",
         "feedback": """SELECT f.id,f.kind,f.text,f.status,f.at,a.game_name AS author FROM feedback f
                        JOIN accounts a ON a.id=f.author WHERE NOT f.deleted""",
         "members": "SELECT id,name FROM members",

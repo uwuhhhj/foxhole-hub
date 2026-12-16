@@ -22,6 +22,7 @@
 # 游戏静态数据为公开发布内容。
 !packages/game-data/*.json
 !packages/game-data/sync/*.json
+!packages/game-data/maps/index.json
 !apps/web/package.json
 !apps/web/package-lock.json
 !apps/web/tsconfig*.json

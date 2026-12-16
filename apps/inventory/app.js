@@ -2,11 +2,7 @@ import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foo
   mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
 import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
-import {summary} from './summary.js'
-import {overview,onlineList} from './overview.js'
-import {vehicles} from './vehicles.js'
-import {calculator} from './calculator.js'
-import {checks} from './checks.js'
+import {openBoard,refreshBoard,resetBoard,closeItem,isBoard} from './board.js'
 import {feedback} from './feedback.js'
 import {importStock} from './paste.js'
 import {guide} from './guide.js'
@@ -69,9 +65,13 @@ function profile() {
   if(!mayLeave())return
   const me=state.user
   modal('个人账号',`<div class="info">${esc(me.username)} · ${roles[me.role]}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
-    <div class="footer"><button id="logout">退出登录</button><button id="manual">操作手册</button><button id="sync">同步工具与设备</button><button id="rename">修改游戏名</button><button id="password">修改密码</button></div>`)
-  $('#manual').onclick=()=>{dialog.close();navigate('guide')}
-  $('#sync').onclick=()=>{dialog.close();navigate('devices')}
+    <div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义'],
+      ...(admin()?[['list','仓库管理'],['archive','操作记录'],['accounts','账号管理']]:[])].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>
+    <div class="footer"><button id="rename">修改游戏名</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
+  dialog.querySelector('.menu').onclick=e=>{
+    const to=e.target.dataset.to
+    if(to){dialog.close();navigate(to)}
+  }
   $('#rename').onclick=()=>modal('修改游戏名',`<form><label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(me.game_name)}"></label>
     <p class="sub">名称会显示在操作记录和在线成员中。成员绑定不变。</p>${foot('保存')}</form>`,async({game_name})=>{
       state.user=await api('/auth/me','PATCH',{game_name})
@@ -184,9 +184,15 @@ async function archive(show){
 }
 const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
-let request=0
-function navigate(name,id,quiet=false){
-  if(!mayLeave())return
+const routes={list:warehouses,detail,feedback,archive,accounts,guide,items,devices}
+const adminOnly=['archive','accounts']
+let request=0, shown=''
+function navigate(name,id,{quiet=false,record=true}={}){
+  if(!mayLeave()){
+    // 浏览器后退被取消时，把地址恢复成当前页面。
+    if(!record)history.pushState(null,'',shown)
+    return
+  }
   state.editing=false
   state.page=name
   const current=++request
@@ -195,25 +201,46 @@ function navigate(name,id,quiet=false){
     page.innerHTML=html
     return true
   }
-  document.querySelectorAll('nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===(name==='detail'?'list':name)))
+  shown='#'+name+(id?'/'+encodeURIComponent(id):'')
+  if(record&&location.hash!==shown)history.pushState(null,'',shown)
+  const board=isBoard(name)
+  page.className=board?'hub':'wrap'
+  document.querySelectorAll('nav button').forEach(btn=>{
+    const on=btn.dataset.page===(name==='detail'||name==='list'?'stock':name)
+    btn.classList.toggle('active',on)
+    if(on)btn.setAttribute('aria-current','page')
+    else btn.removeAttribute('aria-current')
+  })
+  closeItem()
   if(!quiet){
     window.scrollTo(0,0)
     show(empty('读取中…'))
   }
-  const render={overview,list:warehouses,detail,summary,vehicles,checks,calculator,feedback,archive,accounts,guide,items,devices}[name]
+  const render=board?openBoard:routes[name]
   ready.then(()=>render(show,navigate,id)).catch(e=>{
     if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
   })
 }
+/** 按地址栏的 #页面/编号 打开，认不出或无权限时回到任务页。 */
+function open(record=true){
+  const [name,id]=location.hash.slice(1).split('/')
+  const known=isBoard(name)||Object.hasOwn(routes,name)&&(name!=='detail'||id)&&(admin()||!adminOnly.includes(name))
+  let target=id
+  try{target=id&&decodeURIComponent(id)}catch{}
+  if(known)navigate(name,target,{record})
+  else navigate('tasks')
+}
+window.addEventListener('popstate',()=>{if(state.user)open(false)})
 
 function enter(user){
   state.user=user
+  resetBoard(navigate)
   $('#gate').hidden=true
   $('#workspace').hidden=false
   $('#profile').textContent=user.game_name+' · '+roles[user.role]
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
   // 物品自定义影响所有页面的显示名和图标，先载入再进入首页；失败时照常使用默认名称。
-  api('/inventory/item-custom').then(setCustom).catch(()=>{}).finally(()=>navigate('overview'))
+  api('/inventory/item-custom').then(setCustom).catch(()=>{}).finally(()=>open())
   beat()
 }
 
@@ -225,21 +252,28 @@ async function beat(){
   if(!document.hidden){
     try{
       state.online=await api('/presence','POST')
-      refresh()
-      if($('#online')){
-        $('#online').innerHTML=onlineList()
-        $('#online-count').textContent=state.online.length+' 人'
-      }
+      $('#online').hidden=false
+      $('#online').textContent=state.online.length+' 人在线'
+      if($('#online-list'))$('#online-list').innerHTML=onlineList()
+      await refresh()
     }catch{}
   }
   beating=setTimeout(beat,30000)
 }
-// 静默刷新：只在列表类页面、无弹窗、无编辑、筛选为默认且停在页面顶部时重新读取，避免打断操作。
-function refresh(){
-  if(!['overview','list','summary','vehicles'].includes(state.page)||dialog.open||state.editing||window.scrollY>80)return
+const since=t=>{
+  const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4))
+  return m<60?`${m} 分钟`:`${Math.floor(m/60)} 小时 ${m%60} 分`
+}
+const onlineList=()=>(state.online||[]).map(o=>`<div class="row"><span class="name"><span class="dot-on"></span>${esc(o.game_name)}
+  ${o.role==='admin'?'<small>管理员</small>':''}</span><small>在线 ${since(o.since)}</small></div>`).join('')
+$('#online').onclick=()=>modal('在线成员',`<div class="panel" id="online-list">${onlineList()}</div>`)
+// 静默刷新：看板页自行判断是否正在编辑；仓库管理页只在无弹窗、无筛选且停在顶部时刷新。
+async function refresh(){
+  if(isBoard(state.page))return refreshBoard()
+  if(state.page!=='list'||dialog.open||state.editing||window.scrollY>80)return
   if(document.activeElement?.closest?.('#page input,#page select,#page textarea'))return
   if([...page.querySelectorAll('input[type=search]')].some(i=>i.value)||[...page.querySelectorAll('select')].some(s=>s.selectedIndex>0))return
-  navigate(state.page,undefined,true)
+  navigate('list',undefined,{quiet:true,record:false})
 }
 
 // 在页面任意空白处粘贴游戏库存文本即可导入：多个表头走批量导入，单个表头自动匹配已有仓库。

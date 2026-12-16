@@ -26,6 +26,8 @@ def grant():
             GRANT SELECT, INSERT, UPDATE, DELETE ON map_notes, item_priorities, site_notice, item_custom TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON check_templates, feedback, presence TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON stock_history TO foxhole_app;
+            GRANT SELECT, INSERT, UPDATE ON demand_layers, board_tasks TO foxhole_app;
+            GRANT SELECT, INSERT, DELETE ON task_claims TO foxhole_app;
             GRANT SELECT, INSERT, DELETE ON sessions TO foxhole_app;
             -- 设备只做软撤销，摘要和归属不可改。
             GRANT SELECT, INSERT ON devices TO foxhole_app;

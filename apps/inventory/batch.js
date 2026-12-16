@@ -70,7 +70,7 @@ export function batchImport(navigate,text=''){
       notify(failed?`已保存 ${ok} 个仓库，${failed} 个未保存，已保留输入。`:`已保存 ${ok} 个仓库。`)
       if(!failed){
         dialog.close()
-        navigate('list')
+        navigate('stock')
       }
     },true)
   const form=dialog.querySelector('form'), fields=form.elements, review=$('#review')

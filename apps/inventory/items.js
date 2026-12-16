@@ -20,7 +20,7 @@ export async function items(show,navigate){
   const [list,names]=await Promise.all([api('/inventory/item-custom'),loadJson('aliases.json').then(a=>Object.values(a.display)).catch(()=>[])])
   setCustom(list)
   const universe=[...new Set(names)].sort((a,b)=>a.localeCompare(b,'zh'))
-  if(!show(title('ITEMS','物品自定义','给物品起军团内好记的名字或换成自己的图标。库存、汇总、搜索、核对都会跟着变。')+
+  if(!show(title('ITEMS','物品自定义','给物品起军团内好记的名字或换成自己的图标。看板、仓库明细和搜索都会跟着变。')+
     (admin()?`<section class="panel"><form class="row grid" id="custom">
       <label>物品原名（游戏里的名称）<input name="original" list="item-names" required maxlength="180" placeholder="例如：120mm"><datalist id="item-names">${universe.slice(0,1200).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
       <label>自定义显示名（留空沿用原名）<input name="name" maxlength="60"></label>

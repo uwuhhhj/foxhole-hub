@@ -39,7 +39,7 @@ const errors = {
   invalid_registration:'请检查游戏名称和密码长度。密码上限为 72 字节。',
   username_taken:'用户名已被使用。', try_later:'操作过于频繁，请稍后重试。',
   session_invalid:'登录已失效，请重新登录。', admin_required:'此操作仅限管理员。',
-  incorrect_password:'当前密码不正确。', password_too_long:'新密码不能超过 72 字节。',
+  incorrect_password:'当前密码不正确。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
   account_conflict:'账号已被修改，请刷新后重试。', member_taken:'该成员已绑定其他账号。',
   own_role:'不能取消自己的管理员权限。', member_missing:'没有找到该成员。',
   warehouse_identity_reserved:'此地点已有同名仓库，请检查现有仓库及归档记录。',

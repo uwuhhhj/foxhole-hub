@@ -9,6 +9,10 @@ import {calculator} from './calculator.js'
 import {checks} from './checks.js'
 import {feedback} from './feedback.js'
 import {importStock} from './paste.js'
+import {guide} from './guide.js'
+import {items} from './items.js'
+import {devices} from './devices.js'
+import {setCustom} from './game.js'
 import {batchImport} from './batch.js'
 
 let registering=false
@@ -65,7 +69,9 @@ function profile() {
   if(!mayLeave())return
   const me=state.user
   modal('个人账号',`<div class="info">${esc(me.username)} · ${roles[me.role]}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
-    <div class="footer"><button id="logout">退出登录</button><button id="rename">修改游戏名</button><button id="password">修改密码</button></div>`)
+    <div class="footer"><button id="logout">退出登录</button><button id="manual">操作手册</button><button id="sync">同步工具与设备</button><button id="rename">修改游戏名</button><button id="password">修改密码</button></div>`)
+  $('#manual').onclick=()=>{dialog.close();navigate('guide')}
+  $('#sync').onclick=()=>{dialog.close();navigate('devices')}
   $('#rename').onclick=()=>modal('修改游戏名',`<form><label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(me.game_name)}"></label>
     <p class="sub">名称会显示在操作记录和在线成员中。成员绑定不变。</p>${foot('保存')}</form>`,async({game_name})=>{
       state.user=await api('/auth/me','PATCH',{game_name})
@@ -99,13 +105,22 @@ async function accounts(show) {
     $('#people').innerHTML=data.accounts.map((a,i)=>{
       if(![a.username,a.game_name,a.member_id].join(' ').toLowerCase().includes(term))return ''
       return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}
-        <p class="muted">${roles[a.role]} · ${a.member_id ? esc(linked.get(a.member_id)+' / '+a.member_id) : '未绑定成员'}</p></div>
-        <button data-id="${i}">管理</button></div>`
+        <p class="muted">${roles[a.role]} · ${a.member_id ? esc(linked.get(a.member_id)+' / '+a.member_id) : '未绑定成员'}
+          · 最近登录 ${a.last_login?time(a.last_login):'从未'}${a.disabled?' · <b class="down">已停用</b>':''}</p></div>
+        <div class="group">${a.username!==state.user.username?`<button data-status="${i}">${a.disabled?'启用':'停用'}</button>`:''}<button data-id="${i}">管理</button></div></div>`
     }).join('') || empty('未找到账号')
   }
   $('#filter').oninput=render
   render()
   $('#people').onclick=event=>{
+    const s=data.accounts[event.target.dataset.status]
+    if(s)return modal((s.disabled?'启用':'停用')+'账号 · '+s.username,`<form><p>${s.disabled?'启用后该账号可以重新登录。':'停用后该账号立即退出所有设备，不能登录，也不能用同步设备写入。可随时重新启用。'}</p>
+      ${passwordField('你的管理员密码')}${foot('确认'+(s.disabled?'启用':'停用'))}</form>`,async({current_password})=>{
+        await api('/auth/accounts/'+encodeURIComponent(s.username)+'/status','PUT',{disabled:!s.disabled,current_password})
+        dialog.close()
+        navigate('accounts')
+        notify(s.disabled?'账号已启用。':'账号已停用。')
+      })
     const a=data.accounts[event.target.dataset.id]
     if(!a)return
     const choices=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
@@ -185,7 +200,7 @@ function navigate(name,id,quiet=false){
     window.scrollTo(0,0)
     show(empty('读取中…'))
   }
-  const render={overview,list:warehouses,detail,summary,vehicles,checks,calculator,feedback,archive,accounts}[name]
+  const render={overview,list:warehouses,detail,summary,vehicles,checks,calculator,feedback,archive,accounts,guide,items,devices}[name]
   ready.then(()=>render(show,navigate,id)).catch(e=>{
     if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
   })
@@ -197,7 +212,8 @@ function enter(user){
   $('#workspace').hidden=false
   $('#profile').textContent=user.game_name+' · '+roles[user.role]
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
-  navigate('overview')
+  // 物品自定义影响所有页面的显示名和图标，先载入再进入首页；失败时照常使用默认名称。
+  api('/inventory/item-custom').then(setCustom).catch(()=>{}).finally(()=>navigate('overview'))
   beat()
 }
 

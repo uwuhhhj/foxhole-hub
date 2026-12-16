@@ -1,0 +1,35 @@
+name: Sync client
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/sync-client/**
+      - packages/game-data/sync/**
+      - .github/workflows/sync-client.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sync-client
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装构建依赖
+        run: pip install -r apps/sync-client/requirements-build.txt pytest
+      - name: 测试同步核心
+        run: python -m pytest -q apps/sync-client/tests
+      - name: 构建 exe
+        run: pyinstaller --noconfirm apps/sync-client/hubsync.spec
+      - name: 发布到固定的 sync-client 版本（不标记为最新，避免影响服务器更新）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sync-client >/dev/null 2>&1 || gh release create sync-client --title "桌面同步工具" \
+            --notes "Windows 桌面存档同步工具，随 apps/sync-client 变更自动构建。" --prerelease --latest=false --target "$GITHUB_SHA"
+          gh release upload sync-client dist/FoxholeHubSync.exe --clobber

@@ -19,7 +19,7 @@ export async function overview(show,navigate){
     ['基础材料',sum(r=>itemKey(r.name)==='基础材料')],['士兵补给',sum(r=>itemKey(r.name)==='士兵补给')],
     ['战斗载具',sum(r=>itemInfo(r.name).combat_vehicle)]]
   const fresh=[...open].sort((a,b)=>new Date(b.observed_at||0)-new Date(a.observed_at||0)).slice(0,6)
-  if(!show(title('OVERVIEW','总览',`${state.user.game_name}，欢迎回来。`)+
+  if(!show(title('OVERVIEW','总览',`${state.user.game_name}，欢迎回来。`,'<button id="guide">操作手册</button>')+
     `<section class="panel"><div class="bar"><h2>公告</h2>${admin()?'<button class="link" id="edit-notice">编辑公告</button>':''}</div>
       ${notice?`<div class="row note-text">${esc(notice.text)}</div><p class="row muted">${esc(notice.author||'')} · ${time(notice.at)}</p>`:'<p class="row muted">暂无公告</p>'}</section>
     <div class="kpis">${kpis.map(([k,v])=>`<div class="panel kpi"><small>${k}</small><strong>${v.toLocaleString()}</strong></div>`).join('')}</div>
@@ -30,6 +30,7 @@ export async function overview(show,navigate){
     ${recent.length||admin()?`<section class="panel"><div class="bar"><h2>最近操作</h2>${admin()?'<button class="link" id="log">全部记录 ›</button>':''}</div>
       ${recent.map(e=>`<div class="row"><span>${e.kind==='location'?'地点':'仓库'} · ${esc(labels[e.action]||e.action)}　${esc(e.target)}</span><small>${esc(e.username)} · ${time(e.at)}</small></div>`).join('')||'<p class="row muted">暂无操作</p>'}</section>`:''}`))return
   $('#all').onclick=()=>navigate('list')
+  $('#guide').onclick=()=>navigate('guide')
   bindRows(navigate)
   if(admin()){
     $('#log').onclick=()=>navigate('archive')

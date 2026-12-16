@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import subprocess
@@ -547,3 +548,42 @@ def test_sync_client_end_to_end(admin):
     assert Syncer(Adapter(), state).run([pile(7, "2026-01-02T00:00:00Z")]).count("unchanged") == 1
     stale = Syncer(Adapter(), {}).run([pile(7, "2026-01-01T12:00:00Z")])
     assert stale.results[0].status == "unchanged"
+
+
+def test_item_custom_and_disable(member):
+    assert member.put(I + "/item-custom", json={"original": "x", "name": "y"}).status_code == 403
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='admin'")
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 20).decode()
+    saved = member.put(
+        I + "/item-custom", json={"original": "Bandages (Crate)", "name": "绷带", "icon_png": png}
+    ).json()
+    assert saved["item"] == "bandages" and saved["name"] == "绷带"
+    assert TestClient(app).get(saved["icon"]).content.startswith(b"\x89PNG")
+    assert member.get(I + "/item-custom").json()[0]["original"] == "Bandages (Crate)"
+    bad = member.put(I + "/item-custom", json={"original": "x", "icon_png": "aGVsbG8="})
+    assert bad.status_code == 422
+    gone = member.put(I + "/item-custom", json={"original": "Bandages", "clear_icon": True})
+    assert gone.json() is None and member.get(I + "/item-custom").json() == []
+
+    other = TestClient(app)
+    other.post(
+        A + "/register", json={"username": "other", "password": "password1", "game_name": "Other"}
+    )
+    token = other.post(A + "/login", json={"username": "other", "password": "password1"}).json()[
+        "token"
+    ]
+    other.headers["Authorization"] = "Bearer " + token
+    body = {"disabled": True, "current_password": creds["password"]}
+    assert member.put(A + "/accounts/testuser/status", json=body).status_code == 409
+    assert member.put(A + "/accounts/other/status", json=body).status_code == 204
+    assert other.get(A + "/me").status_code == 401
+    relogin = other.post(A + "/login", json={"username": "other", "password": "password1"})
+    assert relogin.json()["detail"] == "account_disabled"
+    rows = {a["username"]: a for a in member.get(A + "/accounts").json()["accounts"]}
+    assert rows["other"]["disabled"] and rows["testuser"]["last_login"]
+    member.put(A + "/accounts/other/status", json={**body, "disabled": False})
+    assert (
+        other.post(A + "/login", json={"username": "other", "password": "password1"}).status_code
+        == 200
+    )

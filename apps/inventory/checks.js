@@ -1,5 +1,5 @@
 import {$, api, admin, dialog, modal, notify, title, foot, esc, empty, itemKey, time, state} from './ui.js'
-import {icon} from './game.js'
+import {icon, label} from './game.js'
 
 const parseItems=text=>text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map((line,i)=>{
   const m=line.match(/^(.+?)(?:\s*[,，\t]\s*(\d+))?$/)
@@ -61,7 +61,7 @@ export async function checks(show,navigate){
       · ${t.all_warehouses?'全部仓库':t.warehouse_ids.length+' 个仓库'} · ${esc(t.username||'')} ${time(t.updated_at)}</small></div>
       ${admin()?`<div class="group"><button data-edit="${esc(t.id)}">编辑</button><button class="danger" data-del="${esc(t.id)}">删除</button></div>`:''}</div>
       ${t.note?`<div class="row note">${esc(t.note)}</div>`:''}
-      ${result.map((r,i)=>`<details class="row check-row ${r.miss?'short':''}"><summary><span class="name">${icon(r.name)}${esc(r.name)}</span>
+      ${result.map((r,i)=>`<details class="row check-row ${r.miss?'short':''}"><summary><span class="name">${icon(r.name)}${esc(label(r.name))}</span>
         <span class="group"><span>现有 <b>${r.have.toLocaleString()}</b></span>${r.qty?`<span>需要 ${r.qty.toLocaleString()}</span><span class="${r.miss?'down':'up'}">${r.miss?'缺 '+r.miss.toLocaleString():'满足'}</span>`:''}</span></summary>
         ${r.hits.length?r.hits.map(h=>{const w=byId.get(h.warehouse_id);return `<button class="list-row hit" data-id="${esc(w.id)}" data-item="${esc(h.name)}">
           <strong>${esc(w.name)}</strong><small>${esc(w.region+' / '+w.town)}</small><small>${esc(h.name)}</small><b class="mono">${h.qty.toLocaleString()}</b><span>›</span></button>`}).join(''):'<p class="muted">范围内没有库存</p>'}</details>`).join('')}

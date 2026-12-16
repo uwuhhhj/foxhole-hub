@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from collections import OrderedDict
+from datetime import datetime
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
@@ -76,8 +77,13 @@ class Member(BaseModel):
     name: str
 
 
+class AccountRow(Profile):
+    last_login: datetime | None
+    disabled: bool
+
+
 class Directory(BaseModel):
-    accounts: list[Profile]
+    accounts: list[AccountRow]
     members: list[Member]
 
 
@@ -110,7 +116,8 @@ def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer()
         if token.startswith(DEVICE_PREFIX):
             user = db.execute(
                 """SELECT a.id,username,game_name,role,member_id,d.id AS device_id FROM devices d
-   JOIN accounts a ON a.id=d.account_id WHERE d.digest=%s AND d.revoked_at IS NULL""",
+   JOIN accounts a ON a.id=d.account_id WHERE d.digest=%s AND d.revoked_at IS NULL
+   AND a.disabled_at IS NULL""",
                 (digest(token),),
             ).fetchone()
             if not user:
@@ -123,7 +130,8 @@ def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer()
             return {**user, "digest": None, "via_device": True}
         user = db.execute(
             """SELECT a.id,username,game_name,role,member_id,s.digest FROM sessions s
-   JOIN accounts a ON a.id=s.account_id WHERE digest=%s AND expires>now()""",
+   JOIN accounts a ON a.id=s.account_id WHERE digest=%s AND expires>now()
+   AND a.disabled_at IS NULL""",
             (digest(token),),
         ).fetchone()
         if not user:
@@ -196,6 +204,8 @@ def login(body: Credentials, response: Response):
         ).fetchone()
         if row and not row["locked"]:
             if matches(body.password, row["pwd_hash"]):
+                if row["disabled_at"]:
+                    raise HTTPException(403, "account_disabled")
                 token = secrets.token_urlsafe(32)
                 db.execute(
                     "UPDATE accounts SET failed_attempts=0,locked_until=NULL,last_login=now() WHERE id=%s",
@@ -253,10 +263,47 @@ def directory(user: User):
     with connect() as db:
         return {
             "accounts": db.execute(
-                "SELECT username,game_name,role,member_id FROM accounts ORDER BY username"
+                """SELECT username,game_name,role,member_id,last_login,
+                   disabled_at IS NOT NULL AS disabled FROM accounts ORDER BY username"""
             ).fetchall(),
             "members": db.execute("SELECT id,name FROM members ORDER BY name,id").fetchall(),
         }
+
+
+class StatusChange(BaseModel):
+    disabled: bool
+    current_password: SecretStr = Field(min_length=1, max_length=72)
+
+
+@router.put("/accounts/{username}/status", status_code=204, dependencies=[Depends(throttle)])
+def status(username: str, body: StatusChange, user: User):
+    """停用或启用账号。停用立即撤销其会话和同步设备；不能停用自己。"""
+    admin(user)
+    with connect() as db:
+        actor = db.execute(
+            "SELECT role,pwd_hash FROM accounts WHERE id=%s FOR UPDATE", (user["id"],)
+        ).fetchone()
+        admin(actor)
+        if not matches(body.current_password, actor["pwd_hash"]):
+            raise HTTPException(403, "incorrect_password")
+        target = db.execute(
+            "SELECT id FROM accounts WHERE username=%s FOR UPDATE", (username,)
+        ).fetchone()
+        if not target:
+            raise HTTPException(404, "account_missing")
+        if target["id"] == user["id"]:
+            raise HTTPException(409, "own_role")
+        db.execute(
+            "UPDATE accounts SET disabled_at=CASE WHEN %s THEN coalesce(disabled_at,now()) END WHERE id=%s",
+            (body.disabled, target["id"]),
+        )
+        if body.disabled:
+            db.execute("DELETE FROM sessions WHERE account_id=%s", (target["id"],))
+            revoke_devices(db, target["id"])
+        db.execute(
+            "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
+            (user["id"], target["id"], "disable" if body.disabled else "enable"),
+        )
 
 
 @router.put("/accounts/{username}", response_model=Profile, dependencies=[Depends(throttle)])

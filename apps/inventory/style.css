@@ -15,6 +15,7 @@ input::placeholder,textarea::placeholder{color:#86949a;font-size:14px}
 label{display:grid;gap:7px;font-size:14px;font-weight:550;min-width:0}
 label input,label select,label textarea{font-weight:400;font-size:15px}
 svg,img{vertical-align:middle}
+a.button{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:7px;text-decoration:none}
 .primary{background:var(--amber);border-color:var(--amber);color:#172b36;font-weight:700}
 .primary:hover{background:#ffc858;border-color:#ffc858}
 .dark{background:var(--navy);color:white;border-color:var(--navy)}
@@ -153,6 +154,7 @@ dialog .item{min-height:36px;padding:8px 12px}
 .check-row summary::-webkit-details-marker{display:none}
 .check-row.short{background:#fff8f6}
 .check-row .list-row{margin-top:8px}
+.guide .row{line-height:1.85}.guide ol,.guide ul{margin:6px 0;padding-left:22px}.guide p{margin:6px 0}
 .hero{padding:26px 28px}.hero ol{margin:12px 0 18px;padding-left:20px;line-height:1.9}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}
 .tab{min-height:32px;padding:4px 12px;font-size:13px;border-radius:16px}

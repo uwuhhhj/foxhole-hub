@@ -60,6 +60,63 @@
         "title": "AccessChange",
         "type": "object"
       },
+      "AccountRow": {
+        "properties": {
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "game_name": {
+            "title": "Game Name",
+            "type": "string"
+          },
+          "last_login": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "role",
+          "game_name",
+          "member_id",
+          "last_login",
+          "disabled"
+        ],
+        "title": "AccountRow",
+        "type": "object"
+      },
       "Activity": {
         "properties": {
           "action": {
@@ -472,6 +529,98 @@
         "title": "Credentials",
         "type": "object"
       },
+      "Custom": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "item",
+          "original",
+          "name",
+          "icon",
+          "at",
+          "username"
+        ],
+        "title": "Custom",
+        "type": "object"
+      },
+      "CustomChange": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_icon": {
+            "default": false,
+            "title": "Clear Icon",
+            "type": "boolean"
+          },
+          "icon_png": {
+            "anyOf": [
+              {
+                "maxLength": 90000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Png"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "original": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Original",
+            "type": "string"
+          }
+        },
+        "required": [
+          "original"
+        ],
+        "title": "CustomChange",
+        "type": "object"
+      },
       "Delta": {
         "properties": {
           "delta": {
@@ -642,7 +791,7 @@
         "properties": {
           "accounts": {
             "items": {
-              "$ref": "#/components/schemas/Profile"
+              "$ref": "#/components/schemas/AccountRow"
             },
             "title": "Accounts",
             "type": "array"
@@ -1657,6 +1806,28 @@
         "title": "Section",
         "type": "object"
       },
+      "StatusChange": {
+        "properties": {
+          "current_password": {
+            "format": "password",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disabled",
+          "current_password"
+        ],
+        "title": "StatusChange",
+        "type": "object"
+      },
       "Stock": {
         "properties": {
           "label": {
@@ -2169,6 +2340,57 @@
           }
         ],
         "summary": "Access",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/accounts/{username}/status": {
+      "put": {
+        "description": "停用或启用账号。停用立即撤销其会话和同步设备；不能停用自己。",
+        "operationId": "status_api_v1_auth_accounts__username__status_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
         "tags": [
           "auth"
         ]
@@ -2799,6 +3021,130 @@
         "summary": "Export",
         "tags": [
           "logistics"
+        ]
+      }
+    },
+    "/api/v1/inventory/item-custom": {
+      "get": {
+        "operationId": "customs_api_v1_inventory_item_custom_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Custom"
+                  },
+                  "title": "Response Customs Api V1 Inventory Item Custom Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Customs",
+        "tags": [
+          "customize"
+        ]
+      },
+      "put": {
+        "description": "显示名和图标都为空时删除该项。icon_png 为 72×72 左右的 PNG 的 base64，最大 64KB。",
+        "operationId": "customize_api_v1_inventory_item_custom_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Custom"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Customize Api V1 Inventory Item Custom Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Customize",
+        "tags": [
+          "customize"
+        ]
+      }
+    },
+    "/api/v1/inventory/item-icons/{digest}.png": {
+      "get": {
+        "description": "img 标签无法携带登录令牌，图标按内容摘要公开读取，不含业务数据。",
+        "operationId": "item_icon_api_v1_inventory_item_icons__digest__png_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item Icon",
+        "tags": [
+          "customize"
         ]
       }
     },

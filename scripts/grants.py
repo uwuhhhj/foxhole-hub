@@ -23,7 +23,7 @@ def grant():
             -- 管理员可改名或删除空地点，legacy 原件列保持只读。地图备注留空即删除。
             GRANT SELECT, INSERT, DELETE ON locations TO foxhole_app;
             GRANT UPDATE (region,town,structure,tier,note,note_at,version) ON locations TO foxhole_app;
-            GRANT SELECT, INSERT, UPDATE, DELETE ON map_notes, item_priorities, site_notice TO foxhole_app;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON map_notes, item_priorities, site_notice, item_custom TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON check_templates, feedback, presence TO foxhole_app;
             GRANT SELECT, INSERT, UPDATE ON stock_history TO foxhole_app;
             GRANT SELECT, INSERT, DELETE ON sessions TO foxhole_app;

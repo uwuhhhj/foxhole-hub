@@ -2,7 +2,7 @@ import {$, state, api, admin, dialog, modal, notify, title, foot, path, warehous
   options, types, statuses, status, place, time, empty, tierBadge} from './ui.js'
 import {importStock, saveSnapshot, clockField} from './paste.js'
 import {batchImport} from './batch.js'
-import {icon, loadItems, loadJson, itemInfo, isCrate} from './game.js'
+import {icon, label, loadItems, loadJson, itemInfo, isCrate} from './game.js'
 
 let catData=null
 loadJson('categories.json').then(d=>{catData=d}).catch(()=>{})
@@ -99,7 +99,7 @@ export async function warehouses(show,navigate){
   const items=async query=>{
     const byId=new Map(active.map(w=>[w.id,w]))
     // 同时匹配原名与游戏显示名，中英文客户端名称都能搜到。
-    const matches=name=>name.toLowerCase().includes(query)||itemInfo(name).display.toLowerCase().includes(query)
+    const matches=name=>name.toLowerCase().includes(query)||itemInfo(name).display.toLowerCase().includes(query)||label(name).toLowerCase().includes(query)
     const hits=stock.filter(r=>byId.has(r.warehouse_id)&&matches(r.name)&&(!$('#tier').value||byId.get(r.warehouse_id).tier===$('#tier').value))
       .sort((a,b)=>a.name.localeCompare(b.name,'zh')||b.qty-a.qty)
     const total=new Map()
@@ -107,7 +107,7 @@ export async function warehouses(show,navigate){
     $('#hint').textContent=query?`${total.size} 种物品 · ${hits.length} 处库存`:'输入物品名称，在所有正常及暂停仓库中查找'
     if(!query)return $('#locations').innerHTML=empty('输入物品名称开始搜索')
     $('#locations').innerHTML=hits.length?[...total].map(([name,sum])=>`<section class="panel">
-      <div class="bar"><h3 class="name">${icon(name)}${esc(name)}</h3><strong class="mono">${sum.toLocaleString()}</strong></div>
+      <div class="bar"><h3 class="name">${icon(name)}${esc(label(name))}</h3><strong class="mono">${sum.toLocaleString()}</strong></div>
       ${hits.filter(r=>r.name===name).map(r=>{const w=byId.get(r.warehouse_id);return `<button class="list-row hit" data-id="${esc(w.id)}" data-item="${esc(name)}">
         <strong>${esc(w.name)}</strong><small>${esc(placeOf(w))}</small><small>${esc(r.label||'未分组')}</small>
         <b class="mono">${r.qty.toLocaleString()}</b><span>›</span></button>`}).join('')}</section>`).join(''):empty('没有找到库存大于零的匹配物品')
@@ -179,7 +179,7 @@ export function cards(sections,filter=()=>true,editable=false) {
       const count=editable?`<input type="number" min="0" max="2147483647" step="1" required inputmode="numeric"
         aria-label="${esc(r.name)} 第 ${j+1} 行" data-row="${j}" data-section="${i}" value="${r.qty}">`:
         `<strong>${r.qty.toLocaleString()}</strong>`
-      return `<div class="item ${r.qty?'':'zero'}"><span class="name">${icon(r.name)}${esc(r.name)}</span>${count}</div>`
+      return `<div class="item ${r.qty?'':'zero'}"><span class="name" title="${esc(r.name)}">${icon(r.name)}${esc(label(r.name))}</span>${count}</div>`
     }).join('')
     return rows?`<section class="panel"><div class="bar"><h3>${esc(s.label||'未分组')}</h3><small>共 ${s.rows.length} 行</small></div><div class="items">${rows}</div></section>`:''
   }).join('') || empty('暂无匹配物品，请调整搜索条件或显示零库存。')

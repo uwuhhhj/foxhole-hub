@@ -39,4 +39,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 
 游戏静态数据位于 packages/game-data，由 scripts/import_game_data.py 从旧工程生成，网页镜像发布到 /game/。网页用 /game/normalize.js 与 /game/aliases.json 归一物品名并查图标，加载失败时照常显示。
 
-新版桌面存档同步和设备授权尚未接入。
+桌面存档同步工具位于 apps/sync-client，由 .github/workflows/sync-client.yml 在 Windows 上构建并上传到预发布版本 sync-client（不影响服务器取最新版本）。POST /devices 返回只显示一次的 fhd_ 设备令牌，GET /devices（管理员可 ?all=true）、DELETE /devices/{id} 撤销。设备令牌只能用于 /auth/me、解析和仓库读写，其余接口返回 403 device_not_allowed。网页在「个人账号 → 同步工具与设备」管理。
+
+- GET /inventory/item-custom 返回物品自定义；管理员 PUT 提交 original、name、可选 icon_png（PNG base64，≤64KB）或 clear_icon，名称和图标都为空即删除。图标由 /inventory/item-icons/{md5}.png 公开读取。
+- 管理员 PUT /auth/accounts/{username}/status 提交 disabled、current_password 停用或启用账号，停用立即撤销会话和设备；登录返回 403 account_disabled。GET /auth/accounts 含 last_login、disabled。

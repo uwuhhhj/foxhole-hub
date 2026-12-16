@@ -1,0 +1,195 @@
+"""物资优先级、核对模板与库存趋势。物品键与 packages/game-data 的 normItemName 一致。"""
+
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query
+from psycopg.types.json import Jsonb
+from pydantic import AwareDatetime, BaseModel, Field
+
+from .auth import User, admin
+from .db import connect
+from .inventory import Input, Text
+
+router = APIRouter(prefix="/inventory", tags=["logistics"])
+
+
+class Priority(BaseModel):
+    item: str
+    level: int
+    at: AwareDatetime
+    username: str | None
+
+
+class PriorityChange(Input):
+    level: int = Field(ge=0, le=3)
+
+
+PRIORITIES = """SELECT item,level,at,username FROM item_priorities
+ LEFT JOIN accounts ON accounts.id=actor"""
+
+
+@router.get("/priorities", response_model=list[Priority])
+def priorities(user: User):
+    with connect() as db:
+        return db.execute(PRIORITIES + " ORDER BY level,item").fetchall()
+
+
+@router.put("/priorities/{item}", response_model=Priority | None)
+def set_priority(item: str, body: PriorityChange, user: User):
+    """level 为 0 时取消优先级。物品名可带箱装后缀，按统一键保存。"""
+    admin(user)
+    if not 1 <= len(item.strip()) <= 180:
+        raise HTTPException(422, "invalid_item")
+    with connect() as db:
+        key = db.execute("SELECT item_key(%s) AS k", (item,)).fetchone()["k"]
+        if not body.level:
+            db.execute("DELETE FROM item_priorities WHERE item=%s", (key,))
+            return None
+        db.execute(
+            """INSERT INTO item_priorities(item,level,actor) VALUES(%s,%s,%s)
+               ON CONFLICT(item) DO UPDATE SET level=excluded.level,actor=excluded.actor,at=now()""",
+            (key, body.level, user["id"]),
+        )
+        return db.execute(PRIORITIES + " WHERE item=%s", (key,)).fetchone()
+
+
+class Need(Input):
+    name: Text
+    qty: int = Field(default=0, ge=0, le=2147483647)
+
+
+class TemplateInput(Input):
+    name: Text
+    items: list[Need] = Field(min_length=1, max_length=300)
+    note: str = Field(default="", max_length=2000)
+    all_warehouses: bool = True
+    warehouse_ids: list[str] = Field(default=[], max_length=500)
+
+
+class TemplateChange(TemplateInput):
+    version: int = Field(ge=1)
+
+
+class Template(BaseModel):
+    id: str
+    name: str
+    items: list[Need]
+    note: str
+    all_warehouses: bool
+    warehouse_ids: list[str]
+    version: int
+    updated_at: AwareDatetime
+    username: str | None
+
+
+TEMPLATES = """SELECT t.id::text,t.name,t.items,t.note,t.all_warehouses,t.warehouse_ids,t.version,
+ t.updated_at,a.username FROM check_templates t LEFT JOIN accounts a ON a.id=t.updated_by
+ WHERE NOT t.deleted"""
+
+
+def template(db, tid, lock=False):
+    try:
+        UUID(tid)
+    except ValueError:
+        raise HTTPException(404, "template_missing") from None
+    row = db.execute(
+        "SELECT version FROM check_templates WHERE id=%s::uuid AND NOT deleted"
+        + (" FOR UPDATE" if lock else ""),
+        (tid,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "template_missing")
+    return row
+
+
+@router.get("/templates", response_model=list[Template])
+def templates(user: User):
+    with connect() as db:
+        return db.execute(TEMPLATES + " ORDER BY t.name").fetchall()
+
+
+@router.post("/templates", response_model=Template, status_code=201)
+def create_template(body: TemplateInput, user: User):
+    admin(user)
+    data = body.model_dump()
+    with connect() as db:
+        tid = db.execute(
+            """INSERT INTO check_templates(name,items,note,all_warehouses,warehouse_ids,
+               created_by,updated_by) VALUES(%s,%s,%s,%s,%s,%s,%s) RETURNING id::text""",
+            (
+                body.name,
+                Jsonb(data["items"]),
+                body.note,
+                body.all_warehouses,
+                Jsonb(body.warehouse_ids),
+                user["id"],
+                user["id"],
+            ),
+        ).fetchone()["id"]
+        return db.execute(TEMPLATES + " AND t.id=%s::uuid", (tid,)).fetchone()
+
+
+@router.put("/templates/{tid}", response_model=Template)
+def update_template(tid: str, body: TemplateChange, user: User):
+    admin(user)
+    data = body.model_dump()
+    with connect() as db:
+        if template(db, tid, True)["version"] != body.version:
+            raise HTTPException(409, "version_conflict")
+        db.execute(
+            """UPDATE check_templates SET name=%s,items=%s,note=%s,all_warehouses=%s,
+               warehouse_ids=%s,updated_by=%s,updated_at=now(),version=version+1 WHERE id=%s::uuid""",
+            (
+                body.name,
+                Jsonb(data["items"]),
+                body.note,
+                body.all_warehouses,
+                Jsonb(body.warehouse_ids),
+                user["id"],
+                tid,
+            ),
+        )
+        return db.execute(TEMPLATES + " AND t.id=%s::uuid", (tid,)).fetchone()
+
+
+@router.delete("/templates/{tid}", status_code=204)
+def delete_template(tid: str, version: int, user: User):
+    admin(user)
+    with connect() as db:
+        if template(db, tid, True)["version"] != version:
+            raise HTTPException(409, "version_conflict")
+        db.execute(
+            """UPDATE check_templates SET deleted=true,updated_by=%s,updated_at=now(),
+               version=version+1 WHERE id=%s::uuid""",
+            (user["id"], tid),
+        )
+
+
+class Trend(BaseModel):
+    item: str
+    points: list[tuple[datetime, int]]
+    legacy: list[tuple[int, int]]
+
+
+@router.get("/trends", response_model=Trend)
+def trend(user: User, item: Annotated[str, Query(min_length=1, max_length=180)], days: int = 30):
+    """新版全团总量曲线；legacy 为旧站同一物品的历史点（毫秒时间戳、数量），两者口径不同，分开展示。"""
+    days = min(max(days, 1), 3650)
+    with connect() as db:
+        key = db.execute("SELECT item_key(%s) AS k", (item,)).fetchone()["k"]
+        points = db.execute(
+            """SELECT at,qty FROM stock_history WHERE item=%s
+               AND at>=now()-make_interval(days=>%s) ORDER BY at""",
+            (key, days),
+        ).fetchall()
+        before = db.execute(
+            """SELECT at,qty FROM stock_history WHERE item=%s
+               AND at<now()-make_interval(days=>%s) ORDER BY at DESC LIMIT 1""",
+            (key, days),
+        ).fetchone()
+        series = db.execute("SELECT series->%s->'p' AS p FROM legacy_history", (key,)).fetchone()
+    legacy = [(int(p[0]), int(p[1])) for p in ((series or {}).get("p") or []) if len(p) >= 2]
+    rows = ([before] if before else []) + points
+    return {"item": key, "points": [(r["at"], r["qty"]) for r in rows], "legacy": legacy}

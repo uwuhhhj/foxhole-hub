@@ -1,7 +1,13 @@
 import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foot,
   mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
-import {warehouses,summary,detail,labels} from './inventory.js'
+import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
+import {summary} from './summary.js'
+import {overview,onlineList} from './overview.js'
+import {vehicles} from './vehicles.js'
+import {calculator} from './calculator.js'
+import {checks} from './checks.js'
+import {feedback} from './feedback.js'
 
 let registering=false
 const form=$('#login'), fields=form.elements
@@ -157,7 +163,7 @@ function navigate(name,id){
   document.querySelectorAll('nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===(name==='detail'?'list':name)))
   window.scrollTo(0,0)
   show(empty('读取中…'))
-  const render={list:warehouses,detail,summary,archive,accounts}[name]
+  const render={overview,list:warehouses,detail,summary,vehicles,checks,calculator,feedback,archive,accounts}[name]
   ready.then(()=>render(show,navigate,id)).catch(e=>{
     if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
   })
@@ -169,8 +175,27 @@ function enter(user){
   $('#workspace').hidden=false
   $('#profile').textContent=user.game_name+' · '+roles[user.role]
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
-  navigate('list')
+  navigate('overview')
+  beat()
 }
+
+// 在线状态：页面可见时约每 30 秒上报一次，服务端 75 秒内有上报视为在线。
+let beating=null
+async function beat(){
+  clearTimeout(beating)
+  if(!state.user)return
+  if(!document.hidden){
+    try{
+      state.online=await api('/presence','POST')
+      if($('#online')){
+        $('#online').innerHTML=onlineList()
+        $('#online-count').textContent=state.online.length+' 人'
+      }
+    }catch{}
+  }
+  beating=setTimeout(beat,30000)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)beat()})
 $('#profile').onclick=profile
 document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))
 

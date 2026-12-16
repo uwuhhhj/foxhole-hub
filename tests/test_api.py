@@ -259,6 +259,8 @@ def test_legacy(client, tmp_path):
                             }
                         ],
                         "mapNotes": {"r": {"text": "map", "at": "2026-01-01T00:00:00Z"}},
+                        "prio": {"rpg": {"lv": 3, "at": "2026-01-01T00:00:00Z"}, "x": {"lv": 0}},
+                        "notice": {"text": "旧公告", "at": "2026-01-01T00:00:00Z", "by": "Old"},
                     }
                 }
             ]
@@ -274,6 +276,8 @@ def test_legacy(client, tmp_path):
     [loc] = client.get(I + "/locations").json()
     assert (loc["tier"], loc["note"], loc["note_at"][:10]) == ("后勤", "old", "2026-01-01")
     assert client.get(I + "/map-notes").json()[0]["note"] == "map"
+    assert [(p["item"], p["level"]) for p in client.get(I + "/priorities").json()] == [("rpg", 3)]
+    assert client.get("/api/v1/notice").json()["author"] == "Old"
 
 
 def test_locations_and_attributes(admin):
@@ -360,3 +364,46 @@ def test_game_data_package():
         ["git", "ls-files", str(root)], capture_output=True, text=True, check=True
     ).stdout.split()
     assert {"packages/game-data/aliases.json", "packages/game-data/items.json"} <= set(tracked)
+
+
+def test_priorities_templates_and_trends(admin):
+    path = create(admin)
+    p = I + "/priorities/"
+    assert admin.put(p + "Sample（箱装）", json={"level": 2}).json()["item"] == "sample"
+    assert [x["level"] for x in admin.get(I + "/priorities").json()] == [2]
+    assert admin.put(p + "sample", json={"level": 0}).json() is None
+    body = {"name": "前线", "items": [{"name": "sample", "qty": 10}], "all_warehouses": True}
+    tpl = admin.post(I + "/templates", json=body).json()
+    changed = admin.put(I + "/templates/" + tpl["id"], json={**body, "version": 1, "note": "n"})
+    assert changed.json()["version"] == 2
+    assert admin.put(I + "/templates/" + tpl["id"], json={**body, "version": 1}).status_code == 409
+    assert admin.delete(I + "/templates/bad", params={"version": 2}).status_code == 404
+    assert admin.delete(I + "/templates/" + tpl["id"], params={"version": 2}).status_code == 204
+    assert admin.get(I + "/templates").json() == []
+    admin.put(path + "/snapshot", json=snapshot(qty=7))
+    points = admin.get(I + "/trends", params={"item": "Sample (Crate)"}).json()["points"]
+    assert [q for _, q in points] == [4, 7]
+
+
+def test_member_logistics_limits(member):
+    assert member.put(I + "/priorities/x", json={"level": 1}).status_code == 403
+    body = {"name": "t", "items": [{"name": "x"}]}
+    assert member.post(I + "/templates", json=body).status_code == 403
+    assert member.put("/api/v1/notice", json={"text": "x", "version": 0}).status_code == 403
+    assert member.get("/api/v1/notice").json() is None
+
+
+def test_notice_feedback_presence(admin):
+    n = "/api/v1/notice"
+    assert admin.put(n, json={"text": "集合", "version": 0}).json()["author"] == "Tester"
+    assert admin.put(n, json={"text": "again", "version": 0}).status_code == 409
+    assert admin.put(n, json={"text": "", "version": 1}).json() is None
+    f = "/api/v1/feedback"
+    item = admin.post(f, json={"kind": "bug", "text": "broken", "contact": "qq"}).json()
+    assert item["mine"] and item["status"] == "open"
+    assert admin.patch(f"{f}/{item['id']}", json={"status": "done"}).json()["status"] == "done"
+    assert admin.delete(f"{f}/{item['id']}").status_code == 204
+    assert admin.get(f).json() == []
+    online = admin.post("/api/v1/presence").json()
+    assert [o["game_name"] for o in online] == ["Tester"]
+    assert admin.post("/api/v1/presence").json()[0]["since"] == online[0]["since"]

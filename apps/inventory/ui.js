@@ -14,6 +14,11 @@ export const time = v => v ? new Date(v).toLocaleString('zh-CN',{
 export const roles = {admin:'管理员', member:'普通成员'}
 export const types = {Public:'公仓',Reserve:'储备',Private:'私有'}
 export const tiers = ['后勤','中转','前线','临时','其他']
+// 与后端 item_key、game-data normItemName 一致：去掉一个箱装后缀、修剪、小写、折叠弯引号。
+export const itemKey = name => String(name||'').replace(/[（(](?:箱装|crate)[）)]\s*$/i,'').trim()
+  .toLowerCase().replace(/[“”]/g,'"').replace(/[‘’]/g,"'")
+export const isCrate = name => /[（(](?:箱装|crate)[）)]\s*$/i.test(String(name||'').trim())
+export const prioLabels = {1:'一级',2:'二级',3:'三级'}
 export const tierBadge = t => `<span class="badge tier">${esc(t)}</span>`
 export const statuses = {active:'正常',paused:'已暂停',archived:'已归档',deleted:'已删除'}
 export const status = s => `<span class="badge ${s}">${statuses[s]}</span>`
@@ -48,7 +53,8 @@ const errors = {
   access_mismatch:'公仓数据不能写入此仓库。',inventory_too_large:'库存超出分组或行数限制。',
   location_missing:'没有找到地点，请刷新后重试。',location_in_use:'地点下仍有仓库记录，请先把仓库移到其他地点。',
   location_identity_reserved:'已有相同地区、城镇和设施的地点。',invalid_region:'请检查地图名称。',
-  missing_header:'缺少游戏表头，批量导入需要每段都带表头。',too_many_warehouses:'一次最多导入 40 个仓库。'
+  missing_header:'缺少游戏表头，批量导入需要每段都带表头。',too_many_warehouses:'一次最多导入 40 个仓库。',
+  template_missing:'核对表已被删除，请刷新。',feedback_missing:'反馈已被删除，请刷新。',invalid_item:'请检查物品名称。'
 }
 
 let timer
@@ -88,7 +94,7 @@ export async function api(url, method='GET', body) {
   }
   if (response.status === 204) return
   const data = await response.json().catch(()=>null)
-  if (response.ok && data) return data
+  if (response.ok) return data
   if (response.status===401 && state.token) {
     signedOut(errors.session_invalid)
     throw Error(errors.session_invalid)

@@ -25,6 +25,13 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /inventory/stock 返回正常及暂停仓库的逐行库存，含 warehouse_id、section、row，默认省略零值，?include_zero=true 包含零值。用于全库搜索与导出。
 - POST /inventory/parse/batch 只传 text，按表头切分多仓并按地区、城镇、设施、仓库名匹配。每项返回 header、warehouse_id、version、status、access 及 preview 或 error，单段错误不影响其他段。提交仍逐仓调用创建、快照或重新同步，每仓单独核对采集时间。
 - 管理员 GET /inventory/events?limit= 返回全站仓库与地点的最近操作，新的在前。
+- 物品键统一用 item_key：去掉一个箱装后缀、修剪、小写、折叠弯引号，与 game-data 的 normItemName 及前端 ui.js 的 itemKey 一致。
+- GET /inventory/priorities 返回物资优先级，管理员 PUT /inventory/priorities/{item} 提交 level 0 至 3，0 为取消。
+- GET /inventory/templates 返回核对表；管理员 POST 创建，PUT /inventory/templates/{tid} 带 version 修改，DELETE ?version= 软删除。核对在前端按 item_key 合计。
+- GET /inventory/trends?item=&days= 返回新版全团总量阶梯曲线 points 与旧站同名曲线 legacy，二者分开展示。仓库写入时同一事务记录变化。
+- GET /notice 返回公告或 null，管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
+- GET/POST /feedback 查看和提交反馈；管理员 PATCH /feedback/{id} 改 status；管理员或作者 DELETE 软删除。
+- POST /presence 为心跳，前台页面约 30 秒一次，返回 75 秒内在线成员。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
 
 游戏静态数据位于 packages/game-data，由 scripts/import_game_data.py 从旧工程生成，网页镜像发布到 /game/。网页用 /game/normalize.js 与 /game/aliases.json 归一物品名并查图标，加载失败时照常显示。

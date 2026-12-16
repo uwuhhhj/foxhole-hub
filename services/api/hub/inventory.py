@@ -130,7 +130,25 @@ def version(w, expected):
         raise HTTPException(409, "version_conflict")
 
 
+def record_totals(db):
+    """全团物品总量变化时追加趋势点。箱装与散装按 item_key 合并，与旧站曲线口径一致。"""
+    db.execute("SELECT pg_advisory_xact_lock(4207001)")
+    db.execute(
+        """WITH cur AS (
+             SELECT item_key(r->>'name') AS item,sum((r->>'qty')::bigint) AS qty
+             FROM warehouses w,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
+             WHERE w.status IN ('active','paused') GROUP BY 1),
+           last AS (SELECT DISTINCT ON (item) item,qty FROM stock_history ORDER BY item,at DESC)
+           INSERT INTO stock_history(item,at,qty)
+           SELECT item,now(),coalesce(cur.qty,0) FROM cur FULL JOIN last USING(item)
+           WHERE coalesce(cur.qty,0)<>coalesce(last.qty,0)
+           ON CONFLICT(item,at) DO UPDATE SET qty=excluded.qty"""
+    )
+
+
 def log(db, user, wid, action):
+    if action != "note":
+        record_totals(db)
     w = get(db, wid)
     db.execute(
         "INSERT INTO events(actor,warehouse_id,action,version,snapshot) VALUES(%s,%s,%s,%s,%s)",

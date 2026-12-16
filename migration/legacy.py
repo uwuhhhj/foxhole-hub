@@ -166,6 +166,19 @@ def migrate_data(accounts, spaces, commit=False):
                     (region, entry["text"][:2000], stamp(entry.get("at"))),
                 )
                 report["map_notes"] += 1
+        for key, entry in (doc.get("prio") or {}).items():
+            if isinstance(entry, dict) and str(entry.get("lv")) in ("1", "2", "3"):
+                db.execute(
+                    "INSERT INTO item_priorities(item,level,at) VALUES(%s,%s,coalesce(%s,now()))",
+                    (key, int(entry["lv"]), stamp(entry.get("at"))),
+                )
+                report["priorities"] += 1
+        notice = doc.get("notice")
+        if isinstance(notice, dict) and notice.get("text"):
+            db.execute(
+                "INSERT INTO site_notice(text,at,legacy_by) VALUES(%s,coalesce(%s,now()),%s)",
+                (notice["text"][:4000], stamp(notice.get("at")), notice.get("by")),
+            )
         actual = {
             r["username"]: (r["pwd_hash"], r["role"])
             for r in db.execute("SELECT username,pwd_hash,role FROM accounts")

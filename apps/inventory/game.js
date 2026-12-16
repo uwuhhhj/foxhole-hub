@@ -13,7 +13,8 @@ const glyph=path=>path?`<img class="glyph" src="/game/${path}" alt="" loading="l
 let custom=new Map()
 const customKey=name=>normItemName(name)
 export function setCustom(list){custom=new Map(list.map(c=>[c.item,c]))}
-export const customOf=name=>custom.get(customKey(name))||null
+export const customList=()=>[...custom.values()]
+const customOf=name=>custom.get(customKey(name))||null
 /** 显示名：自定义名优先，箱装物品保留箱装后缀。 */
 export function label(name){
   const c=customOf(name)
@@ -21,7 +22,7 @@ export function label(name){
 }
 
 /** 物品图标路径（相对 /game/），查不到为 null。 */
-export function iconPath(name){
+function iconPath(name){
   return (items && (items.itemIcon(name)||items.itemIcon(items.canonItemName(name))))||null
 }
 export function icon(name){
@@ -29,8 +30,6 @@ export function icon(name){
   if(c?.icon)return `<img class="glyph" src="${c.icon}" alt="" loading="lazy" decoding="async">`
   return glyph(iconPath(name))
 }
-/** 直接用数据包里的相对路径生成图标。 */
-export const iconAt=path=>glyph(path)
 
 const cache=new Map()
 /** 读取 /game/ 下的 JSON，同一文件只请求一次；失败后下次重试。 */
@@ -69,5 +68,3 @@ export function itemInfo(name){
   return {id,category:rec?.category||null,cratable:!!rec?.cratable,combat_vehicle:!!rec?.combat_vehicle,
     display:rec?.names?.display||baseName(name)}
 }
-/** 按 id 读取 items.json 条目。 */
-export const itemById=id=>(table&&id&&table[id])||null

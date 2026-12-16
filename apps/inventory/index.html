@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#152a35">
+  <meta name="theme-color" content="#0f1211">
   <title>Foxhole Hub</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/pages.css">
+  <link rel="stylesheet" href="/board.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -51,23 +51,21 @@
   </main>
   <div id="workspace" hidden>
     <header>
-      <div class="wrap top">
+      <div class="top">
         <div class="logo"><img src="/mark.svg" alt=""><span data-brand>Foxhole Hub</span><small data-unit></small></div>
         <nav aria-label="功能">
-          <button data-page="overview">总览</button>
-          <button data-page="list">仓库</button>
-          <button data-page="summary">汇总</button>
-          <button data-page="vehicles">载具</button>
-          <button data-page="checks">核对</button>
-          <button data-page="calculator">生产</button>
-          <button data-page="feedback">反馈</button>
-          <button data-page="archive" data-admin>操作记录</button>
-          <button data-page="accounts" data-admin>账号管理</button>
+          <button data-page="tasks">任务</button>
+          <button data-page="stock">库存</button>
+          <button data-page="needs">需求</button>
+          <button data-page="make">制造</button>
+          <button data-page="ship">运输</button>
         </nav>
+        <button class="online" id="online" hidden></button>
         <button class="profile" id="profile"></button>
       </div>
     </header>
-    <main class="wrap" id="page"></main>
+    <main id="page"></main>
+    <aside id="drawer" class="hub" hidden aria-label="物品详情"></aside>
   </div>
   <dialog id="dialog"></dialog>
   <div class="notice" role="status" id="notice" hidden></div>

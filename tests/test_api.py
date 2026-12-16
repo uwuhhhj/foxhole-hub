@@ -386,6 +386,58 @@ def test_priorities_templates_and_trends(admin):
     assert [q for _, q in points] == [4, 7]
 
 
+def test_demand_layers(admin):
+    d = I + "/demand"
+    base = admin.get(d).json()[0]
+    assert base["base"] and base["enabled"] and base["items"] == []
+    items = [{"item": "Cloth", "need": 600, "front": 100, "prio": 1}]
+    body = {"name": "基础", "items": items, "enabled": True, "version": 1}
+    assert admin.put(f"{d}/{base['id']}", json=body).json()["items"] == items
+    assert admin.put(f"{d}/{base['id']}", json=body).status_code == 409
+    off = {**body, "enabled": False, "version": 2}
+    assert admin.put(f"{d}/{base['id']}", json=off).json()["detail"] == "base_required"
+    assert admin.delete(f"{d}/{base['id']}", params={"version": 2}).status_code == 409
+    extra = admin.post(d, json={"name": " T2 ", "items": items}).json()
+    assert (extra["name"], extra["enabled"], extra["base"]) == ("T2", False, False)
+    assert [x["name"] for x in admin.get(d).json()] == ["基础", "T2"]
+    assert "demand" in admin.get(I + "/export").json()
+    assert admin.delete(f"{d}/{extra['id']}", params={"version": 1}).status_code == 204
+    assert len(admin.get(d).json()) == 1
+    for bad in (
+        {"name": " ", "items": []},
+        {"name": "x", "items": items * 2},
+        {"name": "x", "items": [{"item": "Cloth", "need": 1, "front": 2}]},
+    ):
+        assert admin.post(d, json=bad).status_code == 422
+
+
+def test_tasks_and_claims(admin):
+    t, c = "/api/v1/tasks", "/api/v1/tasks/claims"
+    task = admin.post(t, json={"text": " 去前线厂填料 ", "level": 1}).json()
+    assert task["text"] == "去前线厂填料" and task["author"] == "Tester"
+    assert admin.post(t, json={"text": "  ", "level": 1}).status_code == 422
+    key = f"order:{task['id']}"
+    first = admin.post(c, json={"key": key, "claimed": True}).json()
+    assert first[0]["mine"] and 3590 < first[0]["seconds"] <= 3600
+    other = {"username": "second", "password": "test-Only-123"}
+    admin.post(A + "/register", json={**other, "game_name": "Second"})
+    token = admin.post(A + "/login", json=other).json()["token"]
+    h = {"Authorization": "Bearer " + token}
+    assert [x["mine"] for x in admin.post(c, json={"key": key, "claimed": True}, headers=h).json()] == [False, True]
+    assert admin.post(t, json={"text": "x", "level": 1}, headers=h).status_code == 403
+    assert admin.delete(f"{t}/{task['id']}", headers=h).status_code == 403
+    assert admin.post(I + "/demand", json={"name": "x"}, headers=h).status_code == 403
+    left = admin.post(c, json={"key": key, "claimed": False}, headers=h).json()
+    assert [x["game_name"] for x in left] == ["Tester"]
+    with connect() as db:
+        db.execute("UPDATE task_claims SET at=now()-interval '61 minutes'")
+    assert admin.get(c).json() == []
+    assert len(admin.post(c, json={"key": key, "claimed": True}).json()) == 1
+    assert admin.delete(f"{t}/{task['id']}").status_code == 204
+    assert admin.get(t).json() == admin.get(c).json() == []
+    assert admin.delete(f"{t}/{task['id']}").status_code == 404
+
+
 def test_member_logistics_limits(member):
     assert member.put(I + "/priorities/x", json={"level": 1}).status_code == 403
     body = {"name": "t", "items": [{"name": "x"}]}

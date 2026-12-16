@@ -1,0 +1,225 @@
+"""后勤看板：可叠加的需求模板、管理员发布的任务、60 分钟有效的领取。"""
+
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
+
+from .auth import User, admin
+from .db import connect
+from .inventory import Input
+
+router = APIRouter(tags=["board"])
+CLAIM_MINUTES = 60
+# 单人同时有效的领取上限，防止误操作或脚本写满清单。
+CLAIM_LIMIT = 100
+
+
+class Demand(Input):
+    """item 为游戏数据的物品 id，数据包未收录的物品用原名。叠加模板只写增加的量。"""
+
+    item: str = Field(min_length=1, max_length=180)
+    need: int = Field(ge=0, le=1_000_000)
+    front: int = Field(default=0, ge=0, le=1_000_000)
+    prio: int = Field(default=0, ge=0, le=3)
+
+    @model_validator(mode="after")
+    def front_within_need(self):
+        if self.front > self.need:
+            raise ValueError("front exceeds need")
+        return self
+
+
+class LayerInput(Input):
+    name: str = Field(min_length=1, max_length=20)
+    items: list[Demand] = Field(default=[], max_length=1000)
+    enabled: bool = False
+
+    @model_validator(mode="after")
+    def tidy(self):
+        self.name = self.name.strip()
+        if not self.name:
+            raise ValueError("blank name")
+        if len({i.item for i in self.items}) != len(self.items):
+            raise ValueError("duplicate item")
+        return self
+
+
+class LayerChange(LayerInput):
+    version: int = Field(ge=1)
+
+
+class Layer(BaseModel):
+    id: str
+    name: str
+    items: list[Demand]
+    base: bool
+    enabled: bool
+    version: int
+    updated_at: AwareDatetime
+    username: str | None
+
+
+LAYERS = """SELECT d.id::text,d.name,d.items,d.base,d.enabled,d.version,d.updated_at,a.username
+ FROM demand_layers d LEFT JOIN accounts a ON a.id=d.updated_by WHERE NOT d.deleted"""
+
+
+def locked(db, lid: UUID, version: int):
+    row = db.execute(
+        "SELECT version,base FROM demand_layers WHERE id=%s AND NOT deleted FOR UPDATE", (lid,)
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "layer_missing")
+    if row["version"] != version:
+        raise HTTPException(409, "version_conflict")
+    return row
+
+
+@router.get("/inventory/demand", response_model=list[Layer])
+def layers(user: User):
+    """基础模板排在最前，其余按创建先后。合计 = 基础 + 已启用的模板。"""
+    with connect() as db:
+        return db.execute(LAYERS + " ORDER BY d.base DESC,d.created_at,d.id").fetchall()
+
+
+@router.post("/inventory/demand", response_model=Layer, status_code=201)
+def create_layer(body: LayerInput, user: User):
+    admin(user)
+    with connect() as db:
+        lid = db.execute(
+            """INSERT INTO demand_layers(name,items,enabled,updated_by)
+               VALUES(%s,%s,%s,%s) RETURNING id""",
+            (body.name, Jsonb([i.model_dump() for i in body.items]), body.enabled, user["id"]),
+        ).fetchone()["id"]
+        return db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+
+
+@router.put("/inventory/demand/{lid}", response_model=Layer)
+def update_layer(lid: UUID, body: LayerChange, user: User):
+    admin(user)
+    with connect() as db:
+        if locked(db, lid, body.version)["base"] and not body.enabled:
+            raise HTTPException(409, "base_required")
+        db.execute(
+            """UPDATE demand_layers SET name=%s,items=%s,enabled=%s,updated_by=%s,updated_at=now(),
+               version=version+1 WHERE id=%s""",
+            (body.name, Jsonb([i.model_dump() for i in body.items]), body.enabled, user["id"], lid),
+        )
+        return db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
+
+
+@router.delete("/inventory/demand/{lid}", status_code=204)
+def delete_layer(lid: UUID, version: int, user: User):
+    admin(user)
+    with connect() as db:
+        if locked(db, lid, version)["base"]:
+            raise HTTPException(409, "base_required")
+        db.execute(
+            """UPDATE demand_layers SET deleted=true,enabled=false,updated_by=%s,updated_at=now(),
+               version=version+1 WHERE id=%s""",
+            (user["id"], lid),
+        )
+
+
+class TaskInput(Input):
+    text: str = Field(min_length=1, max_length=120)
+    level: int = Field(ge=1, le=3)
+
+
+class Task(BaseModel):
+    id: int
+    text: str
+    level: int
+    author: str
+    at: AwareDatetime
+
+
+TASKS = """SELECT t.id,t.text,t.level,a.game_name AS author,t.at FROM board_tasks t
+ JOIN accounts a ON a.id=t.author WHERE NOT t.deleted"""
+
+
+@router.get("/tasks", response_model=list[Task])
+def tasks(user: User):
+    with connect() as db:
+        return db.execute(TASKS + " ORDER BY t.level,t.id").fetchall()
+
+
+@router.post("/tasks", response_model=Task, status_code=201)
+def post_task(body: TaskInput, user: User):
+    admin(user)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "blank_task")
+    with connect() as db:
+        tid = db.execute(
+            "INSERT INTO board_tasks(text,level,author) VALUES(%s,%s,%s) RETURNING id",
+            (text, body.level, user["id"]),
+        ).fetchone()["id"]
+        return db.execute(TASKS + " AND t.id=%s", (tid,)).fetchone()
+
+
+@router.delete("/tasks/{tid}", status_code=204)
+def drop_task(tid: int, user: User):
+    admin(user)
+    with connect() as db:
+        if not db.execute(
+            "UPDATE board_tasks SET deleted=true WHERE id=%s AND NOT deleted RETURNING id", (tid,)
+        ).fetchone():
+            raise HTTPException(404, "task_missing")
+        db.execute("DELETE FROM task_claims WHERE key=%s", (f"order:{tid}",))
+
+
+class ClaimChange(Input):
+    """key 由网页按「来源:物品:份数序号」或「order:任务编号」生成。"""
+
+    key: str = Field(min_length=1, max_length=240)
+    claimed: bool
+
+
+class Claim(BaseModel):
+    key: str
+    game_name: str
+    mine: bool
+    seconds: int
+
+
+def active(db, user):
+    return db.execute(
+        """SELECT c.key,a.game_name,c.account_id=%(me)s AS mine,
+           ceil(extract(epoch FROM c.at+make_interval(mins=>%(span)s)-now()))::int AS seconds
+           FROM task_claims c JOIN accounts a ON a.id=c.account_id
+           WHERE c.at>now()-make_interval(mins=>%(span)s) ORDER BY c.at""",
+        {"me": user["id"], "span": CLAIM_MINUTES},
+    ).fetchall()
+
+
+@router.get("/tasks/claims", response_model=list[Claim])
+def claims(user: User):
+    """seconds 为剩余有效秒数，由服务器计算，不受客户端时钟影响。"""
+    with connect() as db:
+        return active(db, user)
+
+
+@router.post("/tasks/claims", response_model=list[Claim])
+def claim(body: ClaimChange, user: User):
+    """领取或取消自己的领取，同一份可多人领取。重复领取不会延长时间。返回全部有效领取。"""
+    with connect() as db:
+        db.execute(
+            "DELETE FROM task_claims WHERE at<=now()-make_interval(mins=>%s)", (CLAIM_MINUTES,)
+        )
+        if body.claimed:
+            held = db.execute(
+                "SELECT count(*) AS n FROM task_claims WHERE account_id=%s", (user["id"],)
+            ).fetchone()["n"]
+            if held >= CLAIM_LIMIT:
+                raise HTTPException(409, "too_many_claims")
+            db.execute(
+                "INSERT INTO task_claims(key,account_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+                (body.key, user["id"]),
+            )
+        else:
+            db.execute(
+                "DELETE FROM task_claims WHERE key=%s AND account_id=%s", (body.key, user["id"])
+            )
+        return active(db, user)

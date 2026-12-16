@@ -193,9 +193,10 @@ class Claim(BaseModel):
 
 
 # 领取到时没有取消，就算完成。完成标记只是临时展示：大工厂保留 24 小时，其余 60 分钟，
-# 相关物品的库存总量一变就作废，以库存为准。
+# 相关物品的库存总量一变就作废，以库存为准。精炼是大家一起做，没有份数，到时直接结束、不留标记。
 FINISH = f"coalesce(c.done_at,c.at+make_interval(mins=>{CLAIM_MINUTES}))"
-KEEP = "make_interval(hours=>CASE WHEN starts_with(c.key,'大工厂:') THEN 24 ELSE 1 END)"
+KEEP = """make_interval(hours=>CASE WHEN starts_with(c.key,'大工厂:') THEN 24
+ WHEN starts_with(c.key,'精炼厂:') THEN 0 ELSE 1 END)"""
 LIVE = f"""({FINISH}>now() OR {FINISH}+{KEEP}>now() AND NOT EXISTS(
  SELECT FROM stock_history h WHERE h.item=ANY(c.items) AND h.at>{FINISH}))"""
 

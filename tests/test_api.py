@@ -477,6 +477,15 @@ def test_claim_done(admin):
     assert len(admin.post(c, json=off).json()) == 1
 
 
+def test_refining_has_no_done_mark(admin):
+    c, body = "/api/v1/tasks/claims", {"key": "精炼厂:Cloth:0", "claimed": True}
+    assert admin.post(c, json=body).json()[0]["keeps"] == 0
+    with connect() as db:
+        db.execute("UPDATE task_claims SET at=now()-interval '61 minutes'")
+    assert admin.get(c).json() == []
+    assert 3590 < admin.post(c, json=body).json()[0]["seconds"] <= 3600
+
+
 def test_member_logistics_limits(member):
     assert member.put(I + "/priorities/x", json={"level": 1}).status_code == 403
     body = {"name": "t", "items": [{"name": "x"}]}

@@ -294,8 +294,9 @@ const raws={Cloth:['废料',200],Wood:['零件',400],Explosive:['废料',200],He
 /** 精炼若干箱要用的原料 [名称, 数量]；不是精炼材料时为空。 */
 export const rawOf=(i,n)=>raws[i.id]&&[raws[i.id][0],raws[i.id][1]*n]
 /** 任何时候都用得上的两份活，没领任务时推荐。每项是 [物品, 箱数]；领取键为 kit:名称:序号，每人各做一份。 */
-export const kits={refine:{name:'精炼一车基础材料',kind:'精炼厂',list:[['Cloth',15]]},
+export const kits={refine:{name:'精炼基础材料',kind:'精炼厂',list:[['Cloth',15]]},
   medical:{name:'医疗四件套和士兵补给',kind:'普通工厂',list:[['Bandages',1],['FirstAidKit',1],['TraumaKit',1],['BloodPlasma',1],['SoldierSupplies',4]]}}
+export const refineKey=i=>`精炼厂:${i.id}:0`
 /** 一份现成的活：下一个空闲的领取键，和正在做的人。 */
 export function kitState(k){
   const got=held().filter(c=>c.key.startsWith(`kit:${k}:`)), used=new Set(got.map(c=>c.key))
@@ -314,25 +315,26 @@ export function kitNeed(k){
 export function partsOf(key){
   const a=key.indexOf(':'), b=key.lastIndexOf(':'), kind=key.slice(0,a), kit=kits[key.split(':')[1]]
   if(kind==='kit')return kit?kitParts(key.split(':')[1]).map(p=>({...p,kind:kit.kind})):[]
+  // 精炼不分份，领取只表示有人在做，不带数量。
+  if(kind==='精炼厂')return byId.has(key.slice(a+1,b))?[{kind,i:byId.get(key.slice(a+1,b)),size:0}]:[]
   const i=byId.get(key.slice(a+1,b)), size=a!==b&&i&&kind!=='ship'&&split(kind,i,i.make)[+key.slice(b+1)]
   return size?[{kind,i,size}]:[]
 }
 /** 自己领取的任务要用的材料。大工厂每份领取算一单，减免只在单内累计。 */
 export function plan(){
-  const rows=new Map(), total=new Map(), raw=new Map(), queue=new Map()
+  const rows=new Map(), total=new Map(), queue=new Map()
   for(const {kind,i,size} of held().filter(c=>c.mine&&!c.done).flatMap(c=>partsOf(c.key))){
     const id=kind+':'+i.id, row=rows.get(id)||{kind,i,n:0,orders:[],cost:new Map(),saved:new Map(),raw:raws[i.id]}
     rows.set(id,row)
     const recipe=recipeOf.get(i.id)
     row.n+=size;row.orders.push(size)
-    if(kind==='精炼厂'&&row.raw)add(raw,row.raw[0],row.raw[1]*size)
     if(!factory(kind)||!recipe)continue
     if(kind==='大工厂')queue.set(recipe.itemCategory,[...(queue.get(recipe.itemCategory)||[]),i])
     for(const [m,used] of Object.entries(costOf(i,size,kind))){
       add(row.cost,m,used);add(row.saved,m,recipe.cost[m]*size-used);add(total,m,used)
     }
   }
-  return {rows:[...rows.values()],raw:[...raw],
+  return {rows:[...rows.values()],
     // 每人每个分类同时只能下一单。
     crowded:[...queue.values()].filter(l=>l.length>1).map(l=>({name:line(lineOf(l[0])).name,n:l.length})),
     mats:[...total].map(([m,n])=>({i:byId.get(mats[m][0]),n,crates:Math.ceil(n/mats[m][1])}))}
@@ -371,7 +373,7 @@ export function sources(i,n){
 export function tasks(){
   const {short,full}=hub(), home=full?`${short}（${full}）`:short
   const kinds=[
-    ['精炼厂',`到 ${short} 精炼材料`,`采集原料送进精炼厂，成品装箱后存入 ${home} 的后勤仓库。`],
+    ['精炼厂',`到 ${short} 精炼材料`,`大家一起做，做多少都行，点一下让别人知道你在做。采集原料送进精炼厂，成品装箱后存入 ${home} 的后勤仓库。`],
     ['大工厂','到大工厂下单',`地图上叫「大规模生产工厂」。每单 9 箱，大件 5 箱，每类一次只能下一单，越靠后的箱越省料。下单前先看队列满没满。做好后运回 ${home}。`],
     ['普通工厂','用普通工厂生产',`地图上叫「工厂」。大工厂做不了这些，每类一次最多排 4 箱。下单前先看队列满没满。做好后存入 ${home}。`],
     ['改装','到改装设施升级载具','先备好底车，开进玩家设施里改装。'],

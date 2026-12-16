@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc} from './ui.js'
 import {load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
+  loading,CAPACITY,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
 import {openMap} from './map.js'
 import {batchImport} from './batch.js'
 import {showTrend} from './trends.js'
@@ -48,6 +48,14 @@ const claim=(key,label,about,extra='')=>{
   return `<button ${extra} class="claim ${got.length?'taken':''} ${mine?'mine':''} ${done?'finished':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="${esc(about)}，${esc(tip)}" title="${esc(tip)}"><b>${label}</b>${
     got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
 }
+const refining=key=>key.startsWith('精炼厂:')
+/** 精炼不分份：一种材料一个按钮，显示有谁在做，来的人越多越好。 */
+function join(i){
+  const key=refineKey(i), got=claimsOf(key), mine=got.some(c=>c.mine), names=got.map(c=>c.game_name).join('、')
+  const tip=got.length?`${names} 在精炼。${mine?'再点一次退出':'点击一起做'}`:'点击告诉大家你在精炼，60 分钟后自动结束'
+  return `<button class="claim ${got.length?'taken':''} ${mine?'mine':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="精炼${esc(i.name)}，${esc(tip)}" title="${esc(tip)}">${
+    got.slice(0,6).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}<b>${mine?`${got.length} 人在做`:got.length?`${got.length} 人在做，一起来`:'我来精炼'}</b></button>`
+}
 const matName={bmat:'Cloth',rmat:'Wood',emat:'Explosive',hemat:'HeavyExplosive'}
 /** 可以点开地图的名词。focus 为空看仓库所在地点，否则看离它最近的那类建筑。 */
 const term=(text,w,focus='')=>w?`<button type="button" class="term" data-spot="${esc(w.id)}" data-focus="${focus}">${esc(text)}</button>`:esc(text)
@@ -61,6 +69,7 @@ function claimName(key){
   const [kind,id]=key.split(':')
   if(kind==='order')return orders.find(o=>o.id===+id)?.text||''
   if(kind==='kit')return kits[id]?.name||''
+  if(refining(key))return byId.has(id)?'精炼'+byId.get(id).name:''
   const p=partsOf(key)[0]
   return p?`${p.i.name} ${num(p.size)} ${bulky.has(p.i.cat)&&!kind.endsWith('工厂')?'件':'箱'}`:byId.get(key.slice(kind.length+1,key.lastIndexOf(':')))?.name||''
 }
@@ -118,7 +127,7 @@ function myCard(){
     step('下单',ordering),back('做好后取出来，')]):''
 
   const refined=of('精炼厂')
-  const refining=refined.length?trip('精炼',[step('采集原料',`<ul>${refined.map(r=>line(r,r.raw?`${r.raw[0]} ×${num(r.raw[1]*r.n)}`:'没有原料数据',`做成 ${num(r.n)} 箱`)).join('')}</ul>`),
+  const smelting=refined.length?trip('精炼',[step('采集原料',`<ul>${refined.map(r=>line(r,r.raw?esc(r.raw[0]):'没有原料数据',`${r.raw?`每 ${num(r.raw[1])} ${r.raw[0]}做 1 箱，`:''}${r.i.make?`还缺 ${num(r.i.make)} 箱，`:''}做多少都行`)).join('')}</ul>`),
     step('送进精炼厂',`<p>找离 ${esc(home.short)} ${term('最近的精炼厂',home.w,'refinery')}，把原料放进去，等它炼完。</p>`),back('炼好后装箱，')]):''
 
   const base=r=>{
@@ -136,40 +145,40 @@ function myCard(){
   const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'没有配方，来源请问老玩家')).join('')}</ul></section>`:''
   const idle=rows.length?'':starterCard()+kitCard()
   const own=held().filter(c=>c.mine).map(c=>({c,name:claimName(c.key)})).filter(x=>x.name).sort((a,b)=>a.c.done-b.c.done)
-  const tally=own.length?`<section class="tally"><h3>我领取的</h3><ul>${own.map(({c,name})=>`<li class="${c.done?'over':''}"><span>${esc(name)}<small>${c.done?`完成，${left(c)}后消失`:`${left(c)}后自动完成`}</small></span>${
-    c.done?'':`<button class="solid" data-finish="${esc(c.key)}" aria-label="完成 ${esc(name)}">完成</button>`}<button class="quiet" data-claim="${esc(c.key)}" aria-label="${c.done?'撤销完成':'取消领取'} ${esc(name)}">${c.done?'撤销':'取消'}</button></li>`).join('')}</ul>
-    <p class="idle">没做成要记得取消，否则到时会自动算完成。完成只是临时减去需求，库存一变就以库存为准。</p></section>`:''
-  return `<aside class="calc" aria-label="我的任务"><h2>我的任务<button class="quiet" data-tour>新手教程</button></h2>${idle}${making}${refining}${upgrading}${finding}${tally}${admin()&&!upgrade.length?`<div class="place"><h3>前线厂${edit}</h3>${place}</div>`:''}</aside>`
+  const tally=own.length?`<section class="tally"><h3>我领取的</h3><ul>${own.map(({c,name})=>`<li class="${c.done?'over':''}"><span>${esc(name)}<small>${c.done?`完成，${left(c)}后消失`:refining(c.key)?`${left(c)}后自动结束`:`${left(c)}后自动完成`}</small></span>${
+    c.done||refining(c.key)?'':`<button class="solid" data-finish="${esc(c.key)}" aria-label="完成 ${esc(name)}">完成</button>`}<button class="quiet" data-claim="${esc(c.key)}" aria-label="${c.done?'撤销完成':'取消领取'} ${esc(name)}">${c.done?'撤销':refining(c.key)?'退出':'取消'}</button></li>`).join('')}</ul>
+    ${own.some(x=>!refining(x.c.key))?'<p class="idle">没做成要记得取消，否则到时会自动算完成。完成只是临时减去需求，库存一变就以库存为准。</p>':''}</section>`:''
+  return `<aside class="calc" aria-label="我的任务"><h2>我的任务<button class="quiet" data-tour>新手教程</button></h2>${idle}${making}${smelting}${upgrading}${finding}${tally}${admin()&&!upgrade.length?`<div class="place"><h3>前线厂${edit}</h3>${place}</div>`:''}</aside>`
 }
 const onMap={大工厂:'大规模生产工厂',普通工厂:'工厂'}
 /** 给新人推荐一小份：先找精炼，不用先取料；没有再找普通工厂。领过三次就不再推荐。 */
 function starter(){
   if(+localStorage.getItem('claims-made')>=3)return
   const all=tasks().flatMap(b=>b.list)
-  for(const kind of ['精炼厂','普通工厂']){
-    const parts=all.filter(t=>t.kind===kind).flatMap(t=>byLine(kind,t.list).flatMap(g=>g.list.slice(0,SHOWN)))
-      .flatMap(({i})=>split(kind,i,i.make).slice(0,PARTS).map((size,k)=>({kind,i,size,key:`${kind}:${i.id}:${k}`})))
-      .filter(p=>p.size<=10&&!bulky.has(p.i.cat)&&!claimsOf(p.key).length).sort((a,b)=>a.size-b.size)
-    if(parts.length)return parts[0]
-  }
+  const smelt=all.find(t=>t.kind==='精炼厂'&&t.list.some(x=>rawOf(x.i,1)))?.list.find(x=>rawOf(x.i,1))
+  if(smelt)return {i:smelt.i,key:refineKey(smelt.i)}
+  const kind='普通工厂'
+  return all.filter(t=>t.kind===kind).flatMap(t=>byLine(kind,t.list).flatMap(g=>g.list.slice(0,SHOWN)))
+    .flatMap(({i})=>split(kind,i,i.make).slice(0,PARTS).map((size,k)=>({kind,i,size,key:`${kind}:${i.id}:${k}`})))
+    .filter(p=>p.size<=10&&!bulky.has(p.i.cat)&&!claimsOf(p.key).length).sort((a,b)=>a.size-b.size)[0]
 }
 function starterCard(){
   const p=starter()
   if(!p)return ''
-  const raw=rawOf(p.i,p.size)
-  return `<div class="starter"><b>第一次来？先做这个</b><div>${thing(p.i,'')}<strong>${p.size} 箱</strong></div>
-    <p>${raw?`采集${raw[0]} ×${num(raw[1])}，送进精炼厂就行，不用先去仓库取料。`:'量小，用普通工厂就能做。'}领取后这里会告诉你每一步怎么做。</p><button class="solid" data-claim="${esc(p.key)}">领取这一份</button></div>`
+  const raw=!p.size&&rawOf(p.i,1)
+  return `<div class="starter"><b>第一次来？先做这个</b><div>${thing(p.i,'')}<strong>${raw?'做多少都行':p.size+' 箱'}</strong></div>
+    <p>${raw?`采集${raw[0]}送进精炼厂就行，每 ${num(raw[1])} 个做 1 箱，不用先去仓库取料。`:'量小，用普通工厂就能做。'}领取后这里会告诉你每一步怎么做。</p><button class="solid" data-claim="${esc(p.key)}">${raw?'我来精炼':'领取这一份'}</button></div>`
 }
 /** 没领任务时总有活可做：两份常用的，不看缺口。 */
 const kitCard=()=>`<section class="kits"><h3>没想好做什么？<small>这些随时都用得上</small></h3>${Object.entries(kits).map(([k,{name,kind}])=>{
   const {key,doing}=kitState(k), parts=kitParts(k), raw=kind==='精炼厂'&&rawOf(parts[0].i,parts[0].size)
   return `<div class="kit"><div><b>${name}</b><p>${parts.map(({i,size})=>`<span title="${esc(i.name)}，现有 ${num(i.total)} 箱">${icon(i)}${size} 箱</span>`).join('')}</p>
-    <small>${raw?`采集${raw[0]} ×${num(raw[1])}，做好正好一卡车`:`要带${kitNeed(k).map(({i,n})=>`${esc(i.name)} ${num(n)} 箱`).join('、')}，在小工厂下单`}${doing.length?`。${esc([...new Set(doing.map(c=>c.game_name))].join('、'))} 在做`:''}</small></div><button class="claim" data-claim="${key}" aria-label="领取 ${name}"><b>领取</b></button></div>`}).join('')}
+    <small>${raw?`采集${raw[0]} ×${num(raw[1])} 正好一卡车，多做少做都行`:`要带${kitNeed(k).map(({i,n})=>`${esc(i.name)} ${num(n)} 箱`).join('、')}，在小工厂下单`}${doing.length?`。${esc([...new Set(doing.map(c=>c.game_name))].join('、'))} 在做`:''}</small></div>${raw?join(parts[0].i):`<button class="claim" data-claim="${key}" aria-label="领取 ${name}"><b>领取</b></button>`}</div>`}).join('')}
   <p class="idle">也可以点左侧的任意一份，这里会列出照着做的步骤。</p></section>`
 /** 新手教程：第一次打开任务页时出现一次，之后从「我的任务」重新打开。 */
 const lessons=[
   ['挑一份',()=>`<div class="demo"><span class="claim"><b>9 箱</b></span><i>→</i><span class="claim taken mine"><b>9 箱</b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
-    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
+    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「我来精炼」就行，做多少都算帮忙。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
   ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${esc(hub().short)}</h4></li></ol>
     <p>领取后，「我的任务」会列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
   ['更新库存',()=>`<p>东西送到后，网站不会自己知道。在游戏里打开仓库，复制库存，回到网站按 <b>Ctrl+V</b>，核对后确认。</p><p>库存更新后，做完的任务会自动变少。不会导入也没关系，告诉管理员一声就行。</p>`]]
@@ -194,8 +203,8 @@ function tasksView(){
   const spend=t=>t.extra?.length?`<dl class="stuff"><dt>补齐全部制造缺口还要用掉</dt>${t.extra.map(({i,n})=>`<dd>${icon(i)}<span>${esc(i.name)}</span><b>${num(n)}</b><small>箱</small></dd>`).join('')}</dl>`:''
   const good=(t,{i,n,need})=>{
     const crated=t.kind.endsWith('工厂'), unit=bulky.has(i.cat)&&!crated?[' 件','件']:[' 箱','箱'], parts=split(t.kind,i,i.make), done=doneOf(i)
-    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${
-      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
+    return `<div class="good" ${needAttr(i.name,need)}><button data-item="${esc(i.id)}">${thing(i,i.base?`底车 ${byId.get(i.base)?.name||''}`:'')}<b class="${done?'cut':''}" title="${done?`缺 ${num(i.make)}，已完成 ${num(done)}，等库存更新`:''}">${num(n)}</b></button><div class="claims">${t.kind==='精炼厂'?join(i)+(rawOf(i,1)?`<small>${rawOf(i,1)[0]} ${num(rawOf(i,1)[1])} 做 1 箱</small>`:''):
+      parts.slice(0,PARTS).map((size,k)=>claim(`${t.kind}:${i.id}:${k}`,size+unit[0],`${t.title}，${i.name} ${size} ${unit[1]}`,needAttr(`${i.name} ${size} 箱`,partNeed(t.kind,i,size)))).join('')}${t.kind!=='精炼厂'&&parts.length>PARTS?`<small>还有 ${parts.length-PARTS} 份</small>`:''}</div></div>`
   }
   const lot=(t,g)=>`<div class="${g.name?'lot':''}">${g.name?`<div class="lot-name" title="补齐缺口要下 ${g.orders} 单">${icon(g.icon||{})}<span>${esc(g.name)}</span><small>${num(g.orders)} 单</small></div>`:''}<div>${g.list.slice(0,SHOWN).map(x=>good(t,x)).join('')}${
     g.list.length>SHOWN?`<button class="quiet" data-go="${t.go}">另有 ${g.list.length-SHOWN} 种，去${pages[t.go][0]}页看</button>`:''}</div></div>`
@@ -581,7 +590,7 @@ page.addEventListener('click',click)
 $('#drawer').addEventListener('click',click)
 page.addEventListener('contextmenu',e=>{
   const key=e.target.closest('.claim')?.dataset.claim
-  if(!key||!claimsOf(key).some(c=>c.mine&&!c.done))return
+  if(!key||refining(key)||!claimsOf(key).some(c=>c.mine&&!c.done))return
   e.preventDefault()
   finish(key)
 })

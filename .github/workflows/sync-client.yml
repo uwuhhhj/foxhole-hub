@@ -20,9 +20,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: 安装构建依赖
-        run: pip install -r apps/sync-client/requirements-build.txt pytest
-      - name: 测试同步核心
-        run: python -m pytest -q apps/sync-client/tests
+        # 同步核心的测试依赖服务端解析器，已在主 CI 中运行，这里只构建。
+        run: pip install -r apps/sync-client/requirements-build.txt
       - name: 构建 exe
         run: pyinstaller --noconfirm apps/sync-client/hubsync.spec
       - name: 发布到固定的 sync-client 版本（不标记为最新，避免影响服务器更新）

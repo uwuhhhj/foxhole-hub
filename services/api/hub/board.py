@@ -1,9 +1,11 @@
 """后勤看板：可叠加的需求模板、管理员发布的任务、60 分钟有效的领取和临时的完成标记。"""
 
 import json
+import logging
 import os
 import time
 import urllib.request
+from http.client import HTTPException as HTTPError
 from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
@@ -101,17 +103,32 @@ war_cache = {}
 def war_day():
     base = os.getenv("HUB_WAR_API", WAR_API)
     with war_lock:
-        until, start = war_cache.get(base, (0, None))
+        until, start, valid_until = war_cache.get(base, (0, None, 0))
         if time.monotonic() >= until:
-            try:
-                with urllib.request.urlopen(base + "/worldconquest/war", timeout=4) as r:
-                    data = json.load(r)
-                start = (
-                    None if data["conquestEndTime"] is not None else int(data["conquestStartTime"])
-                )
-            except OSError, KeyError, TypeError, ValueError:
-                start = None
-            war_cache[base] = (time.monotonic() + 60, start)
+            # 短时断网时保留开战时间，仍按当前时钟跨天。明确结束时立即清除。
+            for attempt in range(2):
+                try:
+                    with urllib.request.urlopen(base + "/worldconquest/war", timeout=6) as r:
+                        data = json.load(r)
+                    start = (
+                        None
+                        if data["conquestEndTime"] is not None
+                        else int(data["conquestStartTime"])
+                    )
+                except (OSError, HTTPError, KeyError, TypeError, ValueError) as exc:
+                    if not attempt and time.monotonic() >= valid_until:
+                        continue
+                    logging.getLogger(__name__).warning(
+                        "War API unavailable: %s", type(exc).__name__
+                    )
+                    until = time.monotonic() + 15
+                else:
+                    until = time.monotonic() + 60
+                    valid_until = time.monotonic() + 900
+                break
+            war_cache[base] = (until, start, valid_until)
+        if time.monotonic() >= valid_until:
+            return None
     now = int(time.time() * 1000)
     if start and 0 < start <= now:
         return (now - start) // 86400000 + 1

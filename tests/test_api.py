@@ -471,8 +471,19 @@ def test_war_days(monkeypatch):
     assert board.war_day() == 1
     clock.time = lambda: 1000 + 86400
     assert board.war_day() == 2
-    data["conquestEndTime"] = 1000001
+    def unavailable(url, timeout):
+        raise TimeoutError
+
+    monkeypatch.setattr(board.urllib.request, "urlopen", unavailable)
     clock.monotonic = lambda: 61
+    assert board.war_day() == 2
+    clock.monotonic = lambda: 901
+    assert board.war_day() is None
+    monkeypatch.setattr(board.urllib.request, "urlopen", fetch)
+    clock.monotonic = lambda: 917
+    assert board.war_day() == 2
+    data["conquestEndTime"] = 1000001
+    clock.monotonic = lambda: 980
     assert board.war_day() is None
 
 

@@ -24,7 +24,10 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 管理员 PATCH /inventory/warehouses/{wid} 提交 version、name、access、location_id，修改名称、类型或所属地点，库存不变。
 - GET /inventory/stock 返回正常及暂停仓库的逐行库存，含 warehouse_id、section、row，默认省略零值，?include_zero=true 包含零值。用于全库搜索与导出。
 - POST /inventory/parse/batch 只传 text，按表头切分多仓并按地区、城镇、设施、仓库名匹配。每项返回 header、warehouse_id、version、status、access 及 preview 或 error，单段错误不影响其他段。提交仍逐仓调用创建、快照或重新同步，每仓单独核对采集时间。
-- 管理员 GET /inventory/events?limit= 返回全站仓库与地点的最近操作，新的在前。
+- GET /inventory/events?limit= 返回全站仓库与地点的最近操作，新的在前，所有成员可见。
+- GET /inventory/warehouses/{wid}/changes 返回最近一次库存写入的登记人、时间和逐物品数量变化。
+- PATCH /auth/me 提交 game_name 修改自己的游戏名。管理员 GET /inventory/export 下载业务 JSON 备份，不含凭据。
+- 网页导入在前端按游戏数据校验物品名和单仓数量上限（规则同旧站），普通成员需修正后才能提交，管理员核对后可强制导入。
 - 物品键统一用 item_key：去掉一个箱装后缀、修剪、小写、折叠弯引号，与 game-data 的 normItemName 及前端 ui.js 的 itemKey 一致。
 - GET /inventory/priorities 返回物资优先级，管理员 PUT /inventory/priorities/{item} 提交 level 0 至 3，0 为取消。
 - GET /inventory/templates 返回核对表；管理员 POST 创建，PUT /inventory/templates/{tid} 带 version 修改，DELETE ?version= 软删除。核对在前端按 item_key 合计。

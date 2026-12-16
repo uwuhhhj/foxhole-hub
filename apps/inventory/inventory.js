@@ -2,7 +2,10 @@ import {$, state, api, admin, dialog, modal, notify, title, foot, path, warehous
   options, types, statuses, status, place, time, empty, tierBadge} from './ui.js'
 import {importStock, saveSnapshot, clockField} from './paste.js'
 import {batchImport} from './batch.js'
-import {icon} from './game.js'
+import {icon, loadItems, loadJson, itemInfo, isCrate} from './game.js'
+
+let catData=null
+loadJson('categories.json').then(d=>{catData=d}).catch(()=>{})
 import {downloadCsv, downloadXlsx, stamp} from './export.js'
 import {editLocation, removeLocation, locationNote, mapNote, editWarehouse} from './locations.js'
 
@@ -49,9 +52,24 @@ async function exportAll(list,locs,maps,excel){
   downloadXlsx(`库存汇总-${stamp()}.xlsx`,sheets)
 }
 
+const SAMPLE='示例平原 - 北港 - 海港 - 一号仓 - Reserve - X: 0.45 Y: 0.66,2026.01.01-08.00.00\n基础材料 (箱装),40\n士兵补给 (箱装),12\n柴油,0'
+const guide=`<section class="panel hero"><h2>还没有仓库</h2><ol>
+  <li>在游戏里打开仓库，复制库存（带坐标的表头会一起复制）。</li>
+  <li>回到这里，在页面空白处按 Ctrl+V，或点「批量导入」粘贴。多个仓库可以一次粘贴。</li>
+  <li>核对仓库和采集时间后确认，之后可在汇总、载具、核对等页面查看。</li></ol>
+  <button id="sample">载入示例文本</button></section>`
+
 export async function warehouses(show,navigate){
-  const [list,locs,maps]=await Promise.all([api(path+(admin()?'?include_inactive=true':'')),
-    api('/inventory/locations'),api('/inventory/map-notes')])
+  const [list,locs,maps,stockRows]=await Promise.all([api(path+(admin()?'?include_inactive=true':'')),
+    api('/inventory/locations'),api('/inventory/map-notes'),api('/inventory/stock'),loadItems().catch(()=>{})])
+  const sizes=new Map()
+  for(const r of stockRows){
+    const v=sizes.get(r.warehouse_id)||{kinds:0,crates:0}
+    v.kinds++
+    if(isCrate(r.name))v.crates+=r.qty
+    sizes.set(r.warehouse_id,v)
+  }
+  const size=w=>{const v=sizes.get(w.id);return v?` · ${v.kinds} 种 · ${v.crates.toLocaleString()} 箱`:''}
   const active=list.filter(w=>w.status==='active'||w.status==='paused')
   const noteOf=new Map(maps.map(m=>[m.region,m]))
   const tierSet=[...new Set(locs.map(l=>l.tier))].sort((a,b)=>a.localeCompare(b,'zh'))
@@ -69,6 +87,7 @@ export async function warehouses(show,navigate){
   $('#refresh').onclick=reload
   $('#create').onclick=()=>importStock(null,navigate)
   $('#batch').onclick=()=>batchImport(navigate)
+  $('#locations').addEventListener('click',e=>{if(e.target.id==='sample')batchImport(navigate,SAMPLE)})
   const exporting=excel=>async e=>{
     const b=e.currentTarget
     b.disabled=true
@@ -76,11 +95,12 @@ export async function warehouses(show,navigate){
   }
   $('#csv').onclick=exporting(false)
   if(admin())$('#xlsx').onclick=exporting(true)
-  let stock=null
+  const stock=stockRows
   const items=async query=>{
-    stock??=await api('/inventory/stock')
     const byId=new Map(active.map(w=>[w.id,w]))
-    const hits=stock.filter(r=>byId.has(r.warehouse_id)&&r.name.toLowerCase().includes(query)&&(!$('#tier').value||byId.get(r.warehouse_id).tier===$('#tier').value))
+    // 同时匹配原名与游戏显示名，中英文客户端名称都能搜到。
+    const matches=name=>name.toLowerCase().includes(query)||itemInfo(name).display.toLowerCase().includes(query)
+    const hits=stock.filter(r=>byId.has(r.warehouse_id)&&matches(r.name)&&(!$('#tier').value||byId.get(r.warehouse_id).tier===$('#tier').value))
       .sort((a,b)=>a.name.localeCompare(b.name,'zh')||b.qty-a.qty)
     const total=new Map()
     for(const r of hits)total.set(r.name,(total.get(r.name)||0)+r.qty)
@@ -122,10 +142,10 @@ export async function warehouses(show,navigate){
           ${loc.warehouses?'':`<button class="link danger" data-loc-del="${esc(loc.id)}">删除</button>`}`:''}</div></div>
         ${loc.note?`<div class="row note">${esc(loc.note)}</div>`:''}
         ${rows.map(w=>`<button class="list-row" data-id="${esc(w.id)}">
-          <strong>${esc(w.name)}</strong><small>${types[w.access]||esc(w.access)}</small><span>${status(w.status)}</span>
+          <strong>${esc(w.name)}</strong><small>${types[w.access]||esc(w.access)}${size(w)}</small><span>${status(w.status)}</span>
           <small title="${esc(w.note)}">${esc(w.note||'—')}</small><small>${time(w.observed_at)}</small><span>›</span>
         </button>`).join('')||'<div class="row muted">没有仓库</div>'}</section>`).join('')}</div>`
-    }).join('')||empty('暂无符合条件的仓库')
+    }).join('')||(list.length?empty('暂无符合条件的仓库'):guide)
   }
   const render=async()=>{
     const item=$('#mode').value==='item'
@@ -170,22 +190,40 @@ function controls(sections,editable=false,query=''){
     <input id="query" type="search" aria-label="搜索物品" placeholder="搜索物品名称" value="${esc(query)}">
     <select id="section" aria-label="库存分组"><option value="">全部分组</option>
       ${options(sections.map((s,i)=>[i,s.label||'未分组']))}</select>
+    ${editable?'':'<select id="groupby" aria-label="分组方式"><option value="">按游戏分组</option><option value="cat">按物品分类</option></select>'}
     <label class="check"><input type="checkbox" id="zeros" ${editable?'checked':''}>显示零库存</label>
     <span class="muted" id="numbers"></span></div><div id="items"></div>`
+}
+
+// 按游戏分类重新分组（只读视图），组内按数量降序，与旧站明细一致。
+function byCategory(sections){
+  const groups=new Map()
+  for(const s of sections)for(const r of s.rows){
+    const c=itemInfo(r.name).category||'?'
+    if(!groups.has(c))groups.set(c,[])
+    groups.get(c).push(r)
+  }
+  const order=[...(catData?.order||[]),'?']
+  return [...groups].sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]))
+    .map(([c,rows])=>({label:catData?.categories?.[c]?.zh||'未分类',rows:rows.sort((a,b)=>b.qty-a.qty)}))
 }
 
 function bindItems(sections,editable=false,original=null){
   const render=()=>{
     const query=$('#query').value.trim().toLowerCase()
-    const group=$('#section').value
-    let hits=0
+    const cat=$('#groupby')?.value==='cat'
+    $('#section').hidden=cat
+    const group=cat?'':$('#section').value
+    let hits=0, empties=0
     const filter=(r,i)=>{
-      const match=(group===''||Number(group)===i)&&($('#zeros').checked||r.qty>0)&&r.name.toLowerCase().includes(query)
+      const inScope=(group===''||Number(group)===i)&&(r.name.toLowerCase().includes(query)||itemInfo(r.name).display.toLowerCase().includes(query))
+      if(inScope&&!r.qty&&!$('#zeros').checked)empties++
+      const match=inScope&&($('#zeros').checked||r.qty>0)
       if(match)hits++
       return match
     }
-    $('#items').innerHTML=cards(sections,filter,editable)
-    $('#numbers').textContent=`显示 ${hits} 行`
+    $('#items').innerHTML=cards(cat?byCategory(sections):sections,filter,editable)
+    $('#numbers').textContent=`显示 ${hits} 行`+(empties?` · 另有 ${empties} 项空缺`:'')
     if(editable){
       document.querySelectorAll('[data-row]').forEach(input=>{
         const {section:i,row:j}=input.dataset
@@ -194,20 +232,8 @@ function bindItems(sections,editable=false,original=null){
     }
   }
   $('#query').oninput=$('#section').onchange=$('#zeros').onchange=render
+  if($('#groupby'))$('#groupby').onchange=render
   render()
-}
-
-export async function summary(show){
-  const groups=new Map()
-  for(const r of await api('/inventory/summary')){
-    if(!groups.has(r.label))groups.set(r.label,{label:r.label,rows:[]})
-    groups.get(r.label).rows.push(r)
-  }
-  const sections=Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label,'zh'))
-  if(!show(title('INVENTORY','库存汇总','统计正常和已暂停仓库，同组同名物品合计。','<button id="csv">导出 CSV</button>')+controls(sections)))return
-  bindItems(sections)
-  $('#csv').onclick=()=>downloadCsv(`库存汇总-${stamp()}.csv`,[['分组','物品','数量'],
-    ...sections.flatMap(s=>s.rows.map(r=>[s.label,r.name,r.qty]))])
 }
 
 async function log(w){
@@ -236,7 +262,8 @@ function note(w,navigate){
 }
 
 export async function detail(show,navigate,id){
-  const w=await api(warehouse(id))
+  const [w,delta,all]=await Promise.all([api(warehouse(id)),api(warehouse(id)+'/changes').catch(()=>null),api(path).catch(()=>[]),loadItems().catch(()=>{})])
+  const siblings=all.filter(x=>x.location_id===w.location_id&&x.id!==w.id&&(x.status==='active'||x.status==='paused'))
   let focus=state.focus||''
   state.focus=''
   const allowed=(w.status==='active'&&(w.access!=='Public'||admin()))||(w.status==='paused'&&admin())
@@ -252,7 +279,11 @@ export async function detail(show,navigate,id){
         </div><div class="group">${editable?'':adminTools}
         ${editable?'':'<button id="export">导出 CSV</button>'}
         ${allowed&&!editable?'<button id="note">修改备注</button>':''}</div></div>
-        ${w.note?`<div class="row">${esc(w.note)}</div>`:''}</div>
+        ${w.note?`<div class="row">${esc(w.note)}</div>`:''}
+        ${siblings.length&&!editable?`<div class="row group"><small>同地点仓库</small>${siblings.map(x=>`<button class="link" data-sibling="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:''}
+        ${delta?.at&&!editable?`<div class="row"><small>${esc(labels[delta.action]||delta.action)} · 登记人 ${esc(delta.username)} · ${time(delta.at)}</small>
+          ${delta.deltas.length?`<details class="deltas"><summary>本次变化 ${delta.deltas.length} 项</summary><div class="group">${delta.deltas.slice(0,60).map(d=>
+            `<span class="badge ${d.delta>0?'active':'deleted'}">${esc(d.name)} ${d.delta>0?'+':''}${d.delta.toLocaleString()}</span>`).join('')}</div></details>`:'<small> · 数量无变化</small>'}</div>`:''}</div>
       ${w.status==='paused'?'<p class="info warn">此仓库已暂停同步，库存仍计入汇总。管理员可手动重新同步。</p>':''}
       ${controls(sections,editable,focus)}
       ${editable?`<form class="actions" id="adjust"><span id="changes">已修改 0 行</span>${clockField()}
@@ -260,6 +291,7 @@ export async function detail(show,navigate,id){
         <button type="submit" class="primary">${w.status==='paused'?'重新同步':'保存库存'}</button></div>
         <p class="error" role="alert"></p></form>`:''}`))return
     $('#back').onclick=()=>navigate('list')
+    document.querySelectorAll('[data-sibling]').forEach(b=>b.onclick=()=>navigate('detail',b.dataset.sibling))
     bindItems(sections,editable,w.sections)
     focus=''
     if(!editable){

@@ -193,3 +193,27 @@ def trend(user: User, item: Annotated[str, Query(min_length=1, max_length=180)],
     legacy = [(int(p[0]), int(p[1])) for p in ((series or {}).get("p") or []) if len(p) >= 2]
     rows = ([before] if before else []) + points
     return {"item": key, "points": [(r["at"], r["qty"]) for r in rows], "legacy": legacy}
+
+
+@router.get("/export")
+def export(user: User) -> dict:
+    """管理员整库业务备份（JSON）。不含账号凭据与会话；恢复请使用数据库备份。"""
+    admin(user)
+    queries = {
+        "locations": "SELECT id,region,town,structure,tier,note,note_at,version FROM locations",
+        "warehouses": """SELECT id,location_id,name,access,note,status,version,observed_at,sections
+                         FROM warehouses""",
+        "map_notes": "SELECT region,note,version,at FROM map_notes",
+        "priorities": "SELECT item,level,at FROM item_priorities",
+        "templates": """SELECT id::text,name,items,note,all_warehouses,warehouse_ids,version,updated_at
+                        FROM check_templates WHERE NOT deleted""",
+        "notice": "SELECT text,version,at FROM site_notice",
+        "feedback": """SELECT f.id,f.kind,f.text,f.status,f.at,a.game_name AS author FROM feedback f
+                       JOIN accounts a ON a.id=f.author WHERE NOT f.deleted""",
+        "members": "SELECT id,name FROM members",
+        "accounts": "SELECT username,game_name,role,member_id,created_at,last_login FROM accounts",
+    }
+    with connect() as db:
+        data = {key: db.execute(sql + " ORDER BY 1").fetchall() for key, sql in queries.items()}
+        data["exported_at"] = db.execute("SELECT now() AS t").fetchone()["t"]
+    return data

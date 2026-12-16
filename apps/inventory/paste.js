@@ -1,5 +1,6 @@
 import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
 import {tierField} from './locations.js'
+import {prepare, check, report} from './validate.js'
 
 export const clockField=(value='')=>`<label>采集时间（本地）
   <input name="clock" type="datetime-local" required step="1" value="${esc(value)}"></label>`
@@ -31,7 +32,9 @@ function previewRows(data,w){
     }).join('')}</section>`).join('')
 }
 
-export function importStock(w,navigate){
+const checkRows=(data,w,h,fields)=>check(data.sections,w?w.access:(h?.access||fields.access.value))
+
+export function importStock(w,navigate,text=''){
   const choices=Object.entries(types).filter(([k])=>admin()||k!=='Public')
   const identity=w?`<div class="info">目标仓库　${place(w)} / ${esc(w.name)} · ${types[w.access]}</div>`:
     `<div class="grid">
@@ -71,6 +74,10 @@ export function importStock(w,navigate){
   }
   reset()
   fields.text.oninput=reset
+  if(text){
+    fields.text.value=text
+    setTimeout(()=>$('#parse')?.click())
+  }
   if(!w)fields.access.onchange=reset
   $('#open-file').onclick=()=>$('#file').click()
   $('#file').onchange=async e=>{
@@ -88,12 +95,21 @@ export function importStock(w,navigate){
     const access=w?w.access:fields.access.value
     button.disabled=true
     try{
-      const data=await api('/inventory/parse','POST',{text,access,...(w?{warehouse_id:w.id,version:w.version}:{})})
+      const [data]=await Promise.all([api('/inventory/parse','POST',{text,access,...(w?{warehouse_id:w.id,version:w.version}:{})}),prepare().catch(()=>{})])
       if(!form.isConnected||fields.text.value!==text||(!w&&fields.access.value!==access))return
       const h=data.header
       let check=''
       if(h){
         if(!w){
+          // 表头对应已有仓库时改为向该仓库导入，避免重复新建。
+          const same=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase()
+          const existing=(await api(path)).find(x=>(x.status==='active'||x.status==='paused')&&
+            ['region','town','structure','name'].every(k=>same(x[k],h[k])))
+          if(existing){
+            dialog.close()
+            notify('表头对应已有仓库「'+existing.name+'」，已切换为向该仓库导入。')
+            return importStock(await api(warehouse(existing.id)),navigate,text)
+          }
           for(const key of ['region','town','structure','name','access']){
             if(h[key])fields[key].value=h[key]
           }
@@ -102,14 +118,15 @@ export function importStock(w,navigate){
             <label class="check"><input type="checkbox" required>已核实是同一仓库，保留原仓库信息</label></div>`
         }
       }
-      review.innerHTML=`${check}<div class="bar"><strong>读入 ${data.supplied} 行</strong>
+      const issues=checkRows(data,w,h,fields)
+      review.innerHTML=`${check}${report(issues,esc,admin())}<div class="bar"><strong>读入 ${data.supplied} 行</strong>
         <small>变更 ${data.changed} · 新增 ${data.added} · 未提供保留 ${data.retained}</small></div>
         <div class="preview">${previewRows(data,w)}</div>`
       fields.clock.disabled=false
       fields.clock.value=h?.local_time||''
       $('#when').hidden=review.hidden=false
       result=data
-      save.disabled=false
+      save.disabled=!!issues.problems.length&&!admin()
       review.scrollIntoView({block:'nearest'})
     }catch(e){err.textContent=e.message}
     finally{button.disabled=false}

@@ -396,8 +396,7 @@ class Activity(BaseModel):
 
 @router.get("/events", response_model=list[Activity])
 def events(user: User, limit: Annotated[int, Query(ge=1, le=1000)] = 200):
-    """全站最近的仓库与地点操作，新的在前。"""
-    admin(user)
+    """全站最近的仓库与地点操作，新的在前。所有成员可见，与旧站操作记录一致。"""
     with connect() as db:
         return db.execute(
             """(SELECT 'warehouse' AS kind,e.warehouse_id AS target_id,
@@ -412,3 +411,49 @@ def events(user: User, limit: Annotated[int, Query(ge=1, le=1000)] = 200):
                ORDER BY at DESC LIMIT %s""",
             (limit, limit, limit),
         ).fetchall()
+
+
+class Delta(BaseModel):
+    name: str
+    delta: int
+
+
+class Changes(BaseModel):
+    at: AwareDatetime | None
+    username: str | None
+    action: str | None
+    deltas: list[Delta]
+
+
+@router.get("/warehouses/{wid}/changes", response_model=Changes)
+def changes(wid: str, user: User):
+    """最近一次库存写入的登记人和数量变化（按 item_key 合并箱装与散装前的原名比较）。"""
+    with connect() as db:
+        w = get(db, wid)
+        if w["status"] in ("archived", "deleted"):
+            admin(user)
+        rows = db.execute(
+            """SELECT e.at,e.action,a.username,e.snapshot->'sections' AS sections FROM events e
+               JOIN accounts a ON a.id=e.actor WHERE e.warehouse_id=%s
+               AND e.action IN ('create','snapshot','resync') ORDER BY e.version DESC LIMIT 2""",
+            (wid,),
+        ).fetchall()
+    if not rows:
+        return {"at": None, "username": None, "action": None, "deltas": []}
+
+    def totals(sections):
+        out = {}
+        for section in sections or []:
+            for row in section["rows"]:
+                out[row["name"]] = out.get(row["name"], 0) + row["qty"]
+        return out
+
+    new = totals(rows[0]["sections"])
+    old = totals(rows[1]["sections"]) if len(rows) > 1 else {}
+    deltas = [
+        {"name": name, "delta": new.get(name, 0) - old.get(name, 0)}
+        for name in dict.fromkeys([*new, *old])
+        if new.get(name, 0) != old.get(name, 0)
+    ]
+    deltas.sort(key=lambda d: -abs(d["delta"]))
+    return {**{k: rows[0][k] for k in ("at", "username", "action")}, "deltas": deltas}

@@ -320,7 +320,6 @@ def test_member_location_limits(member):
     assert member.put(I + "/locations/" + created["location_id"], json=edit).status_code == 403
     attrs = {"version": 1, "name": "x", "access": "Reserve", "location_id": created["location_id"]}
     assert member.patch(W + "/" + created["id"], json=attrs).status_code == 403
-    assert member.get(I + "/events").status_code == 403
     note = I + "/map-notes/Deadlands"
     assert member.put(note, json={"version": 1, "note": "x"}).status_code == 409
     saved = member.put(note, json={"version": 0, "note": "front"}).json()
@@ -407,3 +406,23 @@ def test_notice_feedback_presence(admin):
     online = admin.post("/api/v1/presence").json()
     assert [o["game_name"] for o in online] == ["Tester"]
     assert admin.post("/api/v1/presence").json()[0]["since"] == online[0]["since"]
+
+
+def test_changes(member):
+    path = create(member)
+    first = member.get(path + "/changes").json()
+    assert (first["action"], first["username"]) == ("create", "testuser")
+    assert first["deltas"] == [{"name": "sample", "delta": 4}]
+    member.put(path + "/snapshot", json=snapshot(qty=1))
+    assert member.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": -3}]
+
+
+def test_rename_events_and_export(member):
+    assert member.patch(A + "/me", json={"game_name": "Renamed"}).json()["game_name"] == "Renamed"
+    create(member)
+    assert member.get(I + "/events").json()[0]["action"] == "create"
+    assert member.get(I + "/export").status_code == 403
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='admin'")
+    dump = member.get(I + "/export").json()
+    assert len(dump["warehouses"]) == 1 and "pwd_hash" not in json.dumps(dump)

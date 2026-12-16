@@ -11,7 +11,7 @@ export const onlineList=()=>state.online?.length?state.online.map(o=>`<div class
 
 export async function overview(show,navigate){
   const [notice,list,stock,recent]=await Promise.all([api('/notice'),api('/inventory/warehouses'),api('/inventory/stock'),
-    admin()?api('/inventory/events?limit=6'):Promise.resolve([]),loadItems().catch(()=>{})])
+    api('/inventory/events?limit=6').catch(()=>[]),loadItems().catch(()=>{})])
   const open=list.filter(w=>w.status==='active'||w.status==='paused')
   const sum=pred=>stock.filter(pred).reduce((s,r)=>s+r.qty,0)
   const kpis=[
@@ -27,7 +27,7 @@ export async function overview(show,navigate){
       ${fresh.map(w=>`<button class="list-row hit" data-id="${esc(w.id)}"><strong>${esc(w.name)}</strong><small>${esc(w.region+' / '+w.town)}</small>
         ${tierBadge(w.tier)}<small>${time(w.observed_at)}</small><span>›</span></button>`).join('')||empty('暂无仓库')}</section>
       <section class="panel"><div class="bar"><h2>在线成员</h2><small id="online-count">${state.online?.length||0} 人</small></div><div id="online">${onlineList()}</div></section></div>
-    ${admin()?`<section class="panel"><div class="bar"><h2>最近操作</h2><button class="link" id="log">全部记录 ›</button></div>
+    ${recent.length||admin()?`<section class="panel"><div class="bar"><h2>最近操作</h2>${admin()?'<button class="link" id="log">全部记录 ›</button>':''}</div>
       ${recent.map(e=>`<div class="row"><span>${e.kind==='location'?'地点':'仓库'} · ${esc(labels[e.action]||e.action)}　${esc(e.target)}</span><small>${esc(e.username)} · ${time(e.at)}</small></div>`).join('')||'<p class="row muted">暂无操作</p>'}</section>`:''}`))return
   $('#all').onclick=()=>navigate('list')
   bindRows(navigate)

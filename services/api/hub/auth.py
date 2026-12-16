@@ -113,6 +113,27 @@ def me(user: User):
     return user
 
 
+class NameChange(BaseModel):
+    game_name: str = Field(min_length=2, max_length=20)
+
+
+@router.patch("/me", response_model=Profile)
+def rename(body: NameChange, user: User):
+    """修改自己的游戏名称。成员绑定不变，管理员核实后另行调整。"""
+    name = body.game_name.strip()
+    if len(name) < 2:
+        raise HTTPException(422, "invalid_registration")
+    with connect() as db:
+        db.execute("UPDATE accounts SET game_name=%s WHERE id=%s", (name, user["id"]))
+        db.execute(
+            "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,'rename')",
+            (user["id"], user["id"]),
+        )
+        return db.execute(
+            "SELECT username,role,game_name,member_id FROM accounts WHERE id=%s", (user["id"],)
+        ).fetchone()
+
+
 @router.post("/register", status_code=201, response_model=Profile, dependencies=[Depends(throttle)])
 def register(body: Registration):
     password = body.password.get_secret_value().encode()

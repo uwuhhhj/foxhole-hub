@@ -309,6 +309,59 @@
         "title": "Change",
         "type": "object"
       },
+      "Changes": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "deltas": {
+            "items": {
+              "$ref": "#/components/schemas/Delta"
+            },
+            "title": "Deltas",
+            "type": "array"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "at",
+          "username",
+          "action",
+          "deltas"
+        ],
+        "title": "Changes",
+        "type": "object"
+      },
       "Create": {
         "additionalProperties": false,
         "properties": {
@@ -417,6 +470,24 @@
           "password"
         ],
         "title": "Credentials",
+        "type": "object"
+      },
+      "Delta": {
+        "properties": {
+          "delta": {
+            "title": "Delta",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "delta"
+        ],
+        "title": "Delta",
         "type": "object"
       },
       "Detail": {
@@ -986,6 +1057,21 @@
           "name"
         ],
         "title": "Member",
+        "type": "object"
+      },
+      "NameChange": {
+        "properties": {
+          "game_name": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Game Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_name"
+        ],
+        "title": "NameChange",
         "type": "object"
       },
       "Need": {
@@ -2067,6 +2153,51 @@
         "tags": [
           "auth"
         ]
+      },
+      "patch": {
+        "description": "修改自己的游戏名称。成员绑定不变，管理员核实后另行调整。",
+        "operationId": "rename_api_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rename",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/v1/auth/password": {
@@ -2347,7 +2478,7 @@
     },
     "/api/v1/inventory/events": {
       "get": {
-        "description": "全站最近的仓库与地点操作，新的在前。",
+        "description": "全站最近的仓库与地点操作，新的在前。所有成员可见，与旧站操作记录一致。",
         "operationId": "events_api_v1_inventory_events_get",
         "parameters": [
           {
@@ -2397,6 +2528,35 @@
         "summary": "Events",
         "tags": [
           "inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/export": {
+      "get": {
+        "description": "管理员整库业务备份（JSON）。不含账号凭据与会话；恢复请使用数据库备份。",
+        "operationId": "export_api_v1_inventory_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Api V1 Inventory Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "logistics"
         ]
       }
     },
@@ -3453,6 +3613,54 @@
           }
         ],
         "summary": "Change",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/warehouses/{wid}/changes": {
+      "get": {
+        "description": "最近一次库存写入的登记人和数量变化（按 item_key 合并箱装与散装前的原名比较）。",
+        "operationId": "changes_api_v1_inventory_warehouses__wid__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wid",
+            "required": true,
+            "schema": {
+              "title": "Wid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Changes",
         "tags": [
           "inventory"
         ]

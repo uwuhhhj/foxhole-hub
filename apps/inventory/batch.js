@@ -1,6 +1,7 @@
 import {$, api, admin, modal, dialog, notify, esc, path, warehouse, types, foot} from './ui.js'
 import {clockField} from './paste.js'
 import {tierField} from './locations.js'
+import {prepare, check, report} from './validate.js'
 
 const errorText={admin_required:'公仓或暂停仓库仅限管理员写入',warehouse_inactive:'仓库已归档或删除，需管理员先恢复',
   access_mismatch:'表头为公仓，目标仓库不是公仓',missing_header:'缺少游戏表头',ambiguous_rows:'同名行无法唯一匹配，请单仓导入核对',
@@ -13,17 +14,20 @@ function card(item,i){
   if(item.error)return `<section class="panel batch failed"><div class="bar"><div>${name}</div><span class="badge deleted">跳过</span></div>
     <div class="row error">${esc(reason(item.error))}</div></section>`
   const zero=!p.sections.some(s=>s.rows.some(r=>r.qty>0))
+  item.issues=check(p.sections,item.access)
+  const blocked=item.issues.problems.length&&!admin()
   const kind=!item.warehouse_id?'新建仓库':item.status==='paused'?'重新同步':'更新 v'+item.version
-  return `<section class="panel batch" data-index="${i}"><div class="bar"><label class="check"><input type="checkbox" name="pick" value="${i}" checked>
+  return `<section class="panel batch" data-index="${i}"><div class="bar"><label class="check"><input type="checkbox" name="pick" value="${i}" ${blocked?'disabled':'checked'}>
     <span>${name}</span></label><div class="group"><small>${types[item.access]||esc(item.access)}</small><span class="badge ${item.warehouse_id?'active':'paused'}">${kind}</span></div></div>
     <div class="row"><small>读入 ${p.supplied} 行 · 变更 ${p.changed} · 新增 ${p.added} · 保留 ${p.retained}</small></div>
     <div class="row grid">${clockField(h.local_time||'').replace('name="clock"',`name="clock-${i}"`)}
     ${!item.warehouse_id&&admin()?tierField().replace('name="tier"',`name="tier-${i}"`):''}</div>
+    ${report(item.issues,esc,admin(),'override-'+i)?`<div class="row">${report(item.issues,esc,admin(),'override-'+i)}</div>`:''}
     ${zero?`<div class="row"><label class="check warn"><input type="checkbox" name="zero-${i}">确认整仓库存为零</label></div>`:''}
     <p class="row error" role="alert" id="result-${i}"></p></section>`
 }
 
-export function batchImport(navigate){
+export function batchImport(navigate,text=''){
   modal('批量导入',`<form>
     <label>库存文本
       <textarea name="text" spellcheck="false" required rows="7" maxlength="1000000" placeholder="粘贴多个仓库的游戏文本，每个仓库以带坐标的表头开始"></textarea></label>
@@ -45,6 +49,7 @@ export function batchImport(navigate){
           if(!clock)throw Error('请填写采集时间。')
           const zero=!item.preview.sections.some(s=>s.rows.some(r=>r.qty>0))
           if(zero&&!values['zero-'+i])throw Error('整仓为零，请先勾选确认。')
+          if(item.issues?.problems.length&&!values['override-'+i])throw Error('有未通过校验的行，请核对后勾选「仍然导入」。')
           const body={observed_at:new Date(clock).toISOString(),sections:item.preview.sections,complete:true,
             confirm_empty:zero}
           const saved=item.warehouse_id
@@ -80,6 +85,10 @@ export function batchImport(navigate){
   }
   reset()
   fields.text.oninput=reset
+  if(text){
+    fields.text.value=text
+    setTimeout(()=>$('#parse')?.click())
+  }
   $('#open-file').onclick=()=>$('#file').click()
   $('#file').onchange=async e=>{
     const file=e.target.files[0]
@@ -95,7 +104,7 @@ export function batchImport(navigate){
     const text=fields.text.value
     button.disabled=true
     try{
-      const data=await api('/inventory/parse/batch','POST',{text})
+      const [data]=await Promise.all([api('/inventory/parse/batch','POST',{text}),prepare().catch(()=>{})])
       if(!form.isConnected||fields.text.value!==text)return
       const usable=data.filter(x=>!x.error).length
       review.innerHTML=`<div class="bar plain"><strong>识别 ${data.length} 个仓库</strong><small>可提交 ${usable} · 跳过 ${data.length-usable}</small></div>

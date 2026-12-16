@@ -8,6 +8,8 @@ import {vehicles} from './vehicles.js'
 import {calculator} from './calculator.js'
 import {checks} from './checks.js'
 import {feedback} from './feedback.js'
+import {importStock} from './paste.js'
+import {batchImport} from './batch.js'
 
 let registering=false
 const form=$('#login'), fields=form.elements
@@ -63,7 +65,14 @@ function profile() {
   if(!mayLeave())return
   const me=state.user
   modal('个人账号',`<div class="info">${esc(me.username)} · ${roles[me.role]}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
-    <div class="footer"><button id="logout">退出登录</button><button id="password">修改密码</button></div>`)
+    <div class="footer"><button id="logout">退出登录</button><button id="rename">修改游戏名</button><button id="password">修改密码</button></div>`)
+  $('#rename').onclick=()=>modal('修改游戏名',`<form><label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(me.game_name)}"></label>
+    <p class="sub">名称会显示在操作记录和在线成员中。成员绑定不变。</p>${foot('保存')}</form>`,async({game_name})=>{
+      state.user=await api('/auth/me','PATCH',{game_name})
+      $('#profile').textContent=state.user.game_name+' · '+roles[state.user.role]
+      dialog.close()
+      notify('游戏名已更新。')
+    })
   $('#logout').onclick=async()=>{
     try{await api('/auth/logout','POST')}catch(e){notify(e.message)}finally{signedOut()}
   }
@@ -119,7 +128,7 @@ async function accounts(show) {
 async function archive(show){
   const [{logs,series},recent]=await Promise.all([api('/inventory/archive'),api('/inventory/events?limit=500')])
   const lines=Object.values(series).sort((a,b)=>a.n.localeCompare(b.n,'zh'))
-  if(!show(title('ARCHIVE','操作记录','新版的仓库与地点操作，以及旧站迁移的只读档案。')+
+  if(!show(title('ARCHIVE','操作记录','新版的仓库与地点操作，以及旧站迁移的只读档案。','<button id="backup">导出 JSON 备份</button>')+
     `<div class="tools"><select aria-label="档案类型" id="kind"><option value="recent">新版操作（${recent.length}）</option>
       <option value="log">旧站日志（${logs.length}）</option>
       <option value="series">物品历史（${lines.length}）</option></select>
@@ -141,6 +150,17 @@ async function archive(show){
     ).join('')||empty('没有匹配的历史记录')
   }
   $('#filter').oninput=$('#kind').onchange=render
+  $('#backup').onclick=async e=>{
+    e.currentTarget.disabled=true
+    try{
+      const data=await api('/inventory/export')
+      const {stamp}=await import('./export.js')
+      const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}))
+      const a=Object.assign(document.createElement('a'),{href:url,download:`业务备份-${stamp()}.json`})
+      document.body.append(a);a.click();a.remove()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+    }catch(err){notify(err.message)}finally{e.target.disabled=false}
+  }
   $('#records').onclick=e=>{
     const id=e.target.closest('[data-open]')?.dataset.open
     if(id)navigate('detail',id)
@@ -150,7 +170,7 @@ async function archive(show){
 const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
 let request=0
-function navigate(name,id){
+function navigate(name,id,quiet=false){
   if(!mayLeave())return
   state.editing=false
   state.page=name
@@ -161,8 +181,10 @@ function navigate(name,id){
     return true
   }
   document.querySelectorAll('nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===(name==='detail'?'list':name)))
-  window.scrollTo(0,0)
-  show(empty('读取中…'))
+  if(!quiet){
+    window.scrollTo(0,0)
+    show(empty('读取中…'))
+  }
   const render={overview,list:warehouses,detail,summary,vehicles,checks,calculator,feedback,archive,accounts}[name]
   ready.then(()=>render(show,navigate,id)).catch(e=>{
     if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
@@ -187,6 +209,7 @@ async function beat(){
   if(!document.hidden){
     try{
       state.online=await api('/presence','POST')
+      refresh()
       if($('#online')){
         $('#online').innerHTML=onlineList()
         $('#online-count').textContent=state.online.length+' 人'
@@ -195,6 +218,26 @@ async function beat(){
   }
   beating=setTimeout(beat,30000)
 }
+// 静默刷新：只在列表类页面、无弹窗、无编辑、筛选为默认且停在页面顶部时重新读取，避免打断操作。
+function refresh(){
+  if(!['overview','list','summary','vehicles'].includes(state.page)||dialog.open||state.editing||window.scrollY>80)return
+  if(document.activeElement?.closest?.('#page input,#page select,#page textarea'))return
+  if([...page.querySelectorAll('input[type=search]')].some(i=>i.value)||[...page.querySelectorAll('select')].some(s=>s.selectedIndex>0))return
+  navigate(state.page,undefined,true)
+}
+
+// 在页面任意空白处粘贴游戏库存文本即可导入：多个表头走批量导入，单个表头自动匹配已有仓库。
+const HEADER=/X:\s*-?[\d.]+\s+Y:\s*-?[\d.]+/gi
+document.addEventListener('paste',e=>{
+  if(!state.user||dialog.open||e.target.closest?.('input,textarea,select,[contenteditable]'))return
+  const text=e.clipboardData?.getData('text')||''
+  const count=(text.match(HEADER)||[]).length
+  if(!count)return
+  e.preventDefault()
+  if(!mayLeave())return
+  if(count>1)batchImport(navigate,text)
+  else importStock(null,navigate,text)
+})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)beat()})
 $('#profile').onclick=profile
 document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))

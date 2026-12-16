@@ -8,18 +8,8 @@ permissions:
   contents: read
 jobs:
   postgres:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ephemeral-test-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 3s --health-timeout 3s --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:ephemeral-test-only@127.0.0.1:5432/postgres
     steps:
@@ -29,6 +19,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
+      - name: 启动运行器本机的 PostgreSQL 16
+        run: |
+          sudo pg_ctlcluster 16 main start
+          sudo -u postgres psql -p 5432 -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'ephemeral-test-only'"
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres
       - run: python -m pip install -r requirements.txt
       - run: python -m ruff check services tests database scripts migration deploy
       - run: python -m pytest -q
@@ -53,8 +48,15 @@ jobs:
         run: |
           set -euo pipefail
           for service in api web; do
+            file="deploy/$service.Dockerfile"
+            base=$(awk '/^FROM / {print $2; exit}' "$file")
+            # 备用源仅替换仓库前缀，保留 Dockerfile 固定的镜像摘要。
+            if ! docker pull --platform linux/amd64 "$base"; then
+              sed 's|^FROM |FROM public.ecr.aws/docker/library/|' "$file" > "$RUNNER_TEMP/$service.Dockerfile"
+              file="$RUNNER_TEMP/$service.Dockerfile"
+            fi
             docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              -f "deploy/$service.Dockerfile" -t "foxhole-hub-$service:$GITHUB_SHA" .
+              -f "$file" -t "foxhole-hub-$service:$GITHUB_SHA" .
           done
           docker run --rm --read-only --cap-drop ALL --network none "foxhole-hub-api:$GITHUB_SHA" \
             python -c 'from hub.main import app; assert app.openapi()["paths"]["/api/health"]'

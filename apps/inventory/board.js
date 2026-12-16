@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc} from './ui.js'
 import {load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
+  loading,CAPACITY,orders,notice,frontline,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
 import {openMap} from './map.js'
 import {batchImport} from './batch.js'
 import {showTrend} from './trends.js'

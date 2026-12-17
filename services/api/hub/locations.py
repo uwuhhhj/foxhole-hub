@@ -8,6 +8,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from .auth import User, admin
 from .db import connect
 from .inventory import Input, Text, Tier
+from .regions import canonical, match_location
 
 router = APIRouter(prefix="/inventory", tags=["locations"])
 
@@ -90,9 +91,11 @@ def edit(lid: str, body: LocationChange, user: User):
     admin(user)
     try:
         with connect() as db:
+            if match_location(db, body.region, body.town, body.structure, lock=True, exclude=lid):
+                raise HTTPException(409, "location_identity_reserved")
             row = fetch(db, lid, True)
             check(row, body.version)
-            values = (body.region, body.town, body.structure, body.tier)
+            values = (canonical(body.region), body.town, body.structure, body.tier)
             if (row["region"], row["town"], row["structure"], row["tier"]) == values:
                 return row
             db.execute(

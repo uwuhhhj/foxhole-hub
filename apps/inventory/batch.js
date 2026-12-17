@@ -4,7 +4,7 @@ import {tierField} from './locations.js'
 import {prepare, check, report} from './validate.js'
 
 const errorText={admin_required:'新建仓库、更新公仓或暂停仓库仅限管理员',warehouse_inactive:'仓库已归档，需管理员先恢复',
-  access_mismatch:'表头为公仓，目标仓库不是公仓',missing_header:'缺少游戏表头',outdated_sync_template:'请更新同步工具后重新读取存档。',ambiguous_fort_parts:'旧“建筑部件”对应两种物品，请核对并清零旧行后用新版工具导入。',ambiguous_rows:'同名行无法唯一匹配，请单仓导入核对',
+  access_mismatch:'表头为公仓，目标仓库不是公仓',missing_header:'缺少游戏表头',outdated_sync_template:'请更新同步工具后重新读取存档。',ambiguous_location:'地区别名匹配多个地点，请管理员核对。',ambiguous_fort_parts:'旧“建筑部件”对应两种物品，请核对并清零旧行后用新版工具导入。',ambiguous_rows:'同名行无法唯一匹配，请单仓导入核对',
   invalid_header:'表头无法识别',invalid_header_time:'表头时间有误',no_rows:'没有物品行',inventory_too_large:'超出行数限制'}
 const reason=code=>code?.startsWith?.('invalid_row:')?`第 ${code.split(':')[1]} 行格式有误`:errorText[code]||code
 

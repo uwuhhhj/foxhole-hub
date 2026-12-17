@@ -11,6 +11,7 @@ datas = [
     (str(sync / name), "game-data/sync")
     for name in ("item_map.json", "map_towns.json", "game_template.json")
 ]
+datas.append((str(sync.parent / "regions.json"), "game-data"))
 binaries = []
 hiddenimports = ["fs_sav", "truststore"]
 for package in ("fs_sav",):

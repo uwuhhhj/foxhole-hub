@@ -64,4 +64,4 @@ Construction Parts（FortConstructionPart）和 Structure Parts（FortStructureP
 
 升级前备份数据库并核对 `SELECT id, location_id, name FROM warehouses WHERE status='deleted'` 的结果。升级会永久移除这些仓库，保留 events 原有编号和快照。降级不会重建仓库，恢复数据需要升级前的备份。归档仍能恢复。历史导入中明确标记删除的条目只留在 legacy_imports。
 
-先暂停写入和桌面同步，升级数据库，执行 scripts/grants.py 刷新应用角色的删除权限和迁移基线读取权限，再同步更新 API 和网页。仅管理员能建仓。旧网页无法正确转换 GMT+1 表头，更新后请刷新页面。不要批量平移既有采集时间，存档和手工输入的时间可能已经正确。
+先暂停写入和桌面同步，升级数据库，执行 scripts/grants.py 刷新应用角色的删除权限和迁移基线读取权限，再同步更新 API 和网页。仅管理员能建仓。游戏无时区表头和同步工具带 Z 的时间统一按 UTC 处理。更新后请刷新页面并升级桌面工具，停止使用旧版本生成的时间。不要批量平移既有采集时间，存档和手工输入的时间可能已经正确。

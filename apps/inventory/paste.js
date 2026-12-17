@@ -1,4 +1,6 @@
 import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
+import {createRegionNormalizer} from '/game/normalize.js'
+import {loadJson} from './game.js'
 import {tierField} from './locations.js'
 import {prepare, check, report} from './validate.js'
 
@@ -115,8 +117,11 @@ export function importStock(w,navigate,text=''){
         if(!w){
           // 表头对应已有仓库时改为向该仓库导入，避免重复新建。
           const same=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase()
-          const existing=(await api(path)).find(x=>(x.status==='active'||x.status==='paused')&&
-            ['region','town','structure','name'].every(k=>same(x[k],h[k])))
+          const {canonRegion}=createRegionNormalizer(await loadJson('regions.json'))
+          const matches=(await api(path)).filter(x=>(x.status==='active'||x.status==='paused')&&
+            same(canonRegion(x.region),canonRegion(h.region))&&['town','structure','name'].every(k=>same(x[k],h[k])))
+          if(matches.length>1)throw Error('存在多个匹配的仓库，请管理员核对地点。')
+          const [existing]=matches
           if(existing){
             dialog.close()
             notify('表头对应已有仓库「'+existing.name+'」，已切换为向该仓库导入。')

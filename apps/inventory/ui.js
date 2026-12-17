@@ -56,7 +56,7 @@ const errors = {
   confirm_zero_inventory:'清空整仓需要确认。',invalid_transition:'仓库状态已改变，请重新读取。',
   invalid_header:'无法识别表头，请检查地区、城镇和设施。',invalid_header_time:'请检查表头中的采集时间。',
   one_warehouse_at_a_time:'请每次粘贴一个仓库。',no_rows:'未识别到物品行。',
-  outdated_sync_template:'请更新同步工具后重新读取存档。',ambiguous_fort_parts:'旧“建筑部件”对应两种物品，请核对并清零旧行后用新版工具导入。',ambiguous_rows:'同名行无法唯一匹配，请粘贴完整分组，或直接编辑库存数量。',
+  outdated_sync_template:'请更新同步工具后重新读取存档。',ambiguous_location:'地区别名匹配多个地点，请管理员核对。',ambiguous_fort_parts:'旧“建筑部件”对应两种物品，请核对并清零旧行后用新版工具导入。',ambiguous_rows:'同名行无法唯一匹配，请粘贴完整分组，或直接编辑库存数量。',
   access_mismatch:'公仓数据不能写入此仓库。',inventory_too_large:'库存超出分组或行数限制。',
   location_missing:'没有找到地点，请刷新后重试。',location_in_use:'地点下仍有仓库记录，请先把仓库移到其他地点。',
   location_identity_reserved:'已有相同地区、城镇和设施的地点。',invalid_region:'请检查地图名称。',

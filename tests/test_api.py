@@ -424,6 +424,34 @@ def test_member_location_limits(member):
     assert member.get(I + "/map-notes").json() == []
 
 
+def test_known_regions_and_legacy_alias(admin):
+    from hub.regions import DATA, canonical
+
+    for hex_id, display in DATA["names"].items():
+        assert (
+            canonical(hex_id)
+            == canonical(display)
+            == canonical(hex_id.removesuffix("Hex"))
+            == display
+        )
+    body = {**data, "region": "Clahstra", "town": "Sample"}
+    created = admin.post(W, json=body).json()
+    assert created["region"] == "The Clahstra"
+    with connect() as db:
+        db.execute("UPDATE locations SET region='Clahstra'")
+    for region in ("Clahstra", "ClahstraHex", "The Clahstra"):
+        text = f"{region} - Sample - port - Depot - Reserve - X: 0.3 Y: 0.4\nsample,1\nsample,2"
+        [result] = admin.post(I + "/parse/batch", json={"text": text}).json()
+        assert result["warehouse_id"] == created["id"] and not result["error"]
+        assert admin.post(W, json={**body, "region": region}).status_code == 409
+    with connect() as db:
+        db.execute(
+            "INSERT INTO locations(id,region,town,structure) VALUES('dup','The Clahstra','Sample','port')"
+        )
+    [bad] = admin.post(I + "/parse/batch", json={"text": text}).json()
+    assert bad["error"] == "ambiguous_location"
+
+
 def test_batch_parse(member):
     create(member)
     text = (
@@ -436,7 +464,7 @@ def test_batch_parse(member):
     assert (first["version"], first["error"], first["preview"]["changed"]) == (1, None, 2)
     assert first["preview"]["header"]["local_time"] == "2026-01-02T00:00:00"
     assert fresh["error"] == "admin_required" and fresh["preview"] is None
-    assert first["preview"]["header"]["observed_at"] == "2026-01-02T00:00:00+01:00"
+    assert first["preview"]["header"]["observed_at"] == "2026-01-02T00:00:00Z"
     assert public["error"] == "admin_required" and broken["error"] == "invalid_row:10"
     [only] = member.post(I + "/parse/batch", json={"text": "a,1"}).json()
     assert only["error"] == "missing_header"

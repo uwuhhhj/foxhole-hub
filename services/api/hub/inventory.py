@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 from .auth import DeviceUser, User, admin
 from .db import connect
+from .regions import canonical, match_location
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
@@ -216,20 +217,13 @@ def create(body: Create, user: DeviceUser):
     sections = validate(body)
     try:
         with connect() as db:
-            args = (body.region, body.town, body.structure)
-            # 已有地点保留原标签。
-            db.execute(
-                """INSERT INTO locations(id,region,town,structure,tier) VALUES(%s,%s,%s,%s,%s)
-                   ON CONFLICT DO NOTHING""",
-                (str(uuid4()), *args, body.tier),
-            )
-            loc = db.execute(
-                """SELECT id FROM locations WHERE lower(region)=lower(%s) AND lower(town)=lower(%s)
-                   AND lower(structure)=lower(%s) FOR UPDATE""",
-                args,
-            ).fetchone()
+            loc = match_location(db, body.region, body.town, body.structure, lock=True)
             if not loc:
-                raise HTTPException(409, "location_missing")
+                loc = db.execute(
+                    """INSERT INTO locations(id,region,town,structure,tier)
+                       VALUES(%s,%s,%s,%s,%s) RETURNING id""",
+                    (str(uuid4()), canonical(body.region), body.town, body.structure, body.tier),
+                ).fetchone()
             place(db, loc["id"], body.position)
             wid = str(uuid4())
             db.execute(

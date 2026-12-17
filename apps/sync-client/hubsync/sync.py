@@ -41,6 +41,7 @@ class Report:
 
 
 ERRORS = {
+    "ambiguous_location": "同一地点存在多条记录，已停止写入，请管理员核对",
     "admin_required": "需要管理员权限",
     "warehouse_inactive": "仓库已归档或删除",
     "access_mismatch": "权限与站点记录不一致",
@@ -118,15 +119,38 @@ class Syncer:
                 report.add(label, "skipped", "整仓为零或游戏尚未写入数据，未上传")
                 continue
             key, sig = text.pile_key(sp), text.signature(sp)
-            last = self.state.get(key)
-            if not force and (last.get("sig") if isinstance(last, dict) else last) == sig:
-                report.add(label, "unchanged")
-                continue
             jobs.append({"sp": sp, "label": label, "key": key, "sig": sig, "when": when})
         for i in range(0, len(jobs), BATCH):
             chunk = jobs[i : i + BATCH]
             items = self._parse(chunk)
             for job, item in zip(chunk, items, strict=True):
+                last = self.state.get(job["key"])
+                # Even an unchanged save must be matched against the current server.
+                if (
+                    not force
+                    and not item.get("error")
+                    and item.get("warehouse_id")
+                    and isinstance(last, dict)
+                    and last.get("sig") == job["sig"]
+                    and last.get("id") == item["warehouse_id"]
+                    and last.get("version") == item["version"]
+                ):
+                    report.add(
+                        job["label"], "unchanged", f"已核对站点 v{item['version']}，存档未变"
+                    )
+                    continue
+                if (
+                    item.get("warehouse_id")
+                    and isinstance(last, dict)
+                    and last.get("id")
+                    and last["id"] != item["warehouse_id"]
+                    and last.get("sig") == job["sig"]
+                    and not force
+                ):
+                    report.add(
+                        job["label"], "failed", "同名仓库编号已变化，请核对后再手动同步选中仓库"
+                    )
+                    continue
                 self._one(job, item, report)
         return report
 
@@ -170,7 +194,7 @@ class Syncer:
             if not item.get("warehouse_id"):
                 header = item["header"]
                 if not self.confirm_create or not self.confirm_create(header):
-                    report.add(label, "skipped", "未确认新建仓库，已跳过")
+                    report.add(label, "skipped", "站点未找到此仓库，未确认新建")
                     return
                 body = {k: header[k] for k in ("region", "town", "structure", "name")}
                 body |= snap | {"access": item.get("access") or header.get("access") or "Private"}
@@ -193,12 +217,7 @@ class Syncer:
             raise
         except ApiError as e:
             if e.status == 409 and e.detail == "stale_snapshot":
-                # 站点已有更新的数据，记下指纹避免反复上传。
-                previous = self.state.get(job["key"])
-                self.state[job["key"]] = {
-                    **(previous if isinstance(previous, dict) else {}),
-                    "sig": job["sig"],
-                }
+                # 保留最后成功写入的指纹，不把旧快照记成成功。
                 report.add(label, "unchanged", describe(e.detail))
                 return
             if e.status == 409 and e.detail == "version_conflict" and not retried:

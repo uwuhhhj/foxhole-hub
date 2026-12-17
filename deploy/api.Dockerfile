@@ -7,7 +7,7 @@ COPY alembic.ini LICENSE ./
 COPY database/ database/
 COPY services/api/hub/ services/api/hub/
 COPY migration/legacy.py migration/
-COPY packages/game-data/valid_names.json packages/game-data/
+COPY packages/game-data/valid_names.json packages/game-data/regions.json packages/game-data/
 COPY packages/game-data/sync/game_template.json packages/game-data/sync/
 COPY scripts/grants.py scripts/init_admin.py scripts/
 USER 10001:10001

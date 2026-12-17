@@ -1,6 +1,6 @@
 """同步客户端纯逻辑测试。使用虚构仓库，不需要真实存档或账号。"""
 
-from datetime import UTC, timedelta, timezone
+from datetime import UTC
 
 import pytest
 from hub.imports import parse_segment, segments
@@ -32,7 +32,7 @@ def pile(name="Alpha", reserve=True, items=None, timestamp=TIME, **extra):
 
 
 def parsed(sp):
-    [part] = segments(text.game_text(sp, UTC))
+    [part] = segments(text.game_text(sp))
     return parse_segment(part)
 
 
@@ -47,7 +47,7 @@ def test_template_and_mapping_load():
 def test_game_text_round_trips_through_server_parser():
     header, groups = parsed(pile())
     assert (header.region, header.structure, header.name, header.access) == (
-        "DeadLands",
+        "Deadlands",
         "海港",
         "Alpha",
         "Reserve",
@@ -98,8 +98,8 @@ def test_public_pile_header_and_time():
     assert text.is_public(sp) and header.access == "Public" and header.name == "海港"
     assert text.observed_at(sp) == text.observed_at(pile()).astimezone(UTC)
     assert text.observed_at(pile(timestamp=None)) is None
-    shifted = text.header(sp, timezone(timedelta(hours=8)))
-    assert shifted.endswith(",2026.01.02-11.04.05")
+    assert text.header(sp).endswith(",2026.01.02-03.04.05Z")
+    assert header.observed_at == text.observed_at(sp)
 
 
 def test_signature_changes_with_content_and_time():
@@ -144,7 +144,7 @@ class FakeApi:
             error = self.errors.pop(0)
             if error:
                 raise error
-        return {}
+        return {"id": "w1" if method == "PUT" else "w2", "version": body.get("version", 0) + 1}
 
 
 def writes(api):
@@ -169,6 +169,20 @@ def test_admin_decides_per_warehouse():
     assert prompts == ["Alpha", "Beta"]
     assert report.count("skipped") == report.count("created") == 1
     assert writes(api) == [("POST", "/inventory/warehouses")]
+
+
+def test_deleted_after_cached_sync_rechecks_site():
+    sp = pile(hex="ClahstraHex")
+    assert text.identity(sp)["region"] == "The Clahstra"
+    assert text.identity(pile(hex="AllodsBightHex"))["region"] == "Allod's Bight"
+    assert text.nearest_town("MissingHex", 0.2, 0.4) is None
+    state = {text.pile_key(sp): {"sig": text.signature(sp), "version": 1, "id": "deleted"}}
+    api = FakeApi("admin")
+    prompts = []
+    report = Syncer(api, state, confirm_create=lambda h: prompts.append(h)).run([sp])
+    assert len(prompts) == 1 and report.count("skipped") == 1 and not writes(api)
+    assert Syncer(api, state, confirm_create=lambda h: True).run([sp]).count("created") == 1
+    assert len(writes(api)) == 1
 
 
 def test_member_cannot_create():
@@ -204,7 +218,12 @@ def test_sync_creates_updates_and_skips():
     assert created["observed_at"] == TIME and "confirm_empty" not in created
     assert path == "/inventory/warehouses/w1/snapshot" and snap["version"] == 4
     assert len(state) == 2
-    again = FakeApi()
+    again = FakeApi(
+        items={
+            "Beta": {"warehouse_id": "w1", "version": 5},
+            "Alpha": {"warehouse_id": "w2", "version": 1},
+        }
+    )
     assert Syncer(again, state).run(piles[:2]).count("unchanged") == 2
     assert writes(again) == []
 
@@ -252,7 +271,7 @@ def test_conflict_reparses_once_then_reports():
     assert (
         Syncer(stale, state, confirm_create=lambda header: True).run([pile()]).results[0].status
         == "unchanged"
-        and state
+        and not state
     )
 
 

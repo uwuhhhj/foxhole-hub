@@ -3,7 +3,7 @@
 import json
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from .auth import DeviceUser, admin
 from .db import connect
 from .inventory import Input, Position, Section, get, version
+from .regions import canonical, match_location
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 LABELS = {"Private": "私有", "Reserve": "储备", "Public": "公共"}
@@ -67,19 +68,19 @@ def parse_header(line, match):
         raise HTTPException(422, "invalid_header")
     clock = line[match.end() :].strip().removeprefix(",").strip()
     try:
-        local = datetime.strptime(clock, "%Y.%m.%d-%H.%M.%S").isoformat() if clock else None
+        observed = (
+            datetime.strptime(clock.removesuffix("Z"), "%Y.%m.%d-%H.%M.%S") if clock else None
+        )
     except ValueError:
         raise HTTPException(422, "invalid_header_time") from None
     return Header(
-        region=parts[0],
+        region=canonical(parts[0]),
         town=parts[1],
         structure=parts[2],
         name=" - ".join(parts[3:]) or parts[2],
         access=access,
-        local_time=local,
-        observed_at=datetime.fromisoformat(local).replace(tzinfo=timezone(timedelta(hours=1)))
-        if local
-        else None,
+        local_time=observed.isoformat() if observed else None,
+        observed_at=observed.replace(tzinfo=UTC) if observed else None,
         position=parse_position(match),
     )
 
@@ -125,6 +126,7 @@ def parse_segment(part):
             raise HTTPException(422, "inventory_too_large")
     if not groups:
         raise HTTPException(422, "no_rows")
+    normalize_fort_parts(groups)
     return header, groups
 
 
@@ -161,10 +163,10 @@ def template_names():
         if len(pairs[other]) == 1
     }
 
-    return names_by_key, codes, max(row["seg"] for row in template)
+    return names_by_key, codes, max(row["seg"] for row in template), template
 
 
-TRANSLATIONS, FORMER_EXTRAS, TEMPLATE_GROUPS = template_names()
+TRANSLATIONS, FORMER_EXTRAS, TEMPLATE_GROUPS, TEMPLATE = template_names()
 
 
 def row_key(name):
@@ -172,6 +174,29 @@ def row_key(name):
     if key in FORMER_EXTRAS:
         key = FORMER_EXTRAS[key][1]
     return TRANSLATIONS.get(key, key)
+
+
+def normalize_fort_parts(groups):
+    """Resolve the two identical Chinese labels only in a fully verified game layout."""
+    if len(groups) < TEMPLATE_GROUPS or sum(map(len, groups[:TEMPLATE_GROUPS])) != len(TEMPLATE):
+        return
+    fixes = []
+    flat = ((j, r) for j, g in enumerate(groups[:TEMPLATE_GROUPS], 1) for r in g)
+    for (j, row), entry in zip(flat, TEMPLATE, strict=True):
+        if j != entry["seg"]:
+            return
+        if (
+            entry["code"] in ("FortConstructionPart", "FortStructurePart")
+            and row["name"] == "建筑部件"
+        ):
+            fixes.append((row, entry["name"]))
+        elif row_key(row["name"]) != row_key(
+            entry["name"] + (" (Crate)" if entry["crated"] else "")
+        ):
+            return
+    if len(fixes) == 2:
+        for row, name in fixes:
+            row["name"] = name
 
 
 def reconcile_legacy_codes(groups, sections):
@@ -309,13 +334,16 @@ def batch(body: BatchPaste, user: DeviceUser):
                 item["header"] = header
                 if not header:
                     raise HTTPException(422, "missing_header")
-                w = db.execute(
-                    """SELECT w.id,w.version,w.status,w.access,w.sections FROM warehouses w
-                       JOIN locations l ON l.id=w.location_id
-                       WHERE lower(l.region)=lower(%s) AND lower(l.town)=lower(%s)
-                       AND lower(l.structure)=lower(%s) AND lower(w.name)=lower(%s)""",
-                    (header.region, header.town, header.structure, header.name),
-                ).fetchone()
+                loc = match_location(db, header.region, header.town, header.structure)
+                w = (
+                    db.execute(
+                        """SELECT id,version,status,access,sections FROM warehouses
+                       WHERE location_id=%s AND lower(name)=lower(%s)""",
+                        (loc["id"], header.name),
+                    ).fetchone()
+                    if loc
+                    else None
+                )
                 access = header.access or "Private"
                 sections = []
                 if w:

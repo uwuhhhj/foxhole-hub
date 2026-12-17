@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import sys
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -68,11 +68,16 @@ def towns() -> list:
     return out
 
 
+@cache
+def regions():
+    return json.loads((data_dir() / "regions.json").read_text("utf8"))["names"]
+
+
 def nearest_town(hexname, x, y):
-    """同区域内曼哈顿距离最近的城镇标签；区域对不上时放宽到全图。"""
+    """仅在当前区域查找最近据点，避免借用其他地图的同坐标城镇。"""
     if x is None or y is None:
         return None
-    candidates = [t for t in towns() if t[0] == hexname] or towns()
+    candidates = [t for t in towns() if t[0] == hexname]
     if not candidates:
         return None
     return min(candidates, key=lambda t: abs(t[2] - x) + abs(t[3] - y))[1]
@@ -110,7 +115,7 @@ def access_of(sp) -> str:
 
 def identity(sp) -> dict:
     hexname = sp.get("hex") or ""
-    region = hexname.removesuffix("Hex") if hexname.endswith("Hex") else hexname
+    region = regions().get(hexname, hexname.removesuffix("Hex"))
     coords = sp.get("coords") or {}
     x, y = coords.get("x"), coords.get("y")
     stype = sp.get("type") or ""
@@ -129,16 +134,12 @@ def identity(sp) -> dict:
     }
 
 
-def header(sp, local_tz=None) -> str:
-    """游戏原样表头，附权限段：区域 - 城镇 - 建筑[ - 库存名] - 权限 - X: .. Y: ..,GMT+1 时间。"""
+def header(sp) -> str:
+    """游戏原样表头，附权限段：区域 - 城镇 - 建筑[ - 库存名] - 权限 - X: .. Y: ..,UTC 时间。"""
     ident = identity(sp)
     seg = ident["structure"] + (" - " + ident["name"] if ident["name"] else "")
     when = observed_at(sp)
-    clock = (
-        when.astimezone(local_tz or timezone(timedelta(hours=1))).strftime(",%Y.%m.%d-%H.%M.%S")
-        if when
-        else ""
-    )
+    clock = when.strftime(",%Y.%m.%d-%H.%M.%SZ") if when else ""
     return "{} - {} - {} - {} - X: {} Y: {}{}".format(
         ident["region"],
         ident["town"],
@@ -192,9 +193,9 @@ def body(sp) -> tuple[list[list[tuple[str, int]]], list[str]]:
     return groups, sorted({code for (code, _), _ in extra})
 
 
-def game_text(sp, local_tz=None) -> str:
+def game_text(sp) -> str:
     groups, _ = body(sp)
-    lines = [header(sp, local_tz)]
+    lines = [header(sp)]
     for i, rows in enumerate(groups):
         if i:
             lines.append("")

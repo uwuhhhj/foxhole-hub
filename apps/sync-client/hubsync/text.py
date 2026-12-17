@@ -12,26 +12,6 @@ from functools import cache
 from pathlib import Path
 
 CRATE = " (箱装)"
-# 存档里的建筑类型代码到游戏中文名。与旧工具一致，保证仓库身份不变。
-TYPE_ZH = {
-    "Seaport": "海港",
-    "StorageFacility": "仓库",
-    "TownBase": "城镇中心",
-    "GarrisonStation": "要塞",
-    "Keep": "城堡",
-    "RelicBase": "遗迹基地",
-    "FortBase": "堡垒基地",
-    "ForwardBase1": "前线基地",
-    "BorderBase": "边境基地",
-    "Hospital": "医院",
-    "Refinery": "精炼厂",
-    "MaintenanceTunnel": "维护隧道",
-    "FacilityFactorySmallArms": "轻武器工厂",
-    "FacilityModificationCenter": "改装中心",
-    "FacilityTransfer": "转运设施",
-    "FacilityVehicleFactory": "载具工厂",
-    "AircraftDepot": "飞机库",
-}
 
 
 def data_dir() -> Path:
@@ -69,8 +49,17 @@ def towns() -> list:
 
 
 @cache
-def regions():
-    return json.loads((data_dir() / "regions.json").read_text("utf8"))["names"]
+def geography():
+    return json.loads((data_dir() / "regions.json").read_text("utf8"))
+
+
+@cache
+def region_ids():
+    ids = {}
+    for code, display in geography()["names"].items():
+        for alias in (code, code.removesuffix("Hex"), display, code.removesuffix("Hex")+"Hex"):
+            ids[alias.casefold()] = code
+    return ids
 
 
 def nearest_town(hexname, x, y):
@@ -115,16 +104,17 @@ def access_of(sp) -> str:
 
 def identity(sp) -> dict:
     hexname = sp.get("hex") or ""
-    region = regions().get(hexname, hexname.removesuffix("Hex"))
+    hexname = region_ids().get(hexname.strip().casefold(), hexname)
+    region = geography()["names"].get(hexname, hexname.removesuffix("Hex"))
     coords = sp.get("coords") or {}
     x, y = coords.get("x"), coords.get("y")
     stype = sp.get("type") or ""
-    structure = TYPE_ZH.get(stype, stype) or "仓库"
+    structure = geography()["structures"].get(stype, stype) or "未知建筑"
     name = (sp.get("name") or "").strip()
     town = nearest_town(hexname, x, y)
     return {
         "region": region or "未知地区",
-        "town": town or name or region or "未知据点",
+        "town": town or "未知据点",
         "town_unknown": town is None,
         "structure": structure,
         "name": name,

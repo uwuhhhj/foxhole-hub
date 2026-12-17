@@ -163,5 +163,28 @@
   "WeatheredExpanseHex":"Weathered Expanse",
   "WestgateHex":"Westgate",
   "WrestaHex":"Wresta"
+ },
+ "structures":{
+  "AircraftDepot":"飞机库",
+  "BorderBase":"边境基地",
+  "FacilityFactorySmallArms":"轻武器工厂",
+  "FacilityModificationCenter":"改装中心",
+  "FacilityTransfer":"转运设施",
+  "FacilityVehicleFactory":"载具工厂",
+  "FortBase":"堡垒基地",
+  "FortBaseT1":"堡垒基地",
+  "FortBaseT2":"堡垒基地",
+  "FortBaseT3":"堡垒基地",
+  "ForwardBase1":"前线基地",
+  "GarrisonStation":"要塞",
+  "Hospital":"医院",
+  "Keep":"城堡",
+  "MaintenanceTunnel":"维护隧道",
+  "Refinery":"精炼厂",
+  "RelicBase":"遗迹基地",
+  "Seaport":"海港",
+  "StorageDepot":"仓库",
+  "StorageFacility":"仓库",
+  "TownBase":"城镇中心"
  }
 }

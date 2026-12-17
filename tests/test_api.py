@@ -425,7 +425,19 @@ def test_member_location_limits(member):
 
 
 def test_known_regions_and_legacy_alias(admin):
-    from hub.regions import DATA, canonical
+    from hub.regions import DATA, canonical, place
+
+    assert place("AllodsBight", "Scurvyshire", "Storage Depot") == (
+        "Allod's Bight",
+        "Scurvyshire",
+        "仓库",
+    )
+    assert place("AllodsBightHex", "MercysWail", "Seaport") == (
+        "Allod's Bight",
+        "Mercy's Wail",
+        "海港",
+    )
+    assert place("Terminus", "MercysWail", "Custom") == ("Terminus", "MercysWail", "Custom")
 
     for hex_id, display in DATA["names"].items():
         assert (

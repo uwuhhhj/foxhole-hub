@@ -172,6 +172,13 @@ def test_admin_decides_per_warehouse():
 
 
 def test_deleted_after_cached_sync_rechecks_site():
+    assert (
+        text.identity(
+            pile(hex="AllodsBight", type="StorageFacility", coords={"x": 0.3862944, "y": 0.2008284})
+        )["town"]
+        == "Scurvyshire"
+    )
+    assert text.identity(pile(type="FortBaseT3"))["structure"] == "堡垒基地"
     sp = pile(hex="ClahstraHex")
     assert text.identity(sp)["region"] == "The Clahstra"
     assert text.identity(pile(hex="AllodsBightHex"))["region"] == "Allod's Bight"

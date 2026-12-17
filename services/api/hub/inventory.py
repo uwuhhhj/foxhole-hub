@@ -9,7 +9,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 from .auth import DeviceUser, User, admin
 from .db import connect
-from .regions import canonical, match_location
+from .regions import match_location
+from .regions import place as canonical_place
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
@@ -222,7 +223,7 @@ def create(body: Create, user: DeviceUser):
                 loc = db.execute(
                     """INSERT INTO locations(id,region,town,structure,tier)
                        VALUES(%s,%s,%s,%s,%s) RETURNING id""",
-                    (str(uuid4()), canonical(body.region), body.town, body.structure, body.tier),
+                    (str(uuid4()), *canonical_place(body.region, body.town, body.structure), body.tier),
                 ).fetchone()
             place(db, loc["id"], body.position)
             wid = str(uuid4())

@@ -12,24 +12,64 @@ DATA = json.loads(
 )
 
 
-def canonical(name):
+def compact(name):
     key = "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c))
-    key = re.sub(r"[\s'’–—-]", "", key.lower()).removeprefix("the")
+    return re.sub(r"[\s'’–—-]", "", key.lower())
+
+
+def canonical(name):
+    key = compact(name).removeprefix("the")
     return DATA["loose"].get(key, name)
+
+
+def town_index():
+    towns = json.loads(
+        (Path(__file__).resolve().parents[3] / "packages/game-data/sync/map_towns.json").read_text(
+            "utf8"
+        )
+    )
+    result = {}
+    for code, region in DATA["names"].items():
+        for item in towns[code]["towns"]:
+            name = item["text"]
+            key = region, compact(name)
+            if result.setdefault(key, name) != name:
+                result[key] = None
+    return result
+
+
+TOWNS = town_index()
+BUILDINGS = {compact(k): v for k, v in DATA["structures"].items()}
+
+
+def place(region, town, structure):
+    region = canonical(region)
+    return (
+        region,
+        TOWNS.get((region, compact(town))) or town,
+        BUILDINGS.get(compact(structure), structure),
+    )
+
+
+def identity(region, town, structure):
+    return tuple(field.lower() for field in place(region, town, structure))
 
 
 def match_location(db, region, town, structure, *, lock=False, exclude=None):
     # Serialize the lookup and insert even when the location does not exist yet.
     if lock:
         db.execute("SELECT pg_advisory_xact_lock(4207003)")
-    rows = db.execute(
-        """SELECT id,region FROM locations WHERE lower(town)=lower(%s)
-           AND lower(structure)=lower(%s)"""
-        + (" ORDER BY id FOR UPDATE" if lock else ""),
-        (town, structure),
-    ).fetchall()
-    target = canonical(region).lower()
-    matches = [r for r in rows if r["id"] != exclude and canonical(r["region"]).lower() == target]
+    target = identity(region, town, structure)
+    rows = db.execute("SELECT id,region,town,structure FROM locations").fetchall()
+    matches = [
+        r
+        for r in rows
+        if r["id"] != exclude and identity(r["region"], r["town"], r["structure"]) == target
+    ]
     if len(matches) > 1:
         raise HTTPException(409, "ambiguous_location")
+    if matches and lock:
+        return db.execute(
+            "SELECT id FROM locations WHERE id=%s FOR UPDATE", (matches[0]["id"],)
+        ).fetchone()
     return matches[0] if matches else None

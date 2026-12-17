@@ -11,6 +11,7 @@ from pathlib import Path
 
 from hub.db import connect
 from hub.inventory import Archive, Section, record_totals
+from hub.regions import place
 from psycopg import Error
 from psycopg.types.json import Jsonb
 
@@ -115,9 +116,7 @@ def migrate_data(accounts, spaces, commit=False):
                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     loc["id"],
-                    loc["region"],
-                    loc["name"],
-                    loc["type"],
+                    *place(loc["region"], loc["name"], loc["type"]),
                     Jsonb({k: v for k, v in loc.items() if k != "piles"}),
                     tier(loc.get("tier")),
                     (loc.get("note") or "")[:2000],

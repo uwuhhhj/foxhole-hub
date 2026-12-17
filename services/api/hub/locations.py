@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from .auth import User, admin
 from .db import connect
 from .inventory import Input, Text, Tier
-from .regions import canonical, match_location
+from .regions import identity, match_location, place
 
 router = APIRouter(prefix="/inventory", tags=["locations"])
 
@@ -95,16 +95,17 @@ def edit(lid: str, body: LocationChange, user: User):
                 raise HTTPException(409, "location_identity_reserved")
             row = fetch(db, lid, True)
             check(row, body.version)
-            values = (canonical(body.region), body.town, body.structure, body.tier)
+            values = (*place(body.region, body.town, body.structure), body.tier)
             if (row["region"], row["town"], row["structure"], row["tier"]) == values:
                 return row
+            same = identity(row["region"],row["town"],row["structure"]) == identity(*values[:3])
             db.execute(
                 # 改成另一个地点后，原来的地图坐标作废。
                 """UPDATE locations SET
-                   x=CASE WHEN (region,town,structure)=(%s,%s,%s) THEN x END,
-                   y=CASE WHEN (region,town,structure)=(%s,%s,%s) THEN y END,
+                   x=CASE WHEN %s THEN x END,
+                   y=CASE WHEN %s THEN y END,
                    region=%s,town=%s,structure=%s,tier=%s,version=version+1 WHERE id=%s""",
-                (*values[:3], *values[:3], *values, lid),
+                (same,same, *values, lid),
             )
             return record(db, user, fetch(db, lid), "edit")
     except UniqueViolation:

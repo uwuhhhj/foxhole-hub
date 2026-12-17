@@ -57,6 +57,30 @@ RECIPE_NAME_FIXES = {
     'RR-3 "Stolon" Tanker.': "TruckLiquidC",
 }
 
+STRUCTURES = {
+    "Seaport": "海港",
+    "StorageFacility": "仓库",
+    "TownBase": "城镇中心",
+    "GarrisonStation": "要塞",
+    "Keep": "城堡",
+    "RelicBase": "遗迹基地",
+    "FortBase": "堡垒基地",
+    "ForwardBase1": "前线基地",
+    "BorderBase": "边境基地",
+    "Hospital": "医院",
+    "Refinery": "精炼厂",
+    "MaintenanceTunnel": "维护隧道",
+    "FacilityFactorySmallArms": "轻武器工厂",
+    "FacilityModificationCenter": "改装中心",
+    "FacilityTransfer": "转运设施",
+    "FacilityVehicleFactory": "载具工厂",
+    "AircraftDepot": "飞机库",
+    "StorageDepot": "仓库",
+    "FortBaseT1": "堡垒基地",
+    "FortBaseT2": "堡垒基地",
+    "FortBaseT3": "堡垒基地",
+}
+
 GENERATED_FILES = [
     "items.json",
     "aliases.json",
@@ -794,7 +818,7 @@ def main(prev: dict) -> None:
         },
         2,
     )
-    write_json("regions.json", {"names": REGION_NAMES, "loose": loose}, 2)
+    write_json("regions.json", {"names": REGION_NAMES, "loose": loose, "structures": STRUCTURES}, 2)
     write_json(
         "recipes.json", {"categories": CALC_CATS, "resource_icons": res_icons, "items": recipes}, 2
     )

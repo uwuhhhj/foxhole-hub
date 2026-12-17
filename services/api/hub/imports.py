@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from .auth import DeviceUser, admin
 from .db import connect
 from .inventory import Input, Position, Section, get, version
-from .regions import canonical, match_location
+from .regions import match_location, place
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 LABELS = {"Private": "私有", "Reserve": "储备", "Public": "公共"}
@@ -73,11 +73,12 @@ def parse_header(line, match):
         )
     except ValueError:
         raise HTTPException(422, "invalid_header_time") from None
+    region, town, structure = place(*parts[:3])
     return Header(
-        region=canonical(parts[0]),
-        town=parts[1],
-        structure=parts[2],
-        name=" - ".join(parts[3:]) or parts[2],
+        region=region,
+        town=town,
+        structure=structure,
+        name=" - ".join(parts[3:]) or structure,
         access=access,
         local_time=observed.isoformat() if observed else None,
         observed_at=observed.replace(tzinfo=UTC) if observed else None,

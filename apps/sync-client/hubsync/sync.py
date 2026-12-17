@@ -111,6 +111,9 @@ class Syncer:
             if text.is_public(sp) and me["role"] != "admin":
                 report.add(label, "skipped", "公共仓库仅管理员可同步")
                 continue
+            if text.identity(sp)["town_unknown"] or not (sp.get("type") or "").strip():
+                report.add(label, "skipped", "无法确定据点或建筑，请核对存档")
+                continue
             when = text.observed_at(sp)
             if when is None:
                 report.add(label, "skipped", "存档没有采集时间")

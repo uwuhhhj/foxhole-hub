@@ -2,6 +2,16 @@ import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, sta
 import {tierField} from './locations.js'
 import {prepare, check, report} from './validate.js'
 
+export function gameClock(header){
+  if(!header?.observed_at)return header?.local_time||''
+  const date=new Date(header.observed_at)
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19)
+}
+// 夏令时回拨可能出现两个相同的本地时间。未编辑时保留原始时间点。
+export function importClock(clock,header){
+  const value=clock.length===16?clock+':00':clock
+  return header?.observed_at&&value===gameClock(header)?header.observed_at:clock
+}
 export const clockField=(value='')=>`<label>采集时间（本地）
   <input name="clock" type="datetime-local" required step="1" value="${esc(value)}"></label>`
 
@@ -44,7 +54,7 @@ export function importStock(w,navigate,text=''){
       <label>仓库名<input name="name" required maxlength="180"></label>
       <label>仓库类型<select name="access">${options(choices,'Reserve')}</select></label>
       <label>备注（选填）<input name="note" maxlength="2000"></label>
-      ${admin()?tierField():''}</div><p class="sub">${admin()?'地点标签只在新建地点时生效。':'新地点的标签为「临时」，管理员可稍后调整。'}</p>`
+      ${admin()?tierField():''}</div><p class="sub">${admin()?'地点标签只在新建地点时生效。':'仅管理员可以新建仓库。'}</p>`
   modal(w?'导入库存 · '+w.name:'新建仓库',`<form>
     ${identity}
     <label>库存文本
@@ -59,7 +69,7 @@ export function importStock(w,navigate,text=''){
       if(!result)throw Error('请先解析库存。')
       const {region,town,structure,name,access,note,clock,tier}=values
       const info=w?null:{region,town,structure,name,access,note,...(tier?{tier}:{})}
-      await saveSnapshot(w,result.sections,clock,navigate,info,result.changed+result.added,
+      await saveSnapshot(w,result.sections,importClock(clock,result.header),navigate,info,result.changed+result.added,
         // 表头和目标是同一地点时，才用表头坐标更新地点位置。
         ['region','town','structure'].every(k=>String(result.header?.[k]).toLowerCase()===String((w||info)[k]).toLowerCase())?result.header.position:null)
     },true)
@@ -120,12 +130,13 @@ export function importStock(w,navigate,text=''){
             <label class="check"><input type="checkbox" required>已核实是同一仓库，保留原仓库信息</label></div>`
         }
       }
+      if(!w&&!admin())throw Error('未匹配已有仓库，请核对地点和仓名，或联系管理员建仓。')
       const issues=checkRows(data,w,h,fields)
       review.innerHTML=`${check}${report(issues,esc,admin())}<div class="bar"><strong>读入 ${data.supplied} 行</strong>
         <small>变更 ${data.changed} · 新增 ${data.added} · 未提供保留 ${data.retained}</small></div>
         <div class="preview">${previewRows(data,w)}</div>`
       fields.clock.disabled=false
-      fields.clock.value=h?.local_time||''
+      fields.clock.value=gameClock(h)
       $('#when').hidden=review.hidden=false
       result=data
       save.disabled=!!issues.problems.length&&!admin()

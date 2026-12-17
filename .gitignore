@@ -20,6 +20,7 @@
 !packages/contracts/openapi.json
 !packages/contracts/examples/*.json
 # 游戏静态数据为公开发布内容。
+!scripts/item_labels_zh.json
 !packages/game-data/*.json
 !packages/game-data/sync/*.json
 !packages/game-data/maps/index.json

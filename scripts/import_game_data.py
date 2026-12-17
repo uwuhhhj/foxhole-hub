@@ -300,6 +300,104 @@ def dir_digest(entries: dict, prefix: str) -> str:
 
 
 # ---------------------------------------------------------------- main
+def split_fort_parts(items, aliases, display, template, item_map):
+    # The legacy Chinese label has two meanings. Keep it unresolved in old records.
+    legacy = items["建筑部件"]
+    legacy["aliases"] = ["建筑部件"]
+    for code in ("FortConstructionPart", "FortStructurePart"):
+        name = item_map[code]["en"]
+        key = norm_item_name(name)
+        aliases[key] = code
+        display[key] = name
+        items[code] = {
+            **legacy,
+            "id": code,
+            "code": code,
+            "code_source": "game_template",
+            "aliases": [key],
+            "names": {"display": name, "en": name},
+        }
+        item_map[code]["zh"] = None
+        for row in template:
+            if row["code"] == code:
+                row["name"] = name
+
+
+# Official Foxhole Wiki, Codenames. Preserve old public IDs used by demand layers.
+WIKI_CODES = {
+    'The P-A-C "Bastard" Burst Launcher': "ATRPGUtilityW",
+    "White Arrow": "ATRocketAmmo",
+    "Manticore Mortar": "MortarAT",
+    "White Ember Bomblet": "MortarAmmoAT",
+    "Bolt of Zeus": "ATRPGShortC",
+    "Cloud Tooth Rocket": "AircraftRocketAmmo",
+    "921 Ogre Rocket": "BattleTankAAAmmo",
+    "Medicus Apron": "ArmourMedicUniformC",
+    "Physic’s Cuirass": "ArmourMedicUniformW",
+    "BMS - Stone Camel": "FlatbedTruckConcrete",
+    "Type F - “Abyss Trawler”": "LightBoatSonarC",
+    "Rinnspeir Reefward Patrol Boat": "LightBoatSonarW",
+    "Kb-12 “Oracle”": "Motorcycle2IntelC",
+    "Faden & Co. Augur Relay Bike": "Motorcycle2IntelW",
+    "AF-e “Palaemon”": "SubmarineLightC",
+    "Hodari": "SubmarineLightW",
+    "Tulka S2 Wyvern": "AircraftRocketW",
+    "Daimon eO-1 “Siren”": "AircraftTorpedoC",
+}
+
+
+def complete_inventory(items, aliases, display, icons, valid, template, item_map):
+    labels = json.loads(Path(__file__).with_name("item_labels_zh.json").read_text("utf8"))
+    for row in template:
+        if row["name"] in WIKI_CODES:
+            code = WIKI_CODES[row["name"]]
+            if row["code"] not in (None, code):
+                raise ValueError(f"Conflicting game code for {row['name']}")
+            row["code"] = code
+            row["code_source"] = "wiki"
+    for iid, item in items.items():
+        names = item["names"]
+        raw = names.get("stock", names["display"])
+        if iid in ("FortConstructionPart", "FortStructurePart"):
+            item["category"] = "Structures"
+        if iid in WIKI_CODES:
+            code = WIKI_CODES[iid]
+            item.update(code=code, code_source="wiki")
+            names["en"] = raw
+            item_map[code] = {
+                "code": code,
+                "en": raw,
+                "all": [raw],
+                "cat": item["category"],
+                "cratable": item["cratable"],
+                "large": item["large"],
+                "from_catalog": False,
+            }
+        chinese = labels.get(iid) or names.get("zh") or raw
+        if not re.search("[一-龥]", chinese):
+            raise ValueError(f"Missing Chinese label: {iid}")
+        names["zh"] = chinese
+        if not re.search("[一-龥]", raw):
+            names["stock"] = raw
+            names["display"] = chinese if raw.lower() in chinese.lower() else f"{raw} {chinese}"
+        for alias in [names["display"], *([item["code"]] if iid in WIKI_CODES else [])]:
+            key = norm_item_name(alias)
+            if aliases.setdefault(key, iid) != iid:
+                raise ValueError(f"Conflicting display alias: {key}")
+            if key not in item["aliases"]:
+                item["aliases"].append(key)
+                item["aliases"].sort()
+            if alias != raw:
+                display[key] = raw
+            if item["icon"]:
+                icons.setdefault(key, item["icon"])
+    for name in valid:
+        if SUFFIX_RE.search(name):
+            iid = aliases.get(norm_item_name(name))
+            if iid in items:
+                items[iid]["cratable"] = True
+
+
 def main(prev: dict) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("old_project_dir")
@@ -660,6 +758,8 @@ def main(prev: dict) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes((calcicon_src / n).read_bytes())
 
+    split_fort_parts(items, aliases, display, template, item_map)
+    complete_inventory(items, aliases, display, icon_by_alias, VALID, template, item_map)
     write_json("items.json", items, 1)
     write_json(
         "aliases.json",
@@ -711,9 +811,7 @@ def main(prev: dict) -> None:
     files = sorted(
         p
         for p in OUT.rglob("*")
-        if p.is_file()
-        and p.name != "manifest.json"
-        and not {"__pycache__", "maps"} & set(p.parts)
+        if p.is_file() and p.name != "manifest.json" and not {"__pycache__", "maps"} & set(p.parts)
     )
     entries = {
         p.relative_to(OUT).as_posix(): {"bytes": p.stat().st_size, "sha256": sha256(p)}
@@ -734,6 +832,9 @@ def main(prev: dict) -> None:
         "source": "extracted from the legacy logistics site",
         "counts": {
             "items": len(items),
+            "production_routes": sum(
+                map(len, json.loads((OUT / "production.json").read_text("utf8"))["routes"].values())
+            ),
             "aliases": len(aliases),
             "display_names": len(display),
             "display_exact": len(display_exact),

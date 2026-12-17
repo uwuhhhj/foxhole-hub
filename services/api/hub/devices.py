@@ -38,6 +38,11 @@ def create(body: DeviceName, user: User, response: Response):
     with connect() as db:
         # 锁定账号行，避免并发创建越过上限。
         db.execute("SELECT 1 FROM accounts WHERE id=%s FOR UPDATE", (user["id"],))
+        if not db.execute(
+            "SELECT 1 FROM sessions WHERE account_id=%s AND digest=%s AND expires>now()",
+            (user["id"], user["digest"]),
+        ).fetchone():
+            raise HTTPException(401, "session_invalid")
         count = db.execute(
             "SELECT count(*) AS n FROM devices WHERE account_id=%s AND revoked_at IS NULL",
             (user["id"],),

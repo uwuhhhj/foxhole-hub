@@ -11,11 +11,11 @@ import {downloadCsv, downloadXlsx, stamp} from './export.js'
 import {editLocation, removeLocation, locationNote, mapNote, editWarehouse} from './locations.js'
 
 const commands={active:['pause','archive','delete'],paused:['resume','archive','delete'],
-  archived:['restore','delete'],deleted:['restore']}
+  archived:['restore','delete'],deleted:[]}
 export const labels={pause:'暂停同步',resume:'恢复同步',archive:'归档',delete:'删除',restore:'恢复',
   snapshot:'更新库存',create:'创建仓库',resync:'重新同步',note:'修改备注',edit:'编辑仓库'}
 const explains={pause:'仍计入库存，只有管理员可手动重新同步。',resume:'允许写入新的库存快照。',
-  archive:'退出库存统计并停止同步，保留全部库存。',delete:'移出库存统计并标记为已删除，仍可由管理员恢复。',restore:'恢复后进入暂停状态，重新计入库存。'}
+  archive:'退出库存统计并停止同步，保留全部库存。',delete:'永久删除仓库，保留操作记录，无法恢复。如需恢复请改用归档。',restore:'恢复后进入暂停状态，重新计入库存。'}
 
 const placeOf=w=>[w.region,w.town,w.structure].join(' / ')
 
@@ -77,15 +77,15 @@ export async function warehouses(show,navigate){
   const noteOf=new Map(maps.map(m=>[m.region,m]))
   if(!show(title('WAREHOUSES','仓库管理',`${new Set(active.map(w=>w.location_id)).size} 个地点 · ${active.length} 个仓库计入库存`,
     `<button id="refresh">刷新</button><button id="csv">导出 CSV</button>${admin()?'<button id="xlsx">导出 Excel</button>':''}
-    <button id="batch">批量导入</button><button class="primary" id="create">＋ 新建仓库</button>`)+
+    <button id="batch">批量导入</button>${admin()?'<button class="primary" id="create">＋ 新建仓库</button>':''}`)+
     `<div class="tools"><input type="search" id="query" placeholder="搜索地点、仓库或备注" aria-label="搜索">
       <select aria-label="仓库状态" id="scope"><option value="open">正常及暂停</option>
-      ${options(Object.entries(statuses).filter(([key])=>admin()||['active','paused'].includes(key)))}
+      ${options(Object.entries(statuses).filter(([key])=>key!=='deleted'&&(admin()||['active','paused'].includes(key))))}
       ${admin()?'<option value="all">全部状态</option>':''}</select>
       </div><div id="locations"></div>`))return
   const reload=()=>navigate('list')
   $('#refresh').onclick=reload
-  $('#create').onclick=()=>importStock(null,navigate)
+  if(admin())$('#create').onclick=()=>importStock(null,navigate)
   $('#batch').onclick=()=>batchImport(navigate)
   $('#locations').addEventListener('click',e=>{if(e.target.id==='sample')batchImport(navigate,SAMPLE)})
   const exporting=excel=>async e=>{
@@ -231,7 +231,8 @@ function action(w,key,navigate){
   modal(labels[key]+' · '+w.name,`<form><p>${explains[key]}</p>${foot('确认'+labels[key])}</form>`,async()=>{
     await api(warehouse(w.id)+'/actions','POST',{action:key,version:w.version})
     dialog.close()
-    navigate('detail',w.id)
+    if(key==='delete')navigate('stock')
+    else navigate('detail',w.id)
     notify('仓库状态已更新。')
   })
 }

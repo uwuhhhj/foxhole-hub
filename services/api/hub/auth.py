@@ -275,22 +275,37 @@ class StatusChange(BaseModel):
     current_password: SecretStr = Field(min_length=1, max_length=72)
 
 
+def lock_accounts(db, user, username, password):
+    # 按相同顺序锁定操作人和目标，避免并发互相降权。
+    rows = db.execute(
+        """SELECT id,username,role,member_id,pwd_hash,disabled_at FROM accounts
+           WHERE id=%s OR username=%s ORDER BY id FOR UPDATE""",
+        (user["id"], username),
+    ).fetchall()
+    actor = next(r for r in rows if r["id"] == user["id"])
+    if (
+        actor["disabled_at"] is not None
+        or not db.execute(
+            "SELECT 1 FROM sessions WHERE account_id=%s AND digest=%s AND expires>now()",
+            (actor["id"], user["digest"]),
+        ).fetchone()
+    ):
+        raise HTTPException(401, "session_invalid")
+    admin(actor)
+    if not matches(password, actor["pwd_hash"]):
+        raise HTTPException(403, "incorrect_password")
+    target = next((r for r in rows if r["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "account_missing")
+    return actor, target
+
+
 @router.put("/accounts/{username}/status", status_code=204, dependencies=[Depends(throttle)])
 def status(username: str, body: StatusChange, user: User):
     """停用或启用账号。停用立即撤销其会话和同步设备；不能停用自己。"""
     admin(user)
     with connect() as db:
-        actor = db.execute(
-            "SELECT role,pwd_hash FROM accounts WHERE id=%s FOR UPDATE", (user["id"],)
-        ).fetchone()
-        admin(actor)
-        if not matches(body.current_password, actor["pwd_hash"]):
-            raise HTTPException(403, "incorrect_password")
-        target = db.execute(
-            "SELECT id FROM accounts WHERE username=%s FOR UPDATE", (username,)
-        ).fetchone()
-        if not target:
-            raise HTTPException(404, "account_missing")
+        _, target = lock_accounts(db, user, username, body.current_password)
         if target["id"] == user["id"]:
             raise HTTPException(409, "own_role")
         db.execute(
@@ -310,19 +325,7 @@ def status(username: str, body: StatusChange, user: User):
 def access(username: str, body: AccessChange, user: User):
     admin(user)
     with connect() as db:
-        # 按相同顺序锁定操作人和目标，避免并发互相降权。
-        rows = db.execute(
-            """SELECT id,username,role,member_id,pwd_hash FROM accounts
-               WHERE id=%s OR username=%s ORDER BY id FOR UPDATE""",
-            (user["id"], username),
-        ).fetchall()
-        actor = next(r for r in rows if r["id"] == user["id"])
-        admin(actor)
-        if not matches(body.current_password, actor["pwd_hash"]):
-            raise HTTPException(403, "incorrect_password")
-        target = next((r for r in rows if r["username"] == username), None)
-        if not target:
-            raise HTTPException(404, "account_missing")
+        actor, target = lock_accounts(db, user, username, body.current_password)
         if actor == target and body.role != "admin":
             raise HTTPException(409, "own_role")
         if (target["role"], target["member_id"]) != (body.previous_role, body.previous_member_id):

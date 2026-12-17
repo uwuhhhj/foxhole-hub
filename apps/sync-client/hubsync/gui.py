@@ -162,7 +162,16 @@ class App:
                 kind, value = self.events.get_nowait()
             except queue.Empty:
                 break
-            if kind == "log":
+            if kind == "confirm_create":
+                prompt, reply = value
+                approved = False
+                try:
+                    approved = messagebox.askyesno(
+                        "确认新建仓库", prompt, default="no", parent=self.root
+                    )
+                finally:
+                    reply.put(approved)
+            elif kind == "log":
                 self.write(*value)
             elif kind == "idle":
                 self.busy = False
@@ -261,6 +270,16 @@ class App:
         self.store()
         cfg = dict(self.cfg)
 
+        def confirm_create(header):
+            path = " / ".join(header[k] for k in ("region", "town", "structure", "name"))
+            access = {"Private": "私有", "Reserve": "储备", "Public": "公共"}.get(
+                header.get("access"), "私有"
+            )
+            prompt = f"这是新仓库，要建立吗？\n\n{cfg['server']}\n{path}（{access}）\n\n请确认不是已删除的旧仓库。"
+            reply = queue.Queue(maxsize=1)
+            self.events.put(("confirm_create", (prompt, reply)))
+            return reply.get()
+
         def job():
             client = Client(cfg["server"], cfg["token"])
             files, piles = self._read()
@@ -268,7 +287,9 @@ class App:
             self.events.put(("piles", piles))
             state = config.load_state(client.base)
             try:
-                report = Syncer(client, state, cfg["include_public"]).run(piles, force)
+                report = Syncer(
+                    client, state, cfg["include_public"], confirm_create=confirm_create
+                ).run(piles, force)
             finally:
                 config.save_state(client.base, state)
             for r in report.results:

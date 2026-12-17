@@ -221,6 +221,7 @@ def export(user: User) -> dict:
         "accounts": "SELECT username,game_name,role,member_id,created_at,last_login FROM accounts",
     }
     with connect() as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         data = {key: db.execute(sql + " ORDER BY 1").fetchall() for key, sql in queries.items()}
         data["exported_at"] = db.execute("SELECT now() AS t").fetchone()["t"]
     return data

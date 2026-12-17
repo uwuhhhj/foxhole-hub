@@ -1304,6 +1304,18 @@
             "title": "Name",
             "type": "string"
           },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
           "position": {
             "anyOf": [
               {
@@ -1334,6 +1346,7 @@
           "name",
           "access",
           "local_time",
+          "observed_at",
           "position"
         ],
         "title": "Header",

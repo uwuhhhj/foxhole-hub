@@ -180,6 +180,11 @@ def layers(user: User):
     return evaluate(rows)
 
 
+def lock_layer_order(db):
+    # Row locks alone cannot serialize an insert into an empty set of layers.
+    db.execute("SELECT pg_advisory_xact_lock(4207002)")
+
+
 class LayerRef(Input):
     id: UUID
     version: int = Field(ge=1)
@@ -190,6 +195,7 @@ def reorder_layers(body: list[LayerRef], user: User):
     """按新顺序提交全部非基础模板。"""
     admin(user)
     with connect() as db:
+        lock_layer_order(db)
         rows = db.execute("""SELECT id,version,sort_index FROM demand_layers
             WHERE NOT base AND NOT deleted ORDER BY id FOR UPDATE""").fetchall()
         current = {r["id"]: r for r in rows}
@@ -211,6 +217,7 @@ def create_layer(body: LayerInput, user: User):
     admin(user)
     rule = body.schedule or Schedule()
     with connect() as db:
+        lock_layer_order(db)
         lid = db.execute(
             """INSERT INTO demand_layers(name,items,enabled,updated_by,expires_at,after_day,before_day,sort_index)
                VALUES(%s,%s,%s,%s,CASE WHEN %s THEN coalesce(%s::timestamptz,now()+interval '1008 hours') END,%s,%s,
@@ -410,6 +417,16 @@ def claim(body: ClaimChange, user: User):
     if body.done and not body.claimed:
         raise HTTPException(422, "done_needs_claim")
     with connect() as db:
+        if body.claimed:
+            db.execute("SELECT 1 FROM accounts WHERE id=%s FOR UPDATE", (user["id"],))
+            if (
+                body.key.startswith("order:")
+                and not db.execute(
+                    "SELECT 1 FROM board_tasks WHERE id::text=%s AND NOT deleted FOR SHARE",
+                    (body.key.removeprefix("order:"),),
+                ).fetchone()
+            ):
+                raise HTTPException(404, "task_missing")
         db.execute(f"DELETE FROM task_claims c WHERE NOT {LIVE}")
         if body.done:
             if not db.execute(
@@ -420,7 +437,8 @@ def claim(body: ClaimChange, user: User):
                 raise HTTPException(404, "claim_missing")
         elif body.claimed:
             held = db.execute(
-                "SELECT count(*) AS n FROM task_claims WHERE account_id=%s", (user["id"],)
+                "SELECT count(*) AS n FROM task_claims WHERE account_id=%s AND key<>%s",
+                (user["id"], body.key),
             ).fetchone()["n"]
             if held >= CLAIM_LIMIT:
                 raise HTTPException(409, "too_many_claims")

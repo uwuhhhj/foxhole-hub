@@ -3,7 +3,7 @@ import {api, itemKey as nameKey} from './ui.js'
 import {namesOf,loadItems, loadJson, itemInfo, baseName, isCrate, customList} from './game.js'
 import {nicks} from './nicks.js'
 
-let sde={}, sdeCats={categories:{}}, craft=new Map(), recipeOf=new Map(), lines=new Map()
+let production={routes:{},stations:{},raw:{}}, sde={}, sdeCats={categories:{}}, craft=new Map(), recipeOf=new Map(), lines=new Map()
 
 // 游戏数据的「可运输建筑」和「载具」太宽，这里拆出推推（推行火炮和坐地武器）、改装载具和飞机。
 const special={FieldGun:{zh:'推推',color:'#c7a86a'},Modified:{zh:'改装载具',color:'#b7d060'},
@@ -15,7 +15,12 @@ export const category=c=>special[c]||sdeCats.categories[c]||special.Other
 const bases=[[/^ArmoredCar/,'ArmoredCarC'],[/^HalfTrack/,'HalfTrackC'],[/^LightTank(Flame|Mobility|Offensive)C/,'LightTankC'],[/^MediumTank2TwinC/,'MediumTank2C'],
   [/^MediumTank(Large|Offensive)C/,'MediumTankC'],[/^Motorcycle/,'MotorcycleC'],[/^ScoutVehicle/,'ScoutVehicleMobilityC'],[/^Tankette/,'TanketteC'],
   [/^Truck(Mobility|Multi|Offensive)C/,'TruckC'],[/^AmbulanceFlameC/,'AmbulanceC'],[/^LandingCraftOffensiveC/,'LandingCraftC'],[/^MortarTankC/,'']]
-const baseOf=id=>craft.has(id)?undefined:bases.find(([re])=>re.test(id))?.[1]
+function baseOf(id){
+  if(craft.has(id))return undefined
+  const routes=production.routes[id]
+  if(Array.isArray(routes))return routes.flatMap(r=>r.inputs).find(v=>v.base)?.item_id
+  return bases.find(([re])=>re.test(id))?.[1]
+}
 // 三栏安排：高度接近，物品位置固定，便于形成记忆。
 export const columns=[['Resource','SmallArms','Uniforms'],['HeavyArms','HeavyAmmo','FieldGun','Packed','PackedStructures'],['Utility','Medical','Vehicles','Modified','Structures','Aircraft','Other']]
 export const cats=columns.flat()
@@ -39,7 +44,7 @@ const kinds={
   HeavyArms:[['弹药',/Ammo|LaunchedGrenade/],['投掷物',/^HEGrenade|StickyBomb/],['武器',/^ATR|^ISG|^MG|FlameTorch|Launcher|Mortar/]],
   HeavyAmmo:[['坦克炮弹',/^(AT|ATLarge|BattleTank|LightTank)Ammo$/],['火炮炮弹',/Artillery|^MortarTank/],['火箭弹',/Rocket/],['防空航空',/^(LightAA|AA|Aircraft|Bomber|DiveBomber)Ammo$/],['水上弹药',/DepthCharge|Torpedo|^(Surface)?Water/]],
   Utility:[['爆破地雷',/^Explosive|SatchelCharge|Mine$/],['工具',/Shovel|Hammer|Wrench|WaterBucket|Binoculars|ListeningKit/],['穿戴装备',/Mask|Backpack|^Radio/],['近战武器',/Bayonet|^Sword/],['建造材料',/Materials$/],['架设物',/Tripod|TC?$/]],
-  Resource:[['基础物资',/^(Cloth|Wood|Explosive|HeavyExplosive|MaintenanceSupplies|RareMetal|GroundMaterials|RelicMaterials)$/],['燃料液体',/Oil|^(Diesel|Petrol|Water)$/],['设施材料',/^(Facility|Pipe|Aluminum|Copper|Iron)|建筑部件/]],
+  Resource:[['基础物资',/^(Cloth|Wood|Explosive|HeavyExplosive|MaintenanceSupplies|RareMetal|GroundMaterials|RelicMaterials)$/],['燃料液体',/Oil|^(Diesel|Petrol|Water)$/],['设施材料',/^(Facility|Pipe|Aluminum|Copper|Iron|FortConstructionPart|FortStructurePart)|建筑部件/]],
   FieldGun:[['推行火炮',/Field/],['坐地武器',/^Emplaced/]],
   Vehicles:vehicleKinds,Modified:vehicleKinds,Structures:[['集装箱',/Container|Platform/],['部件',/Part/]],Aircraft:[['飞机',/^(?!AircraftPart)/],['部件',/^AircraftPart/]]
 }
@@ -78,7 +83,8 @@ let gameReady=null, signature=''
 let regionOf=new Map()
 /** 地区官方代号对应的显示名。 */
 export const regionName=hex=>regionOf.get(hex)||hex.replace(/Hex$/,'')
-const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json'),loadJson('recipes.json'),loadJson('maps/index.json').catch(()=>null)]).then(([table,categories,recipes,maps])=>{
+const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json'),loadJson('recipes.json'),loadJson('production.json'),loadJson('maps/index.json').catch(()=>null)]).then(([table,categories,recipes,routes,maps])=>{
+  production=routes
   regionOf=new Map(Object.entries(maps?.regions||{}).map(([name,r])=>[r.hex,name]))
   sde=table
   sdeCats=categories
@@ -86,6 +92,32 @@ const games=()=>gameReady??=Promise.all([loadItems(),loadJson('categories.json')
   lines=new Map(recipes.categories.map(c=>[c.tag,c]))
   craft=new Map(recipes.items.map(r=>[r.item_id,r.craftLocation]))
 }).catch(e=>{gameReady=null;throw e})
+
+// Facility routes have different units and never enter the MPF discount calculation.
+export const acquisitionFor=id=>production.acquisition?.[id]?.note
+function duration(seconds){
+  return [Math.floor(seconds/3600)+' 小时',Math.floor(seconds%3600/60)+' 分',seconds%60+' 秒'].filter(x=>!x.startsWith('0 ')).join(' ')
+}
+export function productionFor(id){
+  const routes=production.routes[id]
+  const name=v=>sde[v.item_id]?.names.display||production.raw[v.item]||v.item
+  const options=Array.isArray(routes)?routes.map(r=>{
+    const site=[production.stations[r.site]||r.site,r.upgrade].filter(Boolean).join(' · ')
+    const inputs=r.inputs.map(v=>name(v)+' × '+v.qty+(v.capacity?' 箱（每箱 '+v.capacity+' 件）':''))
+    if(r.power)inputs.push(r.power+' MW')
+    const output=r.qty+(r.crate?' 箱'+(r.capacity?'（每箱 '+r.capacity+' 件）':''):' 件')
+    const meta=[r.preview?'测试服数据，待核实':'',r.seconds>0?duration(r.seconds):'',
+      r.secondary?'副产 '+r.secondary.item+' × '+r.secondary.qty:''].filter(Boolean)
+    return {site,inputs:inputs.join('、')||'采集',output,meta:meta.join(' · ')}
+  }):[]
+  const factory=recipeOf.get(id)
+  if(factory&&!options.some(x=>x.site.startsWith('工厂'))){
+    const inputs=Object.entries(factory.cost).map(([key,n])=>(sde[mats[key]?.[0]]?.names.display||key)+' × '+n)
+    options.push({site:factory.craftLocation.includes('factory')?'工厂':'大工厂',inputs:inputs.join('、'),
+      output:'1 箱（每箱 '+factory.numberProduced+' 件）',meta:'折扣前用量'})
+  }
+  return options
+}
 
 export function reset(){
   warehouses=[];items=[];layers=[];orders=[];claims=[];guides={};byId=new Map();signature=''
@@ -141,7 +173,7 @@ export async function load(){
   items=Object.entries({...sde,...extra}).filter(([id,i])=>i.faction!=='W'||known.has(id)).map(([id,i])=>{
     const cat=catOf(id,i), big=bulky.has(cat), mine=custom.get(id), name=mine?.name||i.names.display
     const get=(map,w)=>map.get(w.id+'\n'+id)||0
-    return {id,cat,name,nick:mine?.name?'':nicks[id]||'',raw:i.names.display,keys:keys.get(id)||[],base:baseOf(id)||'',icon:mine?.icon||iconOf(id,i),
+    return {id,cat,name,nick:mine?.name?'':nicks[id]||'',raw:i.names.stock||i.names.display,keys:keys.get(id)||[],base:baseOf(id)||'',icon:mine?.icon||iconOf(id,i),
       combat:i.combat_vehicle?0:1,source:sourceOf(id),
       qty:Object.fromEntries(warehouses.map(w=>[w.id,big?get(crates,w)*perCrate(id)+get(loose,w):cat==='Other'?get(crates,w)+get(loose,w):get(crates,w)])),
       // 大件的两种状态分开保存；qty 是折算成件的合计，用来和需求比较。
@@ -387,7 +419,7 @@ export function tasks(){
     ['大工厂','到大工厂下单',`去「大规模生产工厂」，每单 9 箱，大件 5 箱。做好运回 ${short}。`],
     ['普通工厂','到小工厂生产',`去「工厂」，大工厂做不了这些，每单最多 4 箱。做好运回 ${short}。`],
     ['改装','到改装厂升级载具','先备好底车，开进改装厂里升级。'],
-    ['其他来源','补充其他来源的物资','这些物品没有配方，要从别的渠道拿。']]
+    ['其他来源','补充其他来源的物资','点开物品查看设施配方或获取方式。']]
   // 制造本身要用掉的材料，扣掉库存里超出需求的部分，剩下的单独列成一条有余力再做的精炼任务。
   const used=new Map()
   for(const s of ['大工厂','普通工厂'])for(const {i,n} of workload(items.filter(i=>i.make&&i.source===s),s))add(used,i,n)

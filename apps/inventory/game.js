@@ -18,7 +18,8 @@ const customOf=name=>custom.get(customKey(name))||null
 /** 显示名：自定义名优先，箱装物品保留箱装后缀。 */
 export function label(name){
   const c=customOf(name)
-  return c?.name?c.name+(isCrateName(name)?'（箱装）':''):String(name??'')
+  const display=c?.name||table?.[items?.itemId(name)]?.names?.display
+  return display?display+(isCrateName(name)?'（箱装）':''):String(name??'')
 }
 
 /** 物品图标路径（相对 /game/），查不到为 null。 */

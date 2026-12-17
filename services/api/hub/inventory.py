@@ -143,6 +143,8 @@ def version(w, expected):
 
 def record_totals(db):
     """全团物品总量变化时追加趋势点。箱装与散装按 item_key 合并，与旧站曲线口径一致。"""
+    # now() is the transaction start, which can precede a writer that held the lock.
+    # Timestamp the following statement only after obtaining the global totals lock.
     db.execute("SELECT pg_advisory_xact_lock(4207001)")
     db.execute(
         """WITH cur AS (
@@ -151,7 +153,7 @@ def record_totals(db):
              WHERE w.status IN ('active','paused') GROUP BY 1),
            last AS (SELECT DISTINCT ON (item) item,qty FROM stock_history ORDER BY item,at DESC)
            INSERT INTO stock_history(item,at,qty)
-           SELECT item,now(),coalesce(cur.qty,0) FROM cur FULL JOIN last USING(item)
+           SELECT item,statement_timestamp(),coalesce(cur.qty,0) FROM cur FULL JOIN last USING(item)
            WHERE coalesce(cur.qty,0)<>coalesce(last.qty,0)
            ON CONFLICT(item,at) DO UPDATE SET qty=excluded.qty"""
     )
@@ -210,22 +212,24 @@ def detail(wid: str, user: DeviceUser):
 
 @router.post("/warehouses", response_model=Detail, status_code=201)
 def create(body: Create, user: DeviceUser):
-    if body.access == "Public":
-        admin(user)
+    admin(user)
     sections = validate(body)
     try:
         with connect() as db:
             args = (body.region, body.town, body.structure)
-            # 新地点由普通成员创建时固定为「临时」标签，与旧站一致。已有地点保留原标签。
+            # 已有地点保留原标签。
             db.execute(
                 """INSERT INTO locations(id,region,town,structure,tier) VALUES(%s,%s,%s,%s,%s)
                    ON CONFLICT DO NOTHING""",
-                (str(uuid4()), *args, body.tier if user["role"] == "admin" else "临时"),
+                (str(uuid4()), *args, body.tier),
             )
             loc = db.execute(
-                "SELECT id FROM locations WHERE lower(region)=lower(%s) AND lower(town)=lower(%s) AND lower(structure)=lower(%s)",
+                """SELECT id FROM locations WHERE lower(region)=lower(%s) AND lower(town)=lower(%s)
+                   AND lower(structure)=lower(%s) FOR UPDATE""",
                 args,
             ).fetchone()
+            if not loc:
+                raise HTTPException(409, "location_missing")
             place(db, loc["id"], body.position)
             wid = str(uuid4())
             db.execute(
@@ -276,7 +280,7 @@ def attributes(wid: str, body: Attributes, user: User):
             ):
                 return w
             if not db.execute(
-                "SELECT 1 FROM locations WHERE id=%s", (body.location_id,)
+                "SELECT 1 FROM locations WHERE id=%s FOR KEY SHARE", (body.location_id,)
             ).fetchone():
                 raise HTTPException(422, "location_missing")
             db.execute(
@@ -296,7 +300,7 @@ def change(wid: str, body: Change, user: User):
         "active": {"pause": "paused", "archive": "archived", "delete": "deleted"},
         "paused": {"resume": "active", "archive": "archived", "delete": "deleted"},
         "archived": {"restore": "paused", "delete": "deleted"},
-        "deleted": {"restore": "paused"},
+        "deleted": {},
     }
     with connect() as db:
         w = get(db, wid, True)
@@ -305,7 +309,10 @@ def change(wid: str, body: Change, user: User):
         if not target:
             raise HTTPException(409, "invalid_transition")
         db.execute("UPDATE warehouses SET status=%s,version=version+1 WHERE id=%s", (target, wid))
-        return log(db, user, wid, body.action)
+        result = log(db, user, wid, body.action)
+        if body.action == "delete":
+            db.execute("DELETE FROM warehouses WHERE id=%s", (wid,))
+        return result
 
 
 @router.put("/warehouses/{wid}/snapshot", response_model=Detail)
@@ -330,7 +337,9 @@ def write(wid, body, user, manual):
         if w["observed_at"] == body.observed_at and w["sections"] == sections:
             return w
         version(w, body.version)
-        if w["observed_at"] and body.observed_at <= w["observed_at"]:
+        if w["observed_at"] == body.observed_at:
+            raise HTTPException(409, "snapshot_time_conflict")
+        if w["observed_at"] and body.observed_at < w["observed_at"]:
             raise HTTPException(409, "stale_snapshot")
         db.execute(
             "UPDATE warehouses SET sections=%s,observed_at=%s,version=version+1 WHERE id=%s",
@@ -456,6 +465,12 @@ def changes(wid: str, user: User):
                AND e.action IN ('create','snapshot','resync') ORDER BY e.version DESC LIMIT 2""",
             (wid,),
         ).fetchall()
+        if len(rows) == 1 and rows[0]["action"] != "create":
+            baseline = db.execute(
+                "SELECT sections FROM legacy_stock_baselines WHERE warehouse_id=%s", (wid,)
+            ).fetchone()
+            if baseline:
+                rows.append(baseline)
     if not rows:
         return {"at": None, "username": None, "action": None, "deltas": []}
 

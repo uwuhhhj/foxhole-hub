@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
 
@@ -130,11 +130,15 @@ def identity(sp) -> dict:
 
 
 def header(sp, local_tz=None) -> str:
-    """游戏原样表头，附权限段：区域 - 城镇 - 建筑[ - 库存名] - 权限 - X: .. Y: ..,本地时间。"""
+    """游戏原样表头，附权限段：区域 - 城镇 - 建筑[ - 库存名] - 权限 - X: .. Y: ..,GMT+1 时间。"""
     ident = identity(sp)
     seg = ident["structure"] + (" - " + ident["name"] if ident["name"] else "")
     when = observed_at(sp)
-    clock = when.astimezone(local_tz).strftime(",%Y.%m.%d-%H.%M.%S") if when else ""
+    clock = (
+        when.astimezone(local_tz or timezone(timedelta(hours=1))).strftime(",%Y.%m.%d-%H.%M.%S")
+        if when
+        else ""
+    )
     return "{} - {} - {} - {} - X: {} Y: {}{}".format(
         ident["region"],
         ident["town"],
@@ -160,6 +164,8 @@ def _quantities(sp):
 def display_name(code, crated):
     info = item_map().get(code) or {}
     name = info.get("zh") or info.get("catalog_zh") or info.get("en") or code
+    if code in ("FortConstructionPart", "FortStructurePart"):
+        name = info.get("en") or code
     return name + (CRATE if crated else "")
 
 

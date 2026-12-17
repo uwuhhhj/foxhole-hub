@@ -1,10 +1,10 @@
 import {$, api, admin, modal, dialog, notify, esc, path, warehouse, types, foot} from './ui.js'
-import {clockField} from './paste.js'
+import {clockField,gameClock,importClock} from './paste.js'
 import {tierField} from './locations.js'
 import {prepare, check, report} from './validate.js'
 
-const errorText={admin_required:'公仓或暂停仓库仅限管理员写入',warehouse_inactive:'仓库已归档或删除，需管理员先恢复',
-  access_mismatch:'表头为公仓，目标仓库不是公仓',missing_header:'缺少游戏表头',ambiguous_rows:'同名行无法唯一匹配，请单仓导入核对',
+const errorText={admin_required:'新建仓库、更新公仓或暂停仓库仅限管理员',warehouse_inactive:'仓库已归档，需管理员先恢复',
+  access_mismatch:'表头为公仓，目标仓库不是公仓',missing_header:'缺少游戏表头',outdated_sync_template:'请更新同步工具后重新读取存档。',ambiguous_fort_parts:'旧“建筑部件”对应两种物品，请核对并清零旧行后用新版工具导入。',ambiguous_rows:'同名行无法唯一匹配，请单仓导入核对',
   invalid_header:'表头无法识别',invalid_header_time:'表头时间有误',no_rows:'没有物品行',inventory_too_large:'超出行数限制'}
 const reason=code=>code?.startsWith?.('invalid_row:')?`第 ${code.split(':')[1]} 行格式有误`:errorText[code]||code
 
@@ -20,7 +20,7 @@ function card(item,i){
   return `<section class="panel batch" data-index="${i}"><div class="bar"><label class="check"><input type="checkbox" name="pick" value="${i}" ${blocked?'disabled':'checked'}>
     <span>${name}</span></label><div class="group"><small>${types[item.access]||esc(item.access)}</small><span class="badge ${item.warehouse_id?'active':'paused'}">${kind}</span></div></div>
     <div class="row"><small>读入 ${p.supplied} 行 · 变更 ${p.changed} · 新增 ${p.added} · 保留 ${p.retained}</small></div>
-    <div class="row grid">${clockField(h.local_time||'').replace('name="clock"',`name="clock-${i}"`)}
+    <div class="row grid">${clockField(gameClock(h)).replace('name="clock"',`name="clock-${i}"`)}
     ${!item.warehouse_id&&admin()?tierField().replace('name="tier"',`name="tier-${i}"`):''}</div>
     ${report(item.issues,esc,admin(),'override-'+i)?`<div class="row">${report(item.issues,esc,admin(),'override-'+i)}</div>`:''}
     ${zero?`<div class="row"><label class="check warn"><input type="checkbox" name="zero-${i}">确认整仓库存为零</label></div>`:''}
@@ -50,7 +50,7 @@ export function batchImport(navigate,text=''){
           const zero=!item.preview.sections.some(s=>s.rows.some(r=>r.qty>0))
           if(zero&&!values['zero-'+i])throw Error('整仓为零，请先勾选确认。')
           if(item.issues?.problems.length&&!values['override-'+i])throw Error('有未通过校验的行，请核对后勾选「仍然导入」。')
-          const body={observed_at:new Date(clock).toISOString(),sections:item.preview.sections,complete:true,
+          const body={observed_at:new Date(importClock(clock,h)).toISOString(),sections:item.preview.sections,complete:true,
             confirm_empty:zero,...(h.position?{position:h.position}:{})}
           const saved=item.warehouse_id
             ?await api(warehouse(item.warehouse_id)+(item.status==='paused'?'/resync':'/snapshot'),item.status==='paused'?'POST':'PUT',{...body,version:item.version})

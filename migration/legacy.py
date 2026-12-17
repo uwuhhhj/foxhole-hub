@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from hub.db import connect
-from hub.inventory import Archive, Section
+from hub.inventory import Archive, Section, record_totals
 from psycopg import Error
 from psycopg.types.json import Jsonb
 
@@ -126,22 +126,33 @@ def migrate_data(accounts, spaces, commit=False):
             )
             report["locations"] += 1
             for p in loc["piles"]:
+                # Original entries remain in legacy_imports for audit.
+                if p.get("deleted") is True or p.get("status") == "deleted":
+                    report["deleted_warehouses"] += 1
+                    continue
+                status = p.get("status", "active")
+                if status not in ("active", "paused", "archived"):
+                    raise ValueError("Unknown legacy warehouse status")
                 if not p["sections"] or any(
                     Section.model_validate(s).model_dump() != s for s in p["sections"]
                 ):
                     raise ValueError("Lossy inventory conversion")
+                observed = stamp(p.get("refreshedAt"))
+                if observed is None and p.get("refreshedAt") not in (None, ""):
+                    raise ValueError("Invalid legacy warehouse timestamp")
                 saved = db.execute(
-                    """INSERT INTO warehouses(id,location_id,name,access,note,observed_at,sections,legacy)
-     VALUES(%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,location_id,note,sections""",
+                    """INSERT INTO warehouses(id,location_id,name,access,note,observed_at,sections,legacy,status)
+     VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,location_id,note,sections""",
                     (
                         p["id"],
                         loc["id"],
                         p["name"],
                         p["access"],
                         p.get("note") or "",
-                        p.get("refreshedAt"),
+                        observed,
                         Jsonb(p["sections"]),
                         Jsonb({k: v for k, v in p.items() if k != "sections"}),
+                        status,
                     ),
                 ).fetchone()
                 if (saved["id"], saved["location_id"], saved["note"], saved["sections"]) != (
@@ -151,6 +162,10 @@ def migrate_data(accounts, spaces, commit=False):
                     p["sections"],
                 ):
                     raise ValueError("Warehouse mismatch")
+                db.execute(
+                    "INSERT INTO legacy_stock_baselines(warehouse_id,sections) VALUES(%s,%s)",
+                    (saved["id"], Jsonb(saved["sections"])),
+                )
                 report["warehouses"] += 1
                 for section in saved["sections"]:
                     for r in section["rows"]:
@@ -159,6 +174,7 @@ def migrate_data(accounts, spaces, commit=False):
                         report["rows"] += 1
                         report["zero_rows"] += int(r["qty"] == 0)
                         report["quantity_checksum"] += r["qty"]
+        record_totals(db)
         for region, entry in (doc.get("mapNotes") or {}).items():
             if isinstance(entry, dict) and entry.get("text") and entry.get("deleted") is not True:
                 db.execute(
@@ -169,7 +185,7 @@ def migrate_data(accounts, spaces, commit=False):
         for key, entry in (doc.get("prio") or {}).items():
             if isinstance(entry, dict) and str(entry.get("lv")) in ("1", "2", "3"):
                 db.execute(
-                    "INSERT INTO item_priorities(item,level,at) VALUES(%s,%s,coalesce(%s,now()))",
+                    "INSERT INTO item_priorities(item,level,at) VALUES(item_key(%s),%s,coalesce(%s,now()))",
                     (key, int(entry["lv"]), stamp(entry.get("at"))),
                 )
                 report["priorities"] += 1

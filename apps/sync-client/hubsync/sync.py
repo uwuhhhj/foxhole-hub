@@ -5,7 +5,7 @@
 - observed_at 取存档记录的采集时间（UTC），没有采集时间的仓库跳过。
 - 公共仓库默认跳过；勾选后仅管理员账号上传。
 - 全零仓库跳过并报告，不自动发送 confirm_empty。
-- 409 重新解析一次再试，仍失败则跳过；401 停止并要求重新授权。
+- 仅版本冲突时重新解析一次，目标变化或重试失败则停止该仓写入；401 停止并要求重新授权。
 """
 
 from dataclasses import dataclass, field
@@ -44,9 +44,12 @@ ERRORS = {
     "admin_required": "需要管理员权限",
     "warehouse_inactive": "仓库已归档或删除",
     "access_mismatch": "权限与站点记录不一致",
+    "ambiguous_fort_parts": "请先在网页核对并清零旧建筑部件，再导入两种独立物品",
+    "outdated_sync_template": "请更新同步工具后重新读取存档",
     "ambiguous_rows": "同名物品行数与站点不一致，请在网页核对",
-    "stale_snapshot": "站点已有同一时间或更新的数据",
-    "warehouse_identity_reserved": "同名仓库已归档或删除",
+    "snapshot_time_conflict": "采集时间相同但库存内容不同，请核对原始记录",
+    "stale_snapshot": "站点已有更新的数据",
+    "warehouse_identity_reserved": "同名仓库已存在或已归档",
     "future_observation": "存档时间晚于服务器时间，请检查本机时钟",
     "confirm_zero_inventory": "整仓为零，需在网页确认清零",
     "version_conflict": "站点数据刚被修改",
@@ -63,11 +66,36 @@ def _zero(sections):
     return not any(r["qty"] for s in sections for r in s["rows"])
 
 
+def reconcile_extras(sp, previous, item, sections):
+    """Clear omitted extra rows only on top of this client's last successful write."""
+    groups, _ = text.body(sp)
+    index = len({entry["seg"] for entry in text.template()})
+    extra = groups[index] if len(groups) > index else []
+    current = {name: qty for name, qty in extra}
+    if len(current) != len(extra):
+        raise ValueError("模板外装备存在同名行，请核对存档")
+    if (
+        isinstance(previous, dict)
+        and item.get("warehouse_id")
+        and previous.get("id") == item["warehouse_id"]
+        and previous.get("version") == item["version"]
+        and index < len(sections)
+    ):
+        old = previous.get("extra", {})
+        if isinstance(old, dict):
+            for row in sections[index]["rows"]:
+                name = row["name"]
+                if name not in current and old.get(name) == row["qty"]:
+                    row["qty"] = 0
+    return current
+
+
 class Syncer:
-    def __init__(self, client, state: dict, include_public=False):
+    def __init__(self, client, state: dict, include_public=False, *, confirm_create=None):
         self.client = client
         self.state = state
         self.include_public = include_public
+        self.confirm_create = confirm_create
 
     def run(self, piles: list[dict], force=False) -> Report:
         report = Report()
@@ -90,7 +118,8 @@ class Syncer:
                 report.add(label, "skipped", "整仓为零或游戏尚未写入数据，未上传")
                 continue
             key, sig = text.pile_key(sp), text.signature(sp)
-            if not force and self.state.get(key) == sig:
+            last = self.state.get(key)
+            if not force and (last.get("sig") if isinstance(last, dict) else last) == sig:
                 report.add(label, "unchanged")
                 continue
             jobs.append({"sp": sp, "label": label, "key": key, "sig": sig, "when": when})
@@ -110,10 +139,22 @@ class Syncer:
 
     def _one(self, job, item, report, retried=False):
         label = job["label"]
+        if (
+            report.role != "admin"
+            and not item.get("warehouse_id")
+            and item.get("error") in (None, "admin_required")
+        ):
+            report.add(label, "skipped", "未匹配已有仓库，请管理员核对地点、仓名并建仓")
+            return
         if item.get("error"):
             report.add(label, "failed", describe(item["error"]))
             return
         sections = item["preview"]["sections"]
+        try:
+            extra = reconcile_extras(job["sp"], self.state.get(job["key"]), item, sections)
+        except ValueError as exc:
+            report.add(label, "failed", str(exc))
+            return
         if _zero(sections):
             report.add(label, "skipped", "整仓为零，未上传；如需清零请在网页确认")
             return
@@ -128,32 +169,51 @@ class Syncer:
         try:
             if not item.get("warehouse_id"):
                 header = item["header"]
+                if not self.confirm_create or not self.confirm_create(header):
+                    report.add(label, "skipped", "未确认新建仓库，已跳过")
+                    return
                 body = {k: header[k] for k in ("region", "town", "structure", "name")}
                 body |= snap | {"access": item.get("access") or header.get("access") or "Private"}
-                self.client.request("POST", "/inventory/warehouses", body)
+                saved = self.client.request("POST", "/inventory/warehouses", body)
                 status = "created"
             else:
                 wid = item["warehouse_id"]
                 payload = snap | {"version": item["version"]}
                 if item.get("status") == "paused":
-                    self.client.request("POST", f"/inventory/warehouses/{wid}/resync", payload)
+                    saved = self.client.request(
+                        "POST", f"/inventory/warehouses/{wid}/resync", payload
+                    )
                     status = "resynced"
                 else:
-                    self.client.request("PUT", f"/inventory/warehouses/{wid}/snapshot", payload)
+                    saved = self.client.request(
+                        "PUT", f"/inventory/warehouses/{wid}/snapshot", payload
+                    )
                     status = "updated"
         except AuthError:
             raise
         except ApiError as e:
             if e.status == 409 and e.detail == "stale_snapshot":
-                # 站点已有同一时间或更新的数据，记下指纹避免反复上传。
-                self.state[job["key"]] = job["sig"]
+                # 站点已有更新的数据，记下指纹避免反复上传。
+                previous = self.state.get(job["key"])
+                self.state[job["key"]] = {
+                    **(previous if isinstance(previous, dict) else {}),
+                    "sig": job["sig"],
+                }
                 report.add(label, "unchanged", describe(e.detail))
                 return
-            if e.status == 409 and not retried:
+            if e.status == 409 and e.detail == "version_conflict" and not retried:
                 fresh = self._parse([job])[0]
+                if any(item.get(k) != fresh.get(k) for k in ("warehouse_id", "access", "status")):
+                    report.add(label, "failed", "仓库匹配或状态已变化，请核对后重新同步")
+                    return
                 self._one(job, fresh, report, retried=True)
                 return
             report.add(label, "failed", describe(e.detail))
             return
-        self.state[job["key"]] = job["sig"]
+        self.state[job["key"]] = {
+            "sig": job["sig"],
+            "id": saved.get("id"),
+            "version": saved.get("version"),
+            "extra": extra,
+        }
         report.add(label, status, f"{sum(len(s['rows']) for s in sections)} 行")

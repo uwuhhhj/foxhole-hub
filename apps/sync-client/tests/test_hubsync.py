@@ -63,6 +63,35 @@ def test_game_text_round_trips_through_server_parser():
     assert sum(rows.values()) == 17
 
 
+def test_previous_raw_codes_in_extra_section():
+    from copy import deepcopy
+
+    from fastapi import HTTPException
+    from hub.imports import merge
+
+    known = [("ArmourMedicUniformC", True), ("LightBoatSonarC", False), ("SubmarineLightC", False)]
+    sp = pile(
+        items=[
+            {"code": code, "crated": crate, "quantity": qty}
+            for qty, (code, crate) in enumerate(known, 1)
+        ]
+    )
+    _, groups = parsed(sp)
+    assert len(groups) == 5 and sum(len(g) for g in groups) == 460
+    old = merge(deepcopy(groups), [], "Reserve")["sections"]
+    for s in old:
+        for row in s["rows"]:
+            row["qty"] = 0
+    outdated = [{"name": code + (" (箱装)" if crate else ""), "qty": 9} for code, crate in known]
+    old.append({"label": "储备 6", "rows": outdated + [{"name": "Other", "qty": 4}]})
+    with pytest.raises(HTTPException, match="outdated_sync_template"):
+        merge(groups + [outdated], deepcopy(old), "Reserve")
+    result = merge(groups, old, "Reserve")
+    assert result["retained"] == 1 and result["changed"] == 3 and not result["added"]
+    assert old[-1]["rows"] == [{"name": "Other", "qty": 4}]
+    assert sum(r["qty"] for s in old for r in s["rows"]) == 10
+
+
 def test_public_pile_header_and_time():
     sp = pile(name="", reserve=False)
     header, _ = parsed(sp)
@@ -122,8 +151,36 @@ def writes(api):
     return [(m, p) for m, p, _ in api.calls if p != "/inventory/parse/batch"]
 
 
+def test_admin_defaults_to_update_only():
+    api = FakeApi("admin")
+    assert Syncer(api, {}).run([pile()], force=True).count("skipped") == 1
+    assert writes(api) == []
+
+
+def test_admin_decides_per_warehouse():
+    api = FakeApi("admin")
+    prompts = []
+
+    def confirm(header):
+        prompts.append(header["name"])
+        return header["name"] == "Beta"
+
+    report = Syncer(api, {}, confirm_create=confirm).run([pile(), pile(name="Beta")])
+    assert prompts == ["Alpha", "Beta"]
+    assert report.count("skipped") == report.count("created") == 1
+    assert writes(api) == [("POST", "/inventory/warehouses")]
+
+
+def test_member_cannot_create():
+    api = FakeApi()
+    assert Syncer(api, {}, confirm_create=lambda header: True).run([pile()]).count("skipped") == 1
+    assert writes(api) == []
+    [part] = segments(text.game_text(pile()))
+    assert parse_segment(part)[0].observed_at == text.observed_at(pile())
+
+
 def test_sync_creates_updates_and_skips():
-    api = FakeApi(items={"Beta": {"warehouse_id": "w1", "version": 4, "status": "active"}})
+    api = FakeApi("admin", items={"Beta": {"warehouse_id": "w1", "version": 4, "status": "active"}})
     state = {}
     piles = [
         pile(),
@@ -133,7 +190,7 @@ def test_sync_creates_updates_and_skips():
         pile(name="Zero", items=[{"code": "Cloth", "quantity": 0, "crated": False}]),
         pile(name="NoTime", timestamp=None),
     ]
-    report = Syncer(api, state).run(piles)
+    report = Syncer(api, state, confirm_create=lambda header: True).run(piles)
     assert [r.status for r in report.results] == [
         "skipped",
         "skipped",
@@ -157,33 +214,81 @@ def test_public_needs_admin_and_paused_uses_resync():
     member = Syncer(FakeApi(), {}, include_public=True).run(piles)
     assert member.results[0].message == "公共仓库仅管理员可同步"
     api = FakeApi("admin", items={"P": {"warehouse_id": "w9", "version": 1, "status": "paused"}})
-    report = Syncer(api, {}, include_public=True).run(piles)
+    report = Syncer(api, {}, include_public=True, confirm_create=lambda header: True).run(piles)
     assert report.count("created", "resynced") == 2
     assert ("POST", "/inventory/warehouses/w9/resync") in writes(api)
 
 
+def test_conflict_never_retargets_deleted_warehouse():
+    class Deleted(FakeApi):
+        def request(self, method, path, body=None):
+            if method == "PUT":
+                self.items.clear()
+            return super().request(method, path, body)
+
+    api = Deleted(
+        "admin",
+        items={"Alpha": {"warehouse_id": "w1", "version": 1, "status": "active"}},
+        errors=[ApiError(409, "version_conflict")],
+    )
+    assert Syncer(api, {}, confirm_create=lambda header: True).run([pile()]).count("failed") == 1
+    assert writes(api) == [("PUT", "/inventory/warehouses/w1/snapshot")]
+
+
 def test_conflict_reparses_once_then_reports():
-    api = FakeApi(errors=[ApiError(409, "version_conflict"), ApiError(409, "version_conflict")])
-    report = Syncer(api, {}).run([pile()])
+    api = FakeApi(
+        "admin", errors=[ApiError(409, "version_conflict"), ApiError(409, "version_conflict")]
+    )
+    report = Syncer(api, {}, confirm_create=lambda header: True).run([pile()])
     assert report.results[0].status == "failed"
     assert [p for _, p, _ in api.calls].count("/inventory/parse/batch") == 2
-    ok = FakeApi(errors=[ApiError(409, "version_conflict"), None])
-    assert Syncer(ok, {}).run([pile()]).results[0].status == "created"
-    stale = FakeApi(errors=[ApiError(409, "stale_snapshot")])
+    ok = FakeApi("admin", errors=[ApiError(409, "version_conflict"), None])
+    assert (
+        Syncer(ok, {}, confirm_create=lambda header: True).run([pile()]).results[0].status
+        == "created"
+    )
+    stale = FakeApi("admin", errors=[ApiError(409, "stale_snapshot")])
     state = {}
-    assert Syncer(stale, state).run([pile()]).results[0].status == "unchanged" and state
+    assert (
+        Syncer(stale, state, confirm_create=lambda header: True).run([pile()]).results[0].status
+        == "unchanged"
+        and state
+    )
+
+
+def test_same_time_conflict_does_not_cache_success():
+    state = {}
+    api = FakeApi(
+        items={"Alpha": {"warehouse_id": "w", "version": 1, "status": "active"}},
+        errors=[ApiError(409, "snapshot_time_conflict")],
+    )
+    assert Syncer(api, state).run([pile()]).count("failed") == 1
+    assert not state
+
+
+def test_extra_rows_survive_intervening_write():
+    from hubsync.sync import reconcile_extras
+
+    previous = {"id": "original", "version": 3, "extra": {"Extra": 6}}
+    for wid, v in [("original", 4), ("replacement", 3)]:
+        sections = [{"rows": []} for _ in range(5)] + [{"rows": [{"name": "Extra", "qty": 6}]}]
+        reconcile_extras(pile(), previous, {"warehouse_id": wid, "version": v}, sections)
+        assert sections[5]["rows"][0]["qty"] == 6
 
 
 def test_auth_error_stops():
-    api = FakeApi(errors=[AuthError(401, "device_invalid")])
+    api = FakeApi("admin", errors=[AuthError(401, "device_invalid")])
     with pytest.raises(AuthError):
-        Syncer(api, {}).run([pile(), pile(name="B")])
+        Syncer(api, {}, confirm_create=lambda header: True).run([pile(), pile(name="B")])
     assert len(writes(api)) == 1
 
 
 def test_batch_errors_are_reported():
-    api = FakeApi(items={"Alpha": {"error": "admin_required"}})
-    assert Syncer(api, {}).run([pile()]).results[0].message == "需要管理员权限"
+    api = FakeApi("admin", items={"Alpha": {"error": "admin_required"}})
+    assert (
+        Syncer(api, {}, confirm_create=lambda header: True).run([pile()]).results[0].message
+        == "需要管理员权限"
+    )
 
 
 def test_config_round_trip(tmp_path, monkeypatch):

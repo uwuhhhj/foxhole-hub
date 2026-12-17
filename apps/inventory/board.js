@@ -1,6 +1,6 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
-import {load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
+import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
   loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
@@ -394,7 +394,7 @@ function makeView(){
       const l=list.filter(i=>i.cat===c)
       return l.length?block(c,`<small>缺 ${num(sum(l,i=>i.make))}</small>`,l.map(row).join('')):''}).join('')}</section>`
   }
-  const big=lane('大工厂','每单 9 箱，大件 5 箱'), rest=lane('精炼厂','材料')+lane('普通工厂','大工厂做不了的')+lane('改装','玩家设施，需要先有底车')+lane('其他来源','游戏数据里没有配方')
+  const big=lane('大工厂','每单 9 箱，大件 5 箱'), rest=lane('精炼厂','材料')+lane('普通工厂','大工厂做不了的')+lane('改装','玩家设施，需要先有底车')+lane('其他来源','设施生产或其他获取方式')
   return `<div class="strip">${facts([[make.length,'种要造','low'],[sum(make.filter(i=>!bulky.has(i.cat)),i=>i.make),'箱物资'],[sum(make.filter(i=>bulky.has(i.cat)),i=>i.make),'件大件']])}
     <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`
 }
@@ -451,6 +451,15 @@ function shipView(){
   return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
 }
 
+function routeDetails(i){
+  const routes=productionFor(i.id)
+  if(!routes.length)return `<p class="nick">${esc(acquisitionFor(i.id)||'暂无已核实的生产配方。')}</p>`
+  return `<details><summary>生产配方（${routes.length}）</summary>${routes.map(r=>
+    `<section><b>${esc(r.site)}</b><p>${esc(r.inputs)} → ${esc(r.output)}</p>
+    ${r.meta?`<small>${esc(r.meta)}</small>`:''}</section>`).join('')}
+    <small>资料来源 · <a href="https://foxhole.wiki.gg/wiki/Production" target="_blank" rel="noopener">Foxhole Wiki</a> · CC BY-NC-SA 4.0</small></details>`
+}
+
 function openItem(i){
   const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&`后勤运 ${bulky.has(i.cat)?haulText(i):num(i.ship)} 到前线`].filter(Boolean)
   const zone=([z,l])=>{
@@ -460,7 +469,7 @@ function openItem(i){
   $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><div><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>关闭</button></div></header>
     ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}
     <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}</span></p>${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
-    ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${Object.entries(zones).map(zone).join('')}`
+    ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${routeDetails(i)}${Object.entries(zones).map(zone).join('')}`
   $('#drawer').hidden=false
   view.item=i.id
   paint()

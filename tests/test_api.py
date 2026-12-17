@@ -78,8 +78,19 @@ def admin(member):
     return member
 
 
+def seed_warehouse(c, body):
+    with connect() as db:
+        role = db.execute("SELECT role FROM accounts WHERE username='testuser'").fetchone()["role"]
+        db.execute("UPDATE accounts SET role='admin' WHERE username='testuser'")
+    try:
+        return c.post(W, json=body)
+    finally:
+        with connect() as db:
+            db.execute("UPDATE accounts SET role=%s WHERE username='testuser'", (role,))
+
+
 def create(c):
-    r = c.post(W, json=data)
+    r = seed_warehouse(c, data)
     assert r.status_code == 201, r.text
     return W + "/" + r.json()["id"]
 
@@ -115,35 +126,85 @@ def test_permissions(member):
         member.post(path + "/actions", json={"version": 1, "action": "delete"}).status_code == 403
     )
     assert member.post(path + "/resync", json=snapshot()).status_code == 403
-    assert member.post(W, json={**data, "region": "other"}).status_code == 201
-    assert member.get(I + "/summary").json() == [{"name": "sample", "label": "inventory", "qty": 8}]
+    assert member.post(W, json={**data, "region": "other"}).status_code == 403
+    assert member.get(I + "/summary").json() == [{"name": "sample", "label": "inventory", "qty": 4}]
 
 
 def test_states(admin):
     path = create(admin)
-    for v, action in enumerate(
-        ["pause", "resync", "archive", "restore", "resume", "delete", "restore"], 1
-    ):
+    for v, action in enumerate(["pause", "resync", "archive", "restore", "resume", "delete"], 1):
         if action == "resync":
             r = admin.post(path + "/resync", json=snapshot(v))
         else:
             r = admin.post(path + "/actions", json={"version": v, "action": action})
         assert r.status_code == 200, r.text
         assert r.json()["version"] == v + 1
-        if action in ("archive", "delete"):
+        if action == "delete":
+            assert admin.get(path).status_code == 404
+            assert admin.get(I + "/events").json()[0]["action"] == "delete"
+            assert admin.get(I + "/summary").json() == []
+            assert create(admin) != path
+            break
+        if action == "archive":
             assert admin.get(I + "/summary").json() == []
             assert admin.post(W, json=data).status_code == 409
         if action != "resume":
             assert admin.put(path + "/snapshot", json=snapshot(v + 1, 3)).status_code == 409
-    assert len(admin.get(path + "/history").json()) == 8
-    assert admin.get(path).json()["status"] == "paused"
+
+
+def test_deployed_delete_permissions(admin, monkeypatch):
+    from contextlib import nullcontext
+
+    from hub import inventory
+
+    from scripts.grants import APP_GRANTS
+
+    wid = create(admin).rsplit("/", 1)[1]
+    with connect() as db:
+        role = "app_" + uuid4().hex
+        schema = db.execute("SELECT current_schema() AS name").fetchone()["name"]
+        actor = db.execute("SELECT id,role FROM accounts WHERE username='testuser'").fetchone()
+        if not db.execute(
+            "SELECT rolcreaterole OR rolsuper AS ok FROM pg_roles WHERE rolname=current_user"
+        ).fetchone()["ok"]:
+            pytest.skip("Creating a temporary restricted role requires CREATEROLE")
+        try:
+            db.execute("CREATE ROLE " + role + " NOLOGIN")
+            db.execute("GRANT " + role + " TO CURRENT_USER")
+            db.execute(
+                APP_GRANTS.replace("SCHEMA public", "SCHEMA " + schema).replace("foxhole_app", role)
+            )
+            db.execute("SET LOCAL ROLE " + role)
+            monkeypatch.setattr(inventory, "connect", lambda: nullcontext(db))
+            inventory.change(wid, inventory.Change(action="delete", version=1), actor)
+            assert not db.execute("SELECT 1 FROM warehouses").fetchone()
+            assert db.execute("SELECT 1 FROM events WHERE action='delete'").fetchone()
+            assert not db.execute(
+                "SELECT has_table_privilege('legacy_imports','SELECT') AS ok"
+            ).fetchone()["ok"]
+        finally:
+            db.rollback()
+
+
+def test_upgrade_deleted_warehouse(admin):
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "014")
+    path = create(admin)
+    with connect() as db:
+        db.execute("UPDATE warehouses SET status='deleted'")
+    command.upgrade(cfg, "head")
+    assert admin.get(path).status_code == 404
+    assert admin.get(path + "/history").json()[0]["action"] == "create"
+    assert create(admin) != path
 
 
 def test_stale_and_empty(member):
     path = create(member) + "/snapshot"
     assert member.put(path, json=snapshot()).status_code == 200
     assert member.put(path, json=snapshot()).json()["version"] == 2
-    assert member.put(path, json=snapshot(2, 1)).status_code == 409
+    assert member.put(path, json=snapshot(2, 1)).json()["detail"] == "stale_snapshot"
+    conflict = member.put(path, json=snapshot(2, 2, 10))
+    assert conflict.status_code == 409 and conflict.json()["detail"] == "snapshot_time_conflict"
     assert member.put(path, json=snapshot(2, 3, 0)).status_code == 422
     assert member.put(path, json={**snapshot(2, 3, 0), "confirm_empty": True}).status_code == 200
 
@@ -183,7 +244,7 @@ def test_import_and_notes(member):
 
 def test_partial_groups_do_not_duplicate_existing_rows(member):
     sections = [{"label": name, "rows": [{"name": name, "qty": 1}]} for name in ("A", "B", "C")]
-    result = member.post(W, json={**data, "sections": sections}).json()
+    result = seed_warehouse(member, {**data, "sections": sections}).json()
     paste = {"warehouse_id": result["id"], "version": 1, "text": "B,2\n\nC,3"}
     assert member.post(I + "/parse", json=paste).json()["detail"] == "ambiguous_rows"
     paste["text"] = "B,2\nC,3"
@@ -257,18 +318,32 @@ def test_legacy(client, tmp_path):
                                 "tier": "后方",
                                 "note": "old",
                                 "noteAt": 1767225600000,
-                                "piles": [],
+                                "piles": [
+                                    {"deleted": True},
+                                    {"status": "deleted"},
+                                    {
+                                        "id": "old1",
+                                        "name": "Test",
+                                        "access": "Private",
+                                        "refreshedAt": 1767225600000,
+                                        "sections": data["sections"],
+                                    },
+                                ],
                             }
                         ],
                         "mapNotes": {"r": {"text": "map", "at": "2026-01-01T00:00:00Z"}},
-                        "prio": {"rpg": {"lv": 3, "at": "2026-01-01T00:00:00Z"}, "x": {"lv": 0}},
+                        "prio": {
+                            "RPG (Crate)": {"lv": 3, "at": "2026-01-01T00:00:00Z"},
+                            "x": {"lv": 0},
+                        },
                         "notice": {"text": "旧公告", "at": "2026-01-01T00:00:00Z", "by": "Old"},
                     }
                 }
             ]
         )
     )
-    assert not migrate(tmp_path)["committed"]
+    report = migrate(tmp_path)
+    assert not report["committed"] and report["deleted_warehouses"] == 2
     assert migrate(tmp_path, True)["unlinked"] == 1
     assert migrate(tmp_path, True)["already_imported"]
     login = client.post(A + "/login", json=creds).json()
@@ -280,6 +355,23 @@ def test_legacy(client, tmp_path):
     assert client.get(I + "/map-notes").json()[0]["note"] == "map"
     assert [(p["item"], p["level"]) for p in client.get(I + "/priorities").json()] == [("rpg", 3)]
     assert client.get("/api/v1/notice").json()["author"] == "Old"
+    path = W + "/old1"
+    assert datetime.fromisoformat(client.get(path).json()["observed_at"]) == datetime(
+        2026, 1, 1, tzinfo=UTC
+    )
+    points = client.get(I + "/trends", params={"item": "sample"}).json()["points"]
+    assert [q for _, q in points] == [4]
+    assert client.put(path + "/snapshot", json=snapshot(qty=7)).status_code == 200
+    assert client.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": 3}]
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "015")
+    command.upgrade(cfg, "head")
+    assert client.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": 3}]
+    assert (
+        client.post(path + "/actions", json={"action": "delete", "version": 2}).status_code == 200
+    )
+    with connect() as db:
+        assert not db.execute("SELECT 1 FROM legacy_stock_baselines").fetchone()
 
 
 def test_locations_and_attributes(admin):
@@ -316,7 +408,8 @@ def test_locations_and_attributes(admin):
 
 
 def test_member_location_limits(member):
-    created = member.post(W, json={**data, "tier": "前线"}).json()
+    assert member.post(W, json={**data, "tier": "前线"}).status_code == 403
+    created = seed_warehouse(member, data).json()
     assert created["tier"] == "临时"
     edit = {"version": 1, "region": "x", "town": "t", "structure": "s", "tier": "前线"}
     assert member.put(I + "/locations/" + created["location_id"], json=edit).status_code == 403
@@ -342,11 +435,8 @@ def test_batch_parse(member):
     first, fresh, public, broken = member.post(I + "/parse/batch", json={"text": text}).json()
     assert (first["version"], first["error"], first["preview"]["changed"]) == (1, None, 2)
     assert first["preview"]["header"]["local_time"] == "2026-01-02T00:00:00"
-    assert (fresh["warehouse_id"], fresh["access"], fresh["preview"]["added"]) == (
-        None,
-        "Private",
-        1,
-    )
+    assert fresh["error"] == "admin_required" and fresh["preview"] is None
+    assert first["preview"]["header"]["observed_at"] == "2026-01-02T00:00:00+01:00"
     assert public["error"] == "admin_required" and broken["error"] == "invalid_row:10"
     [only] = member.post(I + "/parse/batch", json={"text": "a,1"}).json()
     assert only["error"] == "missing_header"
@@ -355,10 +445,82 @@ def test_batch_parse(member):
     )
 
 
+def test_import_translations_keep_packaging_and_original_labels():
+    from hub.imports import merge
+
+    sections = [
+        {
+            "label": "A",
+            "rows": [
+                {"name": "Booker风暴步枪Model 838（箱装）", "qty": 3},
+                {"name": "Booker Storm Rifle Model 838", "qty": 5},
+            ],
+        }
+    ]
+    result = merge(
+        [[{"name": "Booker Storm Rifle Model 838 (Crate)", "qty": 9}]], sections, "Reserve"
+    )
+    assert (result["changed"], result["retained"], result["added"]) == (1, 1, 0)
+    assert sections[0]["rows"] == [
+        {"name": "Booker风暴步枪Model 838（箱装）", "qty": 9},
+        {"name": "Booker Storm Rifle Model 838", "qty": 5},
+    ]
+
+
+def test_ambiguous_fort_parts(member):
+    old = [{"label": "old", "rows": [{"name": "建筑部件", "qty": 8}]}]
+    w = seed_warehouse(member, {**data, "sections": old}).json()
+    req = {"warehouse_id": w["id"], "version": 1, "text": "Structure Parts,3"}
+    assert member.post(I + "/parse", json=req).json()["detail"] == "ambiguous_fort_parts"
+    assert member.get(W + "/" + w["id"]).json()["sections"] == old
+
+
+def test_game_production():
+    import re
+
+    def read(name):
+        return json.loads((Path("packages/game-data") / f"{name}.json").read_text("utf8"))
+
+    items = read("items")
+    assert all(re.search("[一-龥]", v["names"]["display"]) for v in items.values())
+    assert items["RifleW"]["names"]["display"] == "No.2 Loughcaster 步枪"
+    assert all(r["code"] for r in read("sync/game_template"))
+    routes = read("production")["routes"]
+    outputs = set(routes) | {r["item_id"] for r in read("recipes")["items"]}
+    assert set(items) - outputs == set(read("production")["acquisition"])
+    for key, group in routes.items():
+        assert key in items and group
+        for route in group:
+            assert route["qty"] > 0
+            for mat in route["inputs"]:
+                assert mat["qty"] > 0
+                if mat["item_id"]:
+                    assert mat["item_id"] in items
+    for code, cost in [
+        ("FortConstructionPart", [250, 225, 225]),
+        ("FortStructurePart", [50, 40, 15]),
+    ]:
+        [route] = routes[code]
+        assert [r["qty"] for r in route["inputs"]] == cost
+        assert route["power"] == 2 and route["seconds"] == 300
+    assert read("manifest")["counts"]["production_routes"] == sum(map(len, routes.values()))
+
+
 def test_game_data_package():
     root = Path("packages/game-data")
     manifest = json.loads((root / "manifest.json").read_text("utf8"))
     aliases = json.loads((root / "aliases.json").read_text("utf8"))
+    items = json.loads((root / "items.json").read_text("utf8"))
+    template = json.loads((root / "sync/game_template.json").read_text("utf8"))
+    from scripts.import_game_data import norm_item_name
+
+    for row in template:
+        if row["crated"]:
+            assert items[aliases["aliases"][norm_item_name(row["name"])]]["cratable"]
+    for code in ("ArmourMedicUniformC", "LightBoatSonarC", "SubmarineLightC"):
+        assert code.lower() in aliases["display"] or code.lower() in aliases["aliases"]
+    assert aliases["aliases"]["construction parts"] == "FortConstructionPart"
+    assert aliases["aliases"]["structure parts"] == "FortStructurePart"
     assert manifest["version"] and len(aliases["aliases"]) > 600
     assert all((root / path).is_file() for path in set(aliases["icons"].values()))
     tracked = subprocess.run(
@@ -384,6 +546,15 @@ def test_priorities_templates_and_trends(admin):
     admin.put(path + "/snapshot", json=snapshot(qty=7))
     points = admin.get(I + "/trends", params={"item": "Sample (Crate)"}).json()["points"]
     assert [q for _, q in points] == [4, 7]
+
+
+def test_demand_append_serializes_order(admin):
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda n: admin.post(I + "/demand", json={"name": str(n)}), [1, 2]))
+    assert all(r.status_code == 201 for r in results)
+    with connect() as db:
+        indexes = db.execute("SELECT sort_index FROM demand_layers WHERE NOT base").fetchall()
+    assert len({r["sort_index"] for r in indexes}) == 2
 
 
 def test_demand_layers(admin):
@@ -468,7 +639,10 @@ def test_demand_lifetime(admin):
         temporary["version"] = item["version"]
     item = admin.put(url, json={**permanent, "version": 3}).json()
     assert item["enabled"] and item["expires_at"] is None
-    assert admin.post(path, json={**permanent, "expires_at": temporary["expires_at"]}).status_code == 422
+    assert (
+        admin.post(path, json={**permanent, "expires_at": temporary["expires_at"]}).status_code
+        == 422
+    )
     temporary.update(version=4, expires_at="2000-01-01T00:00:00Z")
     assert admin.put(url, json=temporary).status_code == 422
 
@@ -492,6 +666,7 @@ def test_war_days(monkeypatch):
     assert board.war_day() == 1
     clock.time = lambda: 1000 + 86400
     assert board.war_day() == 2
+
     def unavailable(url, timeout):
         raise TimeoutError
 
@@ -520,7 +695,9 @@ def test_tasks_and_claims(admin):
     admin.post(A + "/register", json={**other, "game_name": "Second"})
     token = admin.post(A + "/login", json=other).json()["token"]
     h = {"Authorization": "Bearer " + token}
-    assert [x["mine"] for x in admin.post(c, json={"key": key, "claimed": True}, headers=h).json()] == [False, True]
+    assert [
+        x["mine"] for x in admin.post(c, json={"key": key, "claimed": True}, headers=h).json()
+    ] == [False, True]
     assert admin.post(t, json={"text": "x", "level": 1}, headers=h).status_code == 403
     assert admin.delete(f"{t}/{task['id']}", headers=h).status_code == 403
     assert admin.post(I + "/demand", json={"name": "x"}, headers=h).status_code == 403
@@ -537,21 +714,34 @@ def test_tasks_and_claims(admin):
     assert admin.delete(f"{t}/{task['id']}").status_code == 204
     assert admin.get(t).json() == admin.get(c).json() == []
     assert admin.delete(f"{t}/{task['id']}").status_code == 404
+    assert admin.post(c, json={"key": key, "claimed": True}).status_code == 404
 
 
 def test_task_detail_and_mark(admin):
     t = "/api/v1/tasks"
     mark = {"hex": "TerminusHex", "points": [{"x": 0.5, "y": 0.25}, {"x": 0.1, "y": 0.9}]}
-    task = admin.post(t, json={"text": "填料", "body": " 带基础材料\n到 1 号点 ", "level": 1, "mark": mark}).json()
+    task = admin.post(
+        t, json={"text": "填料", "body": " 带基础材料\n到 1 号点 ", "level": 1, "mark": mark}
+    ).json()
     assert (task["body"], task["mark"], task["version"]) == ("带基础材料\n到 1 号点", mark, 1)
     plain = admin.post(t, json={"text": "只有标题", "level": 2}).json()
     assert plain["body"] == "" and plain["mark"] is None
-    for bad in [{**mark, "points": []}, {**mark, "hex": "../x"}, {**mark, "points": [{"x": 2, "y": 0}]}]:
+    for bad in [
+        {**mark, "points": []},
+        {**mark, "hex": "../x"},
+        {**mark, "points": [{"x": 2, "y": 0}]},
+    ]:
         assert admin.post(t, json={"text": "x", "level": 1, "mark": bad}).status_code == 422
     url = f"{t}/{task['id']}"
     new = {"text": "填料改", "level": 3, "version": 1}
     done = admin.put(url, json=new).json()
-    assert (done["text"], done["body"], done["level"], done["mark"], done["version"]) == ("填料改", "", 3, None, 2)
+    assert (done["text"], done["body"], done["level"], done["mark"], done["version"]) == (
+        "填料改",
+        "",
+        3,
+        None,
+        2,
+    )
     assert admin.put(url, json=new).status_code == 409
     assert admin.put(f"{t}/999999", json=new).status_code == 404
     assert admin.get(I + "/export").json()["tasks"][0]["text"] == "填料改"
@@ -795,7 +985,9 @@ def test_sync_client_end_to_end(admin):
         }
 
     state = {}
-    first = Syncer(Adapter(), state).run([pile(5, "2026-01-01T00:00:00Z")])
+    first = Syncer(Adapter(), state, confirm_create=lambda header: True).run(
+        [pile(5, "2026-01-01T00:00:00Z")]
+    )
     assert [r.status for r in first.results] == ["created"], first.results
     [w] = admin.get(W).json()
     assert (w["access"], w["name"]) == ("Reserve", "Alpha")
@@ -810,6 +1002,32 @@ def test_sync_client_end_to_end(admin):
     assert Syncer(Adapter(), state).run([pile(7, "2026-01-02T00:00:00Z")]).count("unchanged") == 1
     stale = Syncer(Adapter(), {}).run([pile(7, "2026-01-01T12:00:00Z")])
     assert stale.results[0].status == "unchanged"
+
+    # Distinct products must survive the full save → parse → database round trip.
+    incoming = pile(3, "2026-01-03T00:00:00Z")
+    incoming["items"].extend(
+        [
+            {"code": "FortConstructionPart", "quantity": 2, "crated": False},
+            {"code": "FortStructurePart", "quantity": 5, "crated": False},
+            {"code": "LightBoatSonarC", "quantity": 6, "crated": False},
+            {"code": "ExampleExtra", "quantity": 4, "crated": False},
+        ]
+    )
+    assert Syncer(Adapter(), state).run([incoming]).count("updated") == 1
+
+    def counts():
+        rows = admin.get(W + "/" + w["id"]).json()["sections"]
+        return {r["name"]: r["qty"] for section in rows for r in section["rows"]}
+
+    current = counts()
+    assert current["Construction Parts"] == 2 and current["Structure Parts"] == 5
+    assert (
+        current["Type F - “Abyss Trawler”"] == 6
+        and current["ExampleExtra"] == 4
+        and "建筑部件" not in current
+    )
+    assert Syncer(Adapter(), state).run([pile(4, "2026-01-04T00:00:00Z")]).count("updated") == 1
+    assert counts()["Type F - “Abyss Trawler”"] == counts()["ExampleExtra"] == 0
 
 
 def test_item_custom_and_disable(member):
@@ -853,7 +1071,7 @@ def test_item_custom_and_disable(member):
 
 def test_location_position(member):
     body = {**data, "position": {"x": 0.45, "y": 0.66}}
-    made = member.post(W, json=body).json()
+    made = seed_warehouse(member, body).json()
     assert (made["x"], made["y"]) == (0.45, 0.66)
     path = W + "/" + made["id"]
     # 没有坐标的写入保留原位置。

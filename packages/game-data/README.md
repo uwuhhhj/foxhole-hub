@@ -1,6 +1,6 @@
 # game-data
 
-Foxhole 静态游戏数据包（类似 EVE 的 SDE）：物品、分类、地区、生产配方、同步工具映射和图标。数据来自旧版后勤工具站，由 `scripts/import_game_data.py` 生成。除 `normalize.js`、`normalize.py` 和本文件外，其余文件都不要手改。
+Foxhole 静态游戏数据包（类似 EVE 的 SDE）：物品、分类、地区、生产配方、同步工具映射和图标。数据来自旧版后勤工具站，由 `scripts/import_game_data.py` 生成。中文标签由 `scripts/item_labels_zh.json` 补充。设施与其他生产路径单独生成。不要手改生成文件。
 
 Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利方所有。
 
@@ -13,7 +13,8 @@ Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利
 | `categories.json` | `order`：10 个分类的顺序；`categories`：中文名 `zh`、颜色 `color`、图标符号 `symbol`；`legacy`：旧分类到新分类的映射；`calc_categories`：生产计算器分类 |
 | `classification.json` | 战斗载具 code 和名称、阵营例外表和阵营规则 |
 | `regions.json` | `names`：地图内部 Hex id 到显示名；`loose`：松散键到显示名 |
-| `recipes.json` | 生产计算器的 214 条配方（成本、单批产量、制作地点等），每条附 `item_id` 和 `icon`（可能为 null） |
+| `recipes.json` | 原有工厂与大工厂计算器的 214 条配方（成本、单批产量、制作地点等），每条附 `item_id` 和 `icon`（可能为 null） |
+| `production.json` | 按物品 ID 索引的生产路径，包含设施、改装底车、投入、产量、装箱单位、耗电和时长 |
 | `valid_names.json` | 英文客户端完整库存中的 460 个物品名，含 `(Crate)` |
 | `sync/*.json` | 存档同步用的物品映射、城镇坐标、官方 catalog 和库存模板 |
 | `maps/` | 地区底图、建筑图标和 `index.json`（城镇标签坐标），由 `scripts/import_maps.py` 从官方 [War API 仓库](https://github.com/clapfoot/warapi)（CC BY-NC 4.0）下载并转成 webp，不计入 `manifest.json` |
@@ -57,6 +58,19 @@ Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利
 
 - `迫击炮炮弹` 改为 `MortarAmmo`。旧站误标为燃烧弹 `MortarAmmoFlame`，因此 `Incendiary Mortar Shell` 现在归一为 `迫击炮燃烧弹`。
 - 13 个缺少 code 的物品补上了 code。
+
+- 同名的建筑部件按存档代码 FortConstructionPart、FortStructurePart 分开，使用各自英文名称。旧“建筑部件”未指定归属。
+- 箱装能力同时参考已验证的导出模板。新增代码依据 [Foxhole Wiki Codenames](https://foxhole.wiki.gg/wiki/Codenames) 对应到原物品。保留旧 ID，避免现有需求模板断开关联。
+
+## 中文显示与生产路径
+
+`names.display` 保留型号并补充中文类别，已有中文显示名沿用原值。补充用语为项目译名。若显示名变化，`names.stock` 保留原始库存名，供趋势、查询和已有优先级使用。新增映射使用 `code_source=wiki`，库存分组和箱装状态仍以游戏导出为准。
+
+`production.json` 由 [Foxhole Wiki](https://foxhole.wiki.gg/wiki/Production) 贡献者的 Cargo 表生成，使用 [2026-11-30 社区快照](https://github.com/quantumperception/foxhole-logistics/blob/3e82c119e106ae4d0753e55877592d4cc654a5df/src/shared/data/recipes.json)，补充 [步兵装备工厂](https://foxhole.wiki.gg/wiki/Infantry_Kit_Factory)、[Manticore Mortar](https://foxhole.wiki.gg/wiki/Manticore_Mortar) 等条目，来源见各行 url。筛选、中文翻译、物品关联及补录后的衍生数据独立按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享。站点使用者请保留署名。快照未注明游戏版本。
+
+`qty` 是单批产量，`crate=true` 时按箱，`capacity` 为每箱件数。输入项有 capacity 时数量同样以箱计。power 为 MW，seconds 为秒，null 表示未知。preview 表示测试服参考值。`acquisition` 记录非生产获取途径及旧名称的核对提示。设施配方只在详情展示，不参与工厂队列或大工厂折扣。不要将缺少投入的未核实条目视为零成本。
+
+生产来源有更新时先审查差异，更新 `scripts/import_production.py` 中固定的来源和 SHA-256。从根目录执行 `python scripts/import_production.py <下载的快照路径>`，再运行下方生成命令刷新清单。源快照不提交到 Git。
 
 ## 重新生成
 

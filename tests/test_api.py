@@ -108,7 +108,7 @@ def test_first_admin_is_one_time_only(client):
     create_first_admin(body)
     with pytest.raises(RuntimeError):
         create_first_admin(body)
-    assert client.post(A + "/login", json=creds).json()["profile"]["role"] == "admin"
+    assert client.post(A + "/login", json=creds).json()["profile"]["role"] == "super_admin"
 
 
 def test_auth(member):
@@ -127,7 +127,7 @@ def test_permissions(member):
     )
     assert member.post(path + "/resync", json=snapshot()).status_code == 403
     assert member.post(W, json={**data, "region": "other"}).status_code == 403
-    assert member.get(I + "/summary").json() == [{"name": "sample", "label": "inventory", "qty": 4}]
+    assert member.get(I + "/summary").json() == []
 
 
 def test_states(admin):
@@ -187,12 +187,16 @@ def test_deployed_delete_permissions(admin, monkeypatch):
 
 
 def test_upgrade_deleted_warehouse(admin):
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='super_admin'")
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "014")
     path = create(admin)
     with connect() as db:
         db.execute("UPDATE warehouses SET status='deleted'")
     command.upgrade(cfg, "head")
+    assert admin.get(A + "/me").status_code == 401
+    admin.headers["Authorization"] = "Bearer " + admin.post(A + "/login", json=creds).json()["token"]
     assert admin.get(path).status_code == 404
     assert admin.get(path + "/history").json()[0]["action"] == "create"
     assert create(admin) != path
@@ -253,6 +257,8 @@ def test_partial_groups_do_not_duplicate_existing_rows(member):
 
 
 def test_access_and_password(admin):
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='super_admin'")
     first = admin.get(A + "/me").json()
     assert (
         admin.post(
@@ -347,7 +353,7 @@ def test_legacy(client, tmp_path):
     assert migrate(tmp_path, True)["unlinked"] == 1
     assert migrate(tmp_path, True)["already_imported"]
     login = client.post(A + "/login", json=creds).json()
-    assert login["profile"]["role"] == "admin"
+    assert login["profile"]["role"] == "super_admin"
     client.headers["Authorization"] = "Bearer " + login["token"]
     assert client.get(I + "/archive").json() == {"series": {}, "logs": []}
     [loc] = client.get(I + "/locations").json()
@@ -366,6 +372,7 @@ def test_legacy(client, tmp_path):
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "015")
     command.upgrade(cfg, "head")
+    client.headers["Authorization"] = "Bearer " + client.post(A + "/login", json=creds).json()["token"]
     assert client.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": 3}]
     assert (
         client.post(path + "/actions", json={"action": "delete", "version": 2}).status_code == 200
@@ -570,7 +577,7 @@ def test_game_data_package():
 
 
 def test_priorities_templates_and_trends(admin):
-    path = create(admin)
+    path = W + "/" + admin.post(W, json={**data, "tier": "前线"}).json()["id"]
     p = I + "/priorities/"
     assert admin.put(p + "Sample（箱装）", json={"level": 2}).json()["item"] == "sample"
     assert [x["level"] for x in admin.get(I + "/priorities").json()] == [2]
@@ -902,19 +909,19 @@ def test_aims(member):
     assert member.get(a).json() == []
 
 
-def test_changes(member):
-    path = create(member)
-    first = member.get(path + "/changes").json()
+def test_changes(admin):
+    path = create(admin)
+    first = admin.get(path + "/changes").json()
     assert (first["action"], first["username"]) == ("create", "testuser")
     assert first["deltas"] == [{"name": "sample", "delta": 4}]
-    member.put(path + "/snapshot", json=snapshot(qty=1))
-    assert member.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": -3}]
+    admin.put(path + "/snapshot", json=snapshot(qty=1))
+    assert admin.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": -3}]
 
 
 def test_rename_events_and_export(member):
     assert member.patch(A + "/me", json={"game_name": "Renamed"}).json()["game_name"] == "Renamed"
     create(member)
-    assert member.get(I + "/events").json()[0]["action"] == "create"
+    assert member.get(I + "/events").status_code == 403
     assert member.get(I + "/export").status_code == 403
     with connect() as db:
         db.execute("UPDATE accounts SET role='admin'")
@@ -1158,3 +1165,143 @@ def test_map_structures(client, member, monkeypatch):
     assert member.get("/api/v1/maps/a.b/structures").status_code == 404
     del client.headers["Authorization"]
     assert client.get(path).status_code == 401
+
+
+def extra_account(username, role):
+    c = TestClient(app)
+    with connect() as db:
+        db.execute(
+            """INSERT INTO accounts(username,game_name,pwd_hash,role)
+               SELECT %s,%s,pwd_hash,%s FROM accounts WHERE username='testuser'""",
+            (username, username, role),
+        )
+    token = c.post(A + "/login", json={**creds, "username": username}).json()["token"]
+    c.headers["Authorization"] = "Bearer " + token
+    return c
+
+
+def test_role_boundaries(admin):
+    root = extra_account("chief", "super_admin")
+    other = extra_account("other", "member")
+    devices = "/api/v1/devices"
+    root_device = root.post(devices, json={"name": "root"}).json()
+    device = other.post(devices, json={"name": "sync"}).json()
+    events = A + "/account-events"
+    assert other.get(events).status_code == 403
+    assert other.get(I + "/events").status_code == 403
+    path = create(admin)
+    for suffix in ("/history", "/changes"):
+        assert other.get(path + suffix).status_code == 403
+    assert admin.delete(devices + "/" + root_device["id"]).status_code == 403
+    assert [d["username"] for d in admin.get(devices + "?all=true").json()] == ["other"]
+    assert [r["username"] for r in admin.get(I + "/export").json()["accounts"]] == ["other"]
+    status = {"disabled": True, "current_password": creds["password"]}
+    assert admin.put(A + "/accounts/chief/status", json=status).status_code == 403
+    assert root.put(A + "/accounts/chief/status", json=status).status_code == 409
+    change = {
+        "role": "admin",
+        "previous_role": "member",
+        "member_id": None,
+        "previous_member_id": None,
+        "current_password": creds["password"],
+    }
+    url = A + "/accounts/other"
+    assert admin.put(url, json=change).status_code == 403
+    assert root.put(url, json=change).status_code == 200
+    assert other.get(A + "/me").status_code == 401
+    assert other.get(W, headers={"Authorization": "Bearer " + device["token"]}).status_code == 401
+    assert admin.put(url + "/status", json=status).status_code == 403
+    assert admin.put(url, json={**change, "role": "member"}).status_code == 403
+    assert root.put(url, json={**change, "role": "member", "previous_role": "admin"}).is_success
+    assert admin.put(url + "/status", json=status).status_code == 204
+    [latest] = admin.get(events + "?limit=1").json()
+    assert latest["action"] == "disable"
+    page = admin.get(events, params={"before_id": latest["id"]}).json()
+    assert [e["action"] for e in page] == ["device:create"]
+    assert {e["action"] for e in root.get(events).json()} >= {"access:admin", "access:member"}
+
+
+def test_concurrent_super_admin_disable(member):
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='super_admin'")
+    other = extra_account("other", "super_admin")
+    body = {"disabled": True, "current_password": creds["password"]}
+    with ThreadPoolExecutor(2) as pool:
+        jobs = [
+            pool.submit(c.put, A + "/accounts/" + target + "/status", json=body)
+            for c, target in [(member, "other"), (other, "testuser")]
+        ]
+    assert sorted(j.result().status_code for j in jobs) == [204, 401]
+    with connect() as db:
+        assert (
+            db.execute(
+                "SELECT count(*) AS n FROM accounts WHERE role='super_admin' AND disabled_at IS NULL"
+            ).fetchone()["n"]
+            == 1
+        )
+
+
+def test_supply_tiers_and_history(admin):
+    for index, (tier, qty) in enumerate(
+        [("前线", 100), ("中转", 80), ("后勤", 220), ("其他", 300)]
+    ):
+        body = {
+            **data,
+            "tier": tier,
+            "region": f"region{index}",
+            "sections": snapshot(qty=qty)["sections"],
+        }
+        created = admin.post(W, json=body)
+        assert created.status_code == 201
+    assert admin.get(I + "/summary").json()[0]["qty"] == 400
+    assert sum(r["qty"] for r in admin.get(I + "/stock").json()) == 700
+    loc = I + "/locations/" + created.json()["location_id"]
+    update = {"region": "region3", "town": "t", "structure": "port", "tier": "中转", "version": 1}
+    assert admin.put(loc, json=update).status_code == 200
+    assert admin.get(I + "/summary").json()[0]["qty"] == 700
+    assert admin.put(loc, json={**update, "tier": "其他", "version": 2}).status_code == 200
+    points = admin.get(I + "/trends?item=sample").json()["points"]
+    assert [q for _, q in points] == [100, 180, 400, 700, 400]
+
+
+def test_upgrade_roles_and_repeat(client):
+    from sqlalchemy.exc import DBAPIError
+
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "017")
+    with connect() as db:
+        db.execute(
+            """INSERT INTO accounts(username,game_name,pwd_hash,role,disabled_at)
+               VALUES ('old','Old','hash1','admin',now()),('player','Player','hash2','member',NULL)"""
+        )
+    with pytest.raises(DBAPIError, match="No enabled legacy administrator"):
+        command.upgrade(cfg, "head")
+    with connect() as db:
+        db.execute(
+            """INSERT INTO accounts(username,game_name,pwd_hash,role)
+               VALUES ('chief','Chief','hash3','admin')"""
+        )
+        db.execute(
+            """INSERT INTO account_events(actor,target,action)
+               SELECT id,id,'rename' FROM accounts WHERE username='player'"""
+        )
+    command.upgrade(cfg, "head")
+    with connect() as db:
+        db.execute(
+            """INSERT INTO accounts(username,game_name,pwd_hash,role)
+               VALUES ('new','New','hash4','admin')"""
+        )
+    command.upgrade(cfg, "head")
+    with connect() as db:
+        rows = db.execute(
+            "SELECT username,pwd_hash,role,disabled_at IS NOT NULL AS off FROM accounts"
+        ).fetchall()
+        assert {r["username"]: (r["pwd_hash"], r["role"], r["off"]) for r in rows} == {
+            "old": ("hash1", "super_admin", True),
+            "chief": ("hash3", "super_admin", False),
+            "player": ("hash2", "member", False),
+            "new": ("hash4", "admin", False),
+        }
+        assert (
+            db.execute("SELECT target_role FROM account_events").fetchone()["target_role"] is None
+        )

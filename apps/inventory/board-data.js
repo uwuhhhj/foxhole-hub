@@ -60,9 +60,13 @@ const sourceOf=id=>baseOf(id)!==undefined?'改装':refined.has(id)?'精炼厂':c
 const localIcon={MortarAmmo:'Mortar_Shell',MortarAmmoFL:'Mortar_Shell_Flare',MortarAmmoSH:'Mortar_Shell_Shrapnel'}
 const iconOf=(id,i)=>localIcon[id]?`/game/calcicons/items/${localIcon[id]}.png`:i.icon?'/game/'+i.icon:''
 
-export const zones={front:'前线仓库',rear:'后勤仓库',other:'其他仓库'}
-/** 地点标签决定仓库归哪一类，没列出的标签都归「其他」。 */
-export const zoneOf={前线:'front',后勤:'rear',中转:'rear'}
+export const zones={front:'前线仓库',transit:'中转仓库',rear:'后勤仓库',other:'其他仓库'}
+/** 地点标签决定仓库归哪一类，原样保留中转和后勤以区分取货顺序；临时及没列出的标签都归「其他」。 */
+export const zoneOf={前线:'front',中转:'transit',后勤:'rear'}
+/** 计入总库存、生产缺口和发运的分类。「其他」只供明细查询。 */
+export const stocked=new Set(['front','transit','rear'])
+/** 前线缺货时的取货次序：先中转，再后勤。 */
+export const supply=['transit','rear']
 // 地点以 HEX 区域开头；同一 HEX 有两处同类设施时才补城镇名。ports 是口头叫法。
 const ports={'Terminus 海港':'T港'}
 export const prios=['普通','一级','二级','三级']
@@ -191,14 +195,31 @@ export const applied=()=>layers.filter(l=>l.enabled)
 /** 把几套需求累加：数量相加，优先级取最高的一级。 */
 export const combine=list=>list.reduce((s,v)=>v?{need:s.need+v.need,front:s.front+v.front,prio:Math.min(s.prio||9,v.prio||9)%9}:s,{need:0,front:0,prio:0})
 
-/** 某一范围内的数量：kind 为 qty、crates（打包箱数）或 units（未打包件数），place 为仓库、区域或空（全部）。 */
-export const countIn=(i,kind,place='')=>warehouses.reduce((s,w)=>s+((place===w.id||!skipped.has(w.id)&&(!place||w.zone===place))&&i[kind][w.id]||0),0)
-/** 大件怎么运：优先整箱运打包的，余下用未打包的补，不够再多带一箱。 */
+/** 某一范围内的数量：kind 为 qty、crates（打包箱数）或 units（未打包件数），place 为仓库、区域或空。
+ *  空表示全部计入的仓库，不含「其他」；单选某个仓库时不论是否勾选都照实显示。 */
+export const countIn=(i,kind,place='')=>warehouses.reduce((s,w)=>s+((place===w.id||!skipped.has(w.id)&&(place?w.zone===place:stocked.has(w.zone)))&&i[kind][w.id]||0),0)
+/** 大件怎么运：先中转后后勤，每处先整箱运打包的，再用未打包的补；还差不到一箱时多带一箱，并相应少带未打包的。
+ *  每一项都不超过该处的现货，返回各处的箱数和件数，short 为仍未满足的件数。 */
 export function haul(i){
-  const per=perCrate(i.id)
-  let crates=Math.min(countIn(i,'crates','rear'),Math.floor(i.ship/per)), units=i.ship-crates*per
-  if(units>countIn(i,'units','rear')){crates++;units=0}
-  return {crates,units}
+  const per=perCrate(i.id), out={}
+  let left=i.ship
+  for(const z of supply){
+    const crates=Math.min(countIn(i,'crates',z),Math.floor(left/per))
+    left-=crates*per
+    const units=Math.min(countIn(i,'units',z),left)
+    left-=units
+    out[z]={crates,units}
+  }
+  if(left>0){
+    const z=supply.find(z=>countIn(i,'crates',z)>out[z].crates)
+    if(z){
+      out[z].crates++
+      let extra=per-left
+      left=0
+      for(const y of [...supply].reverse()){const cut=Math.min(extra,out[y].units);out[y].units-=cut;extra-=cut}
+    }
+  }
+  return {...out,short:left,crates:supply.reduce((s,z)=>s+out[z].crates,0),units:supply.reduce((s,z)=>s+out[z].units,0)}
 }
 
 /** 由计入汇总的仓库和已启用的模板算出差额和状态；任何一项变化后重新调用。 */
@@ -208,12 +229,16 @@ export function recalc(){
     const t=combine(on.map(x=>x.values.get(i.id)))
     i.need=t.need;i.frontNeed=t.front;i.prio=t.prio
     for(const z in zones)i[z]=warehouses.reduce((s,w)=>s+(!skipped.has(w.id)&&w.zone===z?i.qty[w.id]:0),0)
-    i.total=i.front+i.rear+i.other
+    // 总库存 = 前线 + 中转 + 后勤；「其他」不抵扣生产缺口，也不参与发运。
+    i.total=i.front+i.transit+i.rear
     i.packs=countIn(i,'crates');i.singles=countIn(i,'units')
     i.net=i.total-i.need
     i.make=Math.max(0,-i.net)
     i.frontGap=Math.max(0,i.frontNeed-i.front)
-    i.ship=Math.min(i.frontGap,i.rear)
+    // 前线缺口先由中转补，余量从后勤补；补不上的 frontGap - ship 留作缺货。
+    i.ship=Math.min(i.frontGap,i.transit+i.rear)
+    const near=Math.min(i.ship,i.transit)
+    i.shipFrom={transit:near,rear:i.ship-near}
     i.state=!i.need?'none':i.make?'make':'ok'
   }
 }
@@ -224,22 +249,29 @@ export const byPrio=(a,b)=>(a.prio||9)-(b.prio||9)
 const counted=zone=>warehouses.filter(w=>!skipped.has(w.id)&&w.zone===zone)
 export const placesIn=zone=>[...new Set(counted(zone).map(w=>w.short))].join('、')
 
-/** 装箱：先按优先级再按分类，同一地点的仓库合并装车，从存量最多的地点取货，每个集装箱装满 60 箱再开下一个。
- *  打包的大件一箱占一节平板，和一个集装箱一样；未打包的不上火车，放在 loose。 */
+/** 装箱：先按优先级再按分类，同一地点的仓库合并装车。先从中转取货，不够再从后勤补；同一级从存量最多的地点取，
+ *  每个集装箱装满 60 箱再开下一个。打包的大件一箱占一节平板，和一个集装箱一样；未打包的不上火车，放在 loose。 */
 export function loading(){
-  const rear=counted('rear'), loose=[]
-  const origins=[...new Set(rear.map(w=>w.location_id))].map(id=>{const ws=rear.filter(w=>w.location_id===id);return {id,short:ws[0].short,ws,boxes:[]}})
+  const loose=[]
+  const origins=supply.flatMap(zone=>{
+    const list=counted(zone)
+    return [...new Set(list.map(w=>w.location_id))].map(id=>{const ws=list.filter(w=>w.location_id===id);return {id,zone,short:ws[0].short,ws,boxes:[]}})
+  })
   const at=(o,i,kind='qty')=>o.ws.reduce((s,w)=>s+(i[kind][w.id]||0),0)
+  const tier=(zone,i,kind)=>origins.filter(o=>o.zone===zone).sort((a,b)=>at(b,i,kind)-at(a,i,kind))
   for(const i of items.filter(i=>i.ship).sort((a,b)=>byPrio(a,b)||a.index-b.index)){
     if(bulky.has(i.cat)){
-      let {crates,units}=haul(i)
-      for(const o of [...origins].sort((a,b)=>at(b,i,'crates')-at(a,i,'crates')))
-        for(let n=Math.min(crates,at(o,i,'crates'));n>0;n--,crates--)o.boxes.push({big:i,used:0,load:[]})
-      if(units)loose.push({i,n:units})
+      const h=haul(i)
+      for(const zone of supply){
+        let crates=h[zone].crates
+        for(const o of tier(zone,i,'crates'))
+          for(let n=Math.min(crates,at(o,i,'crates'));n>0;n--,crates--)o.boxes.push({big:i,used:0,load:[]})
+        if(h[zone].units)loose.push({i,n:h[zone].units,zone})
+      }
       continue
     }
     let left=i.ship
-    for(const o of [...origins].sort((a,b)=>at(b,i)-at(a,i))){
+    for(const o of supply.flatMap(zone=>tier(zone,i,'qty'))){
       let rest=Math.min(left,at(o,i))
       left-=rest
       while(rest){
@@ -401,9 +433,9 @@ export function hub(){
   const w=[...rear].sort((a,b)=>size(b.location_id)-size(a.location_id))[0]
   return w?{w,short:w.short,full:`${w.region} · ${w.town} ${w.structure}`}:{short:'后勤仓库',full:''}
 }
-/** 到哪些仓库取料：先后勤，再其他，存得多的在前；不动前线仓库和别人的私有仓库。 */
+/** 到哪些仓库取料：先后勤，再中转，存得多的在前；不动前线仓库、「其他」仓库和别人的私有仓库。 */
 export function sources(i,n){
-  const from=[], order={rear:0,other:1}
+  const from=[], order={rear:0,transit:1}
   for(const w of warehouses.filter(w=>w.zone in order&&w.access!=='Private'&&!skipped.has(w.id)&&i.qty[w.id]>0).sort((a,b)=>order[a.zone]-order[b.zone]||i.qty[b.id]-i.qty[a.id])){
     if(n<=0)break
     from.push({w,have:i.qty[w.id]});n-=i.qty[w.id]

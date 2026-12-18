@@ -70,6 +70,14 @@ nav button:hover{border-color:transparent}
 nav button.active{color:var(--ink);font-weight:650;border-bottom-color:var(--ink)}
 .online{border:0;background:none;padding:0;min-height:0;margin-left:auto;color:var(--soft);font-weight:400}
 .online[hidden]+.profile{margin-left:auto}
+.manage{position:relative;display:flex}
+.manage-menu{position:absolute;top:100%;left:-14px;z-index:20;display:grid;min-width:150px;padding:6px 0;background:var(--panel);border:1px solid var(--edge);box-shadow:0 10px 28px #0008}
+.manage-menu button{min-height:38px;padding:0 16px;border:0;background:none;text-align:left;font-size:14px;font-weight:400;color:var(--ink)}
+.manage-menu button:hover,.manage-menu button:focus-visible{background:var(--raise);outline:0}
+.segmented{display:flex;border:1px solid var(--line);background:var(--deep)}
+.segmented button{border:0;background:none;font-weight:400;color:var(--soft)}
+.segmented button[aria-pressed=true]{background:var(--raise);color:var(--ink);font-weight:650}
+.more{display:flex;justify-content:center;margin-top:14px}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.menu button{text-align:left}
 .profile{font-weight:400;max-width:230px;overflow:hidden;text-overflow:ellipsis;display:block}
 .profile:after{content:"⌄";padding-left:8px}
@@ -210,7 +218,7 @@ dialog .glyph{width:24px;height:24px}
 }
 
 /* 仓库管理：按前线、后勤、其他分块，一个地点一张卡片 */
-.home-front{--c:#dd9484}.home-rear{--c:#7fa8c9}.home-other{--c:#93a39d}
+.home-front{--c:#dd9484}.home-transit{--c:#d2b36f}.home-rear{--c:#7fa8c9}.home-other{--c:#93a39d}
 #locations>section{margin-bottom:26px}
 #locations>section>h2{display:flex;align-items:center;gap:14px;min-height:38px;padding:6px 14px;font-size:16px;color:color-mix(in srgb,var(--c) 45%,white);background:color-mix(in srgb,var(--c) 20%,var(--bg))}
 #locations>section>h2 small,#locations>section>h2 span{font-size:13px;font-weight:400}#locations>section>h2 span{margin-left:auto;white-space:nowrap}

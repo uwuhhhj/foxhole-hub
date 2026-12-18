@@ -61,7 +61,8 @@ const guide=`<section class="panel hero"><h2>还没有仓库</h2><ol>
   <button id="sample">载入示例文本</button></section>`
 
 /** 三类仓库：[地点标签, 这一类用来做什么]。 */
-const homes={front:['前线','算作前线库存，决定还要运多少'],rear:['后勤','运输和取料从这里出'],other:['其他','计入总库存，不算前线，也不从这里发运']}
+const homes={front:['前线','算作前线库存，决定还要运多少'],transit:['中转','计入总库存，前线缺货时先从这里发运'],
+  rear:['后勤','计入总库存，中转不够时从这里补，生产取料和回库也在这里'],other:['其他','只供查询，不计入总库存、生产缺口和发运']}
 export async function warehouses(show,navigate){
   const [list,locs,maps,stockRows]=await Promise.all([api(path+(admin()?'?include_inactive=true':'')),
     api('/inventory/locations'),api('/inventory/map-notes'),api('/inventory/stock')])
@@ -75,7 +76,7 @@ export async function warehouses(show,navigate){
   const size=w=>{const v=sizes.get(w.id);return v?` · ${v.kinds} 种 · ${v.crates.toLocaleString()} 箱`:''}
   const active=list.filter(w=>w.status==='active'||w.status==='paused')
   const noteOf=new Map(maps.map(m=>[m.region,m]))
-  if(!show(title('WAREHOUSES','仓库管理',`${new Set(active.map(w=>w.location_id)).size} 个地点 · ${active.length} 个仓库计入库存`,
+  if(!show(title('WAREHOUSES',admin()?'仓库管理':'仓库列表',`${new Set(active.map(w=>w.location_id)).size} 个地点 · ${active.length} 个仓库计入库存`,
     `<button id="refresh">刷新</button><button id="csv">导出 CSV</button>${admin()?'<button id="xlsx">导出 Excel</button>':''}
     <button id="batch">批量导入</button>${admin()?'<button class="primary" id="create">＋ 新建仓库</button>':''}`)+
     `<div class="tools"><input type="search" id="query" placeholder="搜索地点、仓库或备注" aria-label="搜索">
@@ -102,7 +103,7 @@ export async function warehouses(show,navigate){
       if(mode==='open' ? !active.includes(w) : mode!=='all' && w.status!==mode)continue
       byLoc.get(w.location_id)?.rows.push(w)
     }
-    const groups={front:[],rear:[],other:[]}
+    const groups={front:[],transit:[],rear:[],other:[]}
     for(const {loc,rows} of byLoc.values()){
       // 空地点只在默认视图向管理员显示，方便清理。
       if(!rows.length&&!(admin()&&mode==='open'&&!loc.warehouses))continue
@@ -246,7 +247,8 @@ function note(w,navigate){
 }
 
 export async function detail(show,navigate,id){
-  const [w,delta,all]=await Promise.all([api(warehouse(id)),api(warehouse(id)+'/changes').catch(()=>null),api(path).catch(()=>[]),loadItems().catch(()=>{})])
+  // 变动记录只对两级管理员开放，普通成员不请求 changes，照常读取库存。
+  const [w,delta,all]=await Promise.all([api(warehouse(id)),admin()?api(warehouse(id)+'/changes').catch(()=>null):null,api(path).catch(()=>[]),loadItems().catch(()=>{})])
   const siblings=all.filter(x=>x.location_id===w.location_id&&x.id!==w.id&&(x.status==='active'||x.status==='paused'))
   let focus=state.focus||''
   state.focus=''

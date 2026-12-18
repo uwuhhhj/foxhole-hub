@@ -64,11 +64,14 @@ def create(body: DeviceName, user: User, response: Response):
 
 @router.get("", response_model=list[Device])
 def devices(user: User, everyone: Annotated[bool, Query(alias="all")] = False):
-    """本人有效设备。管理员可传 all=true 查看全部账号。"""
+    """本人有效设备。all=true 返回管理范围内及本人的设备。"""
     with connect() as db:
         if everyone:
             admin(user)
-            return db.execute(QUERY + "ORDER BY a.username,d.created_at").fetchall()
+            return db.execute(
+                QUERY + "AND (%s OR a.role='member' OR a.id=%s) ORDER BY a.username,d.created_at",
+                (user["role"] == "super_admin", user["id"]),
+            ).fetchall()
         return db.execute(
             QUERY + "AND d.account_id=%s ORDER BY d.created_at", (user["id"],)
         ).fetchall()
@@ -78,15 +81,21 @@ def devices(user: User, everyone: Annotated[bool, Query(alias="all")] = False):
 def revoke(device_id: str, user: User):
     with connect() as db:
         row = db.execute(
-            """SELECT account_id FROM devices
-               WHERE id::text=%s AND revoked_at IS NULL FOR UPDATE""",
+            """SELECT d.account_id,a.role FROM devices d JOIN accounts a ON a.id=d.account_id
+               WHERE d.id::text=%s AND d.revoked_at IS NULL FOR UPDATE OF a""",
             (device_id,),
         ).fetchone()
         if not row:
             raise HTTPException(404, "device_missing")
         if row["account_id"] != user["id"]:
             admin(user)
-        db.execute("UPDATE devices SET revoked_at=now() WHERE id::text=%s", (device_id,))
+            if user["role"] != "super_admin" and row["role"] != "member":
+                raise HTTPException(403, "super_admin_required")
+        if not db.execute(
+            "UPDATE devices SET revoked_at=now() WHERE id::text=%s AND revoked_at IS NULL",
+            (device_id,),
+        ).rowcount:
+            raise HTTPException(404, "device_missing")
         db.execute(
             "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,'device:revoke')",
             (user["id"], row["account_id"]),

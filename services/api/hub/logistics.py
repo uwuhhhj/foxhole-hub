@@ -197,7 +197,7 @@ def trend(user: User, item: Annotated[str, Query(min_length=1, max_length=180)],
 
 @router.get("/export")
 def export(user: User) -> dict:
-    """管理员整库业务备份（JSON）。不含账号凭据与会话；恢复请使用数据库备份。"""
+    """业务导出。管理员只导出普通成员账号，超级管理员可导出全部账号。不含凭据与会话。"""
     admin(user)
     queries = {
         "locations": "SELECT id,region,town,structure,tier,note,note_at,version,x,y FROM locations",
@@ -222,6 +222,8 @@ def export(user: User) -> dict:
     }
     with connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        if user["role"] != "super_admin":
+            queries["accounts"] += " WHERE role='member'"
         data = {key: db.execute(sql + " ORDER BY 1").fetchall() for key, sql in queries.items()}
         data["exported_at"] = db.execute("SELECT now() AS t").fetchone()["t"]
     return data

@@ -124,8 +124,8 @@ deploy_release() {
     printf '%s\n' "$active" > "$root/older"
 }
 require_admin() {
-    test "$(db psql -XAtq -U foxhole_owner -d foxhole -c "SELECT EXISTS(SELECT 1 FROM accounts WHERE role='admin')" </dev/null)" = t ||
-        { echo "缺少管理员，请执行 install 或先导入旧数据" >&2; exit 1; }
+    test "$(db psql -XAtq -U foxhole_owner -d foxhole -c "SELECT EXISTS(SELECT 1 FROM accounts WHERE role='super_admin' AND disabled_at IS NULL)" </dev/null)" = t ||
+        { echo "缺少启用中的超级管理员，请执行 install 或先导入旧数据" >&2; exit 1; }
 }
 case "$cmd" in
     install|update|prepare) update ;;

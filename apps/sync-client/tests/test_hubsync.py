@@ -157,8 +157,9 @@ def test_admin_defaults_to_update_only():
     assert writes(api) == []
 
 
-def test_admin_decides_per_warehouse():
-    api = FakeApi("admin")
+@pytest.mark.parametrize("role", ["admin", "super_admin"])
+def test_admin_decides_per_warehouse(role):
+    api = FakeApi(role)
     prompts = []
 
     def confirm(header):

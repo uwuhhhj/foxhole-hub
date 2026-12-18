@@ -1,5 +1,5 @@
-import {$, page, state, api, admin, dialog, modal, notify, signedOut, title, foot,
-  mayLeave, passwordField, esc, options, roles, time, empty} from './ui.js'
+import {$, page, state, api, admin, superAdmin, dialog, modal, notify, signedOut, title, foot,
+  mayLeave, passwordField, esc, options, roles, roleName, isAdminRole, time, empty} from './ui.js'
 import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
 import {miniOpen} from './mini.js'
@@ -66,9 +66,8 @@ form.onsubmit=async event=>{
 function profile() {
   if(!mayLeave())return
   const me=state.user
-  modal('个人账号',`<div class="info">${esc(me.username)} · ${roles[me.role]}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
-    <div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义'],
-      ...(admin()?[['list','仓库管理'],['archive','操作记录'],['accounts','账号管理']]:[])].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>
+  modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
+    <div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>
     <div class="footer"><button id="rename">修改游戏名</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
   dialog.querySelector('.menu').onclick=e=>{
     const to=e.target.dataset.to
@@ -77,7 +76,7 @@ function profile() {
   $('#rename').onclick=()=>modal('修改游戏名',`<form><label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(me.game_name)}"></label>
     <p class="sub">名称会显示在操作记录和在线成员中。成员绑定不变。</p>${foot('保存')}</form>`,async({game_name})=>{
       state.user=await api('/auth/me','PATCH',{game_name})
-      $('#profile').textContent=state.user.game_name+' · '+roles[state.user.role]
+      $('#profile').textContent=state.user.game_name+' · '+roleName(state.user.role)
       dialog.close()
       notify('游戏名已更新。')
     })
@@ -96,93 +95,154 @@ function profile() {
     })
 }
 
+/** 账号写入遇到并发修改时只重新读取，不重放；密码只留在本次表单里。 */
+const reread=fn=>async values=>{
+  try{await fn(values)}catch(e){
+    if(!['account_conflict','version_conflict','account_missing'].includes(e.code))throw e
+    dialog.close()
+    navigate('accounts')
+    notify(e.message)
+  }
+}
 async function accounts(show) {
   const data=await api('/auth/accounts')
+  const me=state.user.username, sup=superAdmin()
   const linked=new Map(data.members.map(m=>[m.id,m.name]))
+  // 管理员看不到其他管理员的账号行，成员名册不代表其余成员都未关联，由服务器判断占用。
   const assigned=new Set(data.accounts.map(a=>a.member_id))
-  if(!show(title('DIRECTORY','账号管理',`${data.accounts.length} 个账号 · ${data.members.length} 名游戏成员`)+
-    `<div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称或编号"></div><div class="panel" id="people"></div>`))return
+  if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人及普通成员'} · ${data.accounts.length} 个账号`)+
+    `${sup?'':'<p class="info">管理员可以关联、停用和恢复普通成员账号。改变角色请联系超级管理员。</p>'}
+    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称或编号"></div><div class="panel" id="people"></div>`))return
+  // 本人：管理员只读，超级管理员只能改自己的成员关联。他人：超级管理员全部可管，管理员只管普通成员。
+  const can=a=>a.username===me?{link:sup,status:false,role:false}:sup?{link:true,status:true,role:true}
+    :a.role==='member'?{link:true,status:true,role:false}:{link:false,status:false,role:false}
   const render=()=>{
     const term=$('#filter').value.toLowerCase()
     $('#people').innerHTML=data.accounts.map((a,i)=>{
       if(![a.username,a.game_name,a.member_id].join(' ').toLowerCase().includes(term))return ''
-      return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}
-        <p class="muted">${roles[a.role]} · ${a.member_id ? esc(linked.get(a.member_id)+' / '+a.member_id) : '未绑定成员'}
+      const c=can(a)
+      return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}${a.username===me?' <small class="muted">本人</small>':''}
+        <p class="muted">${roleName(a.role)} · ${a.member_id ? esc((linked.get(a.member_id)||'未知成员')+' / '+a.member_id) : '未关联成员'}
           · 最近登录 ${a.last_login?time(a.last_login):'从未'}${a.disabled?' · <b class="down">已停用</b>':''}</p></div>
-        <div class="group">${a.username!==state.user.username?`<button data-status="${i}">${a.disabled?'启用':'停用'}</button>`:''}<button data-id="${i}">管理</button></div></div>`
+        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.link?`<button data-id="${i}">${c.role?'管理':'成员关联'}</button>`:''}
+        ${!c.status&&!c.link?'<small class="muted">只读</small>':''}</div></div>`
     }).join('') || empty('未找到账号')
   }
   $('#filter').oninput=render
   render()
   $('#people').onclick=event=>{
     const s=data.accounts[event.target.dataset.status]
-    if(s)return modal((s.disabled?'启用':'停用')+'账号 · '+s.username,`<form><p>${s.disabled?'启用后该账号可以重新登录。':'停用后该账号立即退出所有设备，不能登录，也不能用同步设备写入。可随时重新启用。'}</p>
-      ${passwordField('你的管理员密码')}${foot('确认'+(s.disabled?'启用':'停用'))}</form>`,async({current_password})=>{
+    if(s&&can(s).status)return modal((s.disabled?'恢复':'停用')+'账号 · '+s.username,`<form><p>${s.disabled?'恢复后该账号可以重新登录。':'停用后该账号立即退出所有设备，同步设备授权也会失效。可随时恢复。'}</p>
+      ${passwordField('你本人的登录密码')}${foot('确认'+(s.disabled?'恢复':'停用'))}</form>`,reread(async({current_password})=>{
         await api('/auth/accounts/'+encodeURIComponent(s.username)+'/status','PUT',{disabled:!s.disabled,current_password})
         dialog.close()
         navigate('accounts')
-        notify(s.disabled?'账号已启用。':'账号已停用。')
-      })
+        notify(s.disabled?'账号已恢复。':'账号已停用。')
+      }))
     const a=data.accounts[event.target.dataset.id]
-    if(!a)return
+    if(!a||!can(a).link)return
+    const c=can(a)
     const choices=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
-    modal('管理账号 · '+a.username,`<form>
-      <label>角色<select name="role">${options(Object.entries(roles).filter(([r])=>a.username!==state.user.username||r==='admin'),a.role)}</select></label>
-      <label>关联游戏成员<select name="member_id">${options([['','保持未绑定'],...choices],a.member_id||'')}</select></label>
-      <p class="sub">请先核实身份。修改角色会让该账号的已有登录失效。</p>
-      ${passwordField('你的管理员密码')}${foot('确认变更')}</form>`,async values=>{
+    modal((c.role?'管理账号 · ':'成员关联 · ')+a.username,`<form>
+      ${c.role?`<label>角色<select name="role">${options(Object.entries(roles),a.role)}</select></label>`:`<p class="sub">角色：${roleName(a.role)}</p>`}
+      <label>关联游戏成员<select name="member_id">${options([['','不关联'],...choices],a.member_id||'')}</select></label>
+      <p class="sub">请先核实身份。${c.role?'改变角色会让该账号的登录和同步设备授权立即失效。':''}</p>
+      ${passwordField('你本人的登录密码')}${foot('确认变更')}</form>`,reread(async values=>{
+        const role=c.role?values.role:a.role
         await api('/auth/accounts/'+encodeURIComponent(a.username),'PUT',{
-          ...values,member_id:values.member_id||null, previous_role:a.role,previous_member_id:a.member_id
+          role,member_id:values.member_id||null,current_password:values.current_password,
+          previous_role:a.role,previous_member_id:a.member_id
         })
         dialog.close()
         state.user=await api('/auth/me')
         navigate('accounts')
-        notify('账号信息已更新。')
-      })
+        notify(role!==a.role?`已改为${roleName(role)}，对方需要重新登录。`:'成员关联已更新。')
+      }))
   }
 }
 
-async function archive(show){
+const accountLabels={enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备'}
+/** 账号事件的说明。access 前后角色相同是保存关联，不同是改权；旧记录没有角色时不按当前角色倒推。 */
+function accountLabel(e){
+  if(!e.action.startsWith('access:'))return accountLabels[e.action]||e.action
+  const to=e.target_role||e.action.slice(7)
+  if(!e.previous_role)return `设为${roleName(to)}（原角色未记录）`
+  return e.previous_role===to?'保存成员关联':`改权 ${roleName(e.previous_role)} → ${roleName(to)}`
+}
+const PAGE=100
+async function archive(show,navigate,id){
   const [{logs,series},recent]=await Promise.all([api('/inventory/archive'),api('/inventory/events?limit=500')])
   const lines=Object.values(series).sort((a,b)=>a.n.localeCompare(b.n,'zh'))
-  if(!show(title('ARCHIVE','操作记录','新版的仓库与地点操作，以及旧站迁移的只读档案。','<button id="backup">导出 JSON 备份</button>')+
-    `<div class="tools"><select aria-label="档案类型" id="kind"><option value="recent">新版操作（${recent.length}）</option>
-      <option value="log">旧站日志（${logs.length}）</option>
-      <option value="series">物品历史（${lines.length}）</option></select>
-      <input type="search" id="filter" placeholder="搜索档案" aria-label="搜索档案"></div><div class="panel" id="records"></div>`))return
+  // 账号记录独立分页：以最后一条的 id 作为 before_id 继续读取。
+  const people={list:[],more:true,busy:false}
+  const views=[['recent','库存操作'],['accounts','账号记录'],['log','旧站日志'],['series','物品历史']]
+  let kind=views.some(([k])=>k===id)?id:'recent'
+  if(!show(title('ARCHIVE','操作记录',superAdmin()?'全部仓库、地点和账号操作，以及旧站迁移的只读档案。':'仓库、地点和普通成员账号的操作，以及旧站迁移的只读档案。',
+    '<button id="backup" title="账号只含你可管理的范围，不含密码和会话。不是可恢复的完整数据库备份。">导出业务数据</button>')+
+    `<div class="tools"><div class="segmented" role="group" aria-label="记录类型" id="kind">${views.map(([k,l])=>`<button data-kind="${k}" aria-pressed="${k===kind}">${l}</button>`).join('')}</div>
+      <input type="search" id="filter" placeholder="搜索记录" aria-label="搜索记录"></div><div class="panel" id="records"></div><div class="more" id="more"></div>`))return
+  const loadPeople=async()=>{
+    if(people.busy||!people.more)return
+    people.busy=true
+    $('#more').innerHTML='<p class="muted">读取中…</p>'
+    try{
+      const last=people.list.at(-1)
+      const next=await api(`/auth/account-events?limit=${PAGE}`+(last?'&before_id='+last.id:''))
+      people.list.push(...next)
+      people.more=next.length===PAGE
+    }catch(e){notify(e.message)}finally{people.busy=false}
+    render()
+  }
   const render=()=>{
     const term=$('#filter').value.toLowerCase()
     const match=text=>text.toLowerCase().includes(term)
-    const kind=$('#kind').value
+    $('#kind').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind))
     $('#records').innerHTML=(kind==='recent'?
       recent.filter(e=>match([e.target,e.username,e.action,labels[e.action]].join(' '))).map(e=>`<div class="row"><div>
         <b>${e.kind==='location'?'地点':'仓库'} · ${esc(locationLabels[e.action]&&e.kind==='location'?locationLabels[e.action]:labels[e.action]||e.action)}</b>　${esc(e.target)}
         <p class="muted">${esc(e.username)} · ${time(e.at)}${e.version?' · v'+e.version:''}</p></div>
         ${e.kind==='warehouse'?`<button data-open="${esc(e.target_id)}">查看</button>`:''}</div>`):
+      kind==='accounts'?
+      people.list.filter(e=>match([e.actor,e.target,e.action,accountLabel(e)].join(' '))).map(e=>`<div class="row"><div>
+        <b>账号 · ${esc(accountLabel(e))}</b>　${esc(e.target)}${e.target_role&&!e.action.startsWith('access:')?` <small class="muted">${roleName(e.target_role)}</small>`:''}
+        <p class="muted">${esc(e.actor)} · ${time(e.at)}</p></div></div>`):
       kind==='log' ?
       logs.filter(l=>match([l.op,l.action,l.detail].join(' '))).map(l=>`<div class="row"><div><b>${esc(l.action)}</b>　${esc(l.detail)}
         <p class="muted">${esc(l.op)} · ${time(l.t)}</p></div></div>`):
       lines.filter(l=>match(l.n)).map(l=>`<div class="row"><div><b>${esc(l.n)}</b>
         <p class="muted">${l.p.map(([t,q])=>time(t)+'　'+q.toLocaleString()).join('<br>')}</p></div></div>`)
-    ).join('')||empty('没有匹配的历史记录')
+    ).join('')||empty(kind==='accounts'&&people.busy?'读取中…':'没有匹配的记录')
+    $('#more').innerHTML=kind==='accounts'&&people.more&&people.list.length?`<button id="next">加载更早的 ${PAGE} 条</button>`:''
   }
-  $('#filter').oninput=$('#kind').onchange=render
+  const pick=k=>{
+    kind=k
+    // 子视图记在地址里，刷新后停在同一页。
+    history.replaceState(null,'','#archive/'+k)
+    if(k==='accounts'&&!people.list.length)loadPeople()
+    else render()
+  }
+  $('#filter').oninput=render
+  $('#kind').onclick=e=>{const k=e.target.closest('[data-kind]')?.dataset.kind;if(k)pick(k)}
+  $('#more').onclick=e=>{if(e.target.id==='next')loadPeople()}
   $('#backup').onclick=async e=>{
-    e.currentTarget.disabled=true
+    const b=e.currentTarget
+    b.disabled=true
     try{
       const data=await api('/inventory/export')
       const {stamp}=await import('./export.js')
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}))
-      const a=Object.assign(document.createElement('a'),{href:url,download:`业务备份-${stamp()}.json`})
+      const a=Object.assign(document.createElement('a'),{href:url,download:`业务数据-${stamp()}.json`})
       document.body.append(a);a.click();a.remove()
       setTimeout(()=>URL.revokeObjectURL(url),1000)
-    }catch(err){notify(err.message)}finally{e.target.disabled=false}
+      notify('已导出业务数据。它不是可恢复的完整数据库备份。')
+    }catch(err){notify(err.message)}finally{b.disabled=false}
   }
   $('#records').onclick=e=>{
     const id=e.target.closest('[data-open]')?.dataset.open
     if(id)navigate('detail',id)
   }
-  render()
+  if(kind==='accounts')loadPeople()
+  else render()
 }
 const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
@@ -207,8 +267,12 @@ function navigate(name,id,{quiet=false,record=true}={}){
   if(record&&location.hash!==shown)history.pushState(null,'',shown)
   const board=isBoard(name)
   page.className=board?'hub':'wrap'
-  document.querySelectorAll('nav button').forEach(btn=>{
-    const on=btn.dataset.page===(name==='detail'||name==='list'?'stock':name)
+  // 管理员的仓库管理、操作记录和账号管理归在「管理」下；普通成员的仓库列表归在「库存」下。
+  const managing=adminOnly.includes(name)||name==='list'&&admin()
+  $('#manage').classList.toggle('active',managing)
+  closeManage()
+  document.querySelectorAll('nav button[data-page]').forEach(btn=>{
+    const on=!managing&&btn.dataset.page===(name==='detail'||name==='list'?'stock':name)
     btn.classList.toggle('active',on)
     if(on)btn.setAttribute('aria-current','page')
     else btn.removeAttribute('aria-current')
@@ -239,7 +303,7 @@ function enter(user){
   resetBoard(navigate)
   $('#gate').hidden=true
   $('#workspace').hidden=false
-  $('#profile').textContent=user.game_name+' · '+roles[user.role]
+  $('#profile').textContent=user.game_name+' · '+roleName(user.role)
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
   // 物品自定义影响所有页面的显示名和图标，先载入再进入首页；失败时照常使用默认名称。
   api('/inventory/item-custom').then(setCustom).catch(()=>{}).finally(()=>open())
@@ -267,7 +331,7 @@ const since=t=>{
   return m<60?`${m} 分钟`:`${Math.floor(m/60)} 小时 ${m%60} 分`
 }
 const onlineList=()=>(state.online||[]).map(o=>`<div class="row"><span class="name"><span class="dot-on"></span>${esc(o.game_name)}
-  ${o.role==='admin'?'<small>管理员</small>':''}</span><small>在线 ${since(o.since)}</small></div>`).join('')
+  ${isAdminRole(o.role)?`<small>${roleName(o.role)}</small>`:''}</span><small>在线 ${since(o.since)}</small></div>`).join('')
 $('#online').onclick=()=>modal('在线成员',`<div class="panel" id="online-list">${onlineList()}</div>`)
 // 静默刷新：看板页自行判断是否正在编辑；仓库管理页只在无弹窗、无筛选且停在顶部时刷新。
 async function refresh(){
@@ -293,7 +357,25 @@ document.addEventListener('paste',e=>{
 })
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)beat()})
 $('#profile').onclick=profile
-document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))
+document.querySelectorAll('nav button[data-page]').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))
+// 顶部「管理」：仓库管理、操作记录、账号管理，只对两级管理员显示；直链由 open() 再按权限拦截。
+function closeManage(){
+  $('#manage-menu').hidden=true
+  $('#manage').setAttribute('aria-expanded','false')
+}
+$('#manage').onclick=e=>{
+  e.stopPropagation()
+  const open=$('#manage-menu').hidden
+  $('#manage-menu').hidden=!open
+  $('#manage').setAttribute('aria-expanded',String(open))
+  if(open)$('#manage-menu button').focus()
+}
+$('#manage-menu').onclick=e=>{
+  const to=e.target.closest('[data-to]')?.dataset.to
+  if(to){closeManage();navigate(to)}
+}
+document.addEventListener('click',e=>{if(!e.target.closest?.('.manage'))closeManage()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#manage-menu').hidden){closeManage();$('#manage').focus()}})
 
 async function boot(){
   $('.submit').disabled=false

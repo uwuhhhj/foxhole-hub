@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Annotated, Literal
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, SecretStr
@@ -35,8 +35,11 @@ def throttle(request: Request):
             raise HTTPException(429, "try_later", headers={"Retry-After": "60"})
 
 
+Role = Literal["member", "admin", "super_admin"]
+
+
 def admin(user):
-    if user["role"] != "admin":
+    if user["role"] not in ("admin", "super_admin"):
         raise HTTPException(403, "admin_required")
 
 
@@ -62,7 +65,7 @@ class PasswordChange(BaseModel):
 
 class Profile(BaseModel):
     username: str
-    role: Literal["admin", "member"]
+    role: Role
     game_name: str
     member_id: str | None
 
@@ -88,10 +91,10 @@ class Directory(BaseModel):
 
 
 class AccessChange(BaseModel):
-    role: Literal["admin", "member"]
+    role: Role
     member_id: str | None
     current_password: SecretStr = Field(min_length=1, max_length=72)
-    previous_role: Literal["admin", "member"]
+    previous_role: Role
     previous_member_id: str | None
 
 
@@ -264,10 +267,43 @@ def directory(user: User):
         return {
             "accounts": db.execute(
                 """SELECT username,game_name,role,member_id,last_login,
-                   disabled_at IS NOT NULL AS disabled FROM accounts ORDER BY username"""
+                   disabled_at IS NOT NULL AS disabled FROM accounts
+                   WHERE %s OR role='member' OR id=%s ORDER BY username""",
+                (user["role"] == "super_admin", user["id"]),
             ).fetchall(),
             "members": db.execute("SELECT id,name FROM members ORDER BY name,id").fetchall(),
         }
+
+
+class AccountEvent(BaseModel):
+    id: int
+    at: datetime
+    actor: str
+    target: str
+    action: str
+    previous_role: Role | None
+    target_role: Role | None
+
+
+@router.get("/account-events", response_model=list[AccountEvent])
+def account_events(
+    user: User,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    before_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
+):
+    """按事件编号倒序。管理员仅可查看当时目标为普通成员且未改权的记录。"""
+    admin(user)
+    with connect() as db:
+        return db.execute(
+            """SELECT e.id,e.at,a.username AS actor,t.username AS target,e.action,
+                      e.previous_role,e.target_role
+               FROM account_events e JOIN accounts a ON a.id=e.actor
+               JOIN accounts t ON t.id=e.target
+               WHERE (%s OR (e.previous_role='member' AND e.target_role='member'))
+               AND (%s::bigint IS NULL OR e.id < %s)
+               ORDER BY e.id DESC LIMIT %s""",
+            (user["role"] == "super_admin", before_id, before_id, limit),
+        ).fetchall()
 
 
 class StatusChange(BaseModel):
@@ -276,6 +312,7 @@ class StatusChange(BaseModel):
 
 
 def lock_accounts(db, user, username, password):
+    db.execute("SELECT pg_advisory_xact_lock(4207018)")
     # 按相同顺序锁定操作人和目标，避免并发互相降权。
     rows = db.execute(
         """SELECT id,username,role,member_id,pwd_hash,disabled_at FROM accounts
@@ -297,6 +334,9 @@ def lock_accounts(db, user, username, password):
     target = next((r for r in rows if r["username"] == username), None)
     if not target:
         raise HTTPException(404, "account_missing")
+    # 唯一可管理超级管理员的是另一名已锁定、启用中的超级管理员。
+    if actor["role"] != "super_admin" and target["role"] != "member" and actor != target:
+        raise HTTPException(403, "super_admin_required")
     return actor, target
 
 
@@ -326,8 +366,10 @@ def access(username: str, body: AccessChange, user: User):
     admin(user)
     with connect() as db:
         actor, target = lock_accounts(db, user, username, body.current_password)
-        if actor == target and body.role != "admin":
+        if actor == target and body.role != actor["role"]:
             raise HTTPException(409, "own_role")
+        if actor["role"] != "super_admin" and (actor == target or body.role != "member"):
+            raise HTTPException(403, "super_admin_required")
         if (target["role"], target["member_id"]) != (body.previous_role, body.previous_member_id):
             raise HTTPException(409, "account_conflict")
         if (
@@ -347,7 +389,7 @@ def access(username: str, body: AccessChange, user: User):
             db.execute("DELETE FROM sessions WHERE account_id=%s", (target["id"],))
             revoke_devices(db, target["id"])
         db.execute(
-            "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
-            (user["id"], target["id"], "access:" + body.role),
+            "INSERT INTO account_events(actor,target,action,previous_role) VALUES(%s,%s,%s,%s)",
+            (user["id"], target["id"], "access:" + body.role, target["role"]),
         )
         return result

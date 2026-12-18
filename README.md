@@ -6,7 +6,7 @@
 
 ## 快速安装
 
-预构建包适用于 Linux amd64。服务器需要 Docker、Compose、Python 3.11 以上版本、curl、OpenSSL 和 flock。首次安装在服务器上从项目根目录执行，按提示创建首位管理员。
+预构建包适用于 Linux amd64。服务器需要 Docker、Compose、Python 3.11 以上版本、curl、OpenSSL 和 flock。首次安装在服务器上从项目根目录执行，按提示创建首位超级管理员。
 
 ```bash
 sudo install -d -m 700 /opt/foxhole-hub/runner
@@ -38,7 +38,7 @@ $env:PYTHONPATH = "services/api"
 & $py -m uvicorn scripts.serve:app --host 127.0.0.1 --port 18100
 ```
 
-浏览器打开 http://127.0.0.1:18100/ 。本地交互文档位于 /docs，健康检查为 GET /api/health。全新开发库可在首次注册前执行 `& $py scripts/init_admin.py` 创建管理员。只启动 API 时可改用 hub.main:app。
+浏览器打开 http://127.0.0.1:18100/ 。本地交互文档位于 /docs，健康检查为 GET /api/health。全新开发库可在首次注册前执行 `& $py scripts/init_admin.py` 创建超级管理员。只启动 API 时可改用 hub.main:app。
 
 ## 验证
 

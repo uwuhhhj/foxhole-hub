@@ -108,7 +108,7 @@ class Syncer:
             if text.is_public(sp) and not self.include_public:
                 report.add(label, "skipped", "公共仓库默认不同步")
                 continue
-            if text.is_public(sp) and me["role"] != "admin":
+            if text.is_public(sp) and me["role"] not in ("admin", "super_admin"):
                 report.add(label, "skipped", "公共仓库仅管理员可同步")
                 continue
             if text.identity(sp)["town_unknown"] or not (sp.get("type") or "").strip():
@@ -167,7 +167,7 @@ class Syncer:
     def _one(self, job, item, report, retried=False):
         label = job["label"]
         if (
-            report.role != "admin"
+            report.role not in ("admin", "super_admin")
             and not item.get("warehouse_id")
             and item.get("error") in (None, "admin_required")
         ):

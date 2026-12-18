@@ -453,6 +453,6 @@ def claim(body: ClaimChange, user: User):
             db.execute(
                 f"""DELETE FROM task_claims c WHERE c.key=%s
                    AND (c.account_id=%s OR %s AND {FINISH}<=now())""",
-                (body.key, user["id"], user["role"] == "admin"),
+                (body.key, user["id"], user["role"] in ("admin", "super_admin")),
             )
         return active(db, user)

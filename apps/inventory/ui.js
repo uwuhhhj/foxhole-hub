@@ -2,7 +2,12 @@ export const $ = selector => document.querySelector(selector)
 export const page = $('#page')
 export const dialog = $('#dialog')
 export const state = {user:null, page:'', editing:false, token:sessionStorage.getItem('hub-session')}
-export const admin = () => state.user?.role === 'admin'
+// 角色只在这里判断：两级管理员共用 admin()，账号和角色管理另看 superAdmin()。未识别的角色一律按无管理权限处理。
+export const roles = {member:'普通成员', admin:'管理员', super_admin:'超级管理员'}
+export const isAdminRole = role => role === 'admin' || role === 'super_admin'
+export const roleName = role => roles[role] || '未知角色'
+export const admin = () => isAdminRole(state.user?.role)
+export const superAdmin = () => state.user?.role === 'super_admin'
 export const path = '/inventory/warehouses'
 export const warehouse = id => path + '/' + encodeURIComponent(id)
 export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({
@@ -11,7 +16,6 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({
 export const time = v => v ? new Date(v).toLocaleString('zh-CN',{
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false
 }) : '未记录'
-export const roles = {admin:'管理员', member:'普通成员'}
 /** 采集时间距现在多久，以及新旧程度：6 小时内、1 天内、3 天内、更久。 */
 export function age(at){
   if(!at)return ['未采集','old']
@@ -43,10 +47,10 @@ const errors = {
   invalid_login:'用户名或密码错误。连续输错 5 次后需等待 15 分钟。',
   invalid_registration:'请检查游戏名称和密码长度。密码上限为 72 字节。',
   username_taken:'用户名已被使用。', try_later:'操作过于频繁，请稍后重试。',
-  session_invalid:'登录已失效，请重新登录。', admin_required:'此操作仅限管理员。',
-  incorrect_password:'当前密码不正确。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
-  account_conflict:'账号已被修改，请刷新后重试。', member_taken:'该成员已绑定其他账号。',
-  own_role:'不能取消自己的管理员权限。', member_missing:'没有找到该成员。',
+  session_invalid:'登录已失效，请重新登录。', admin_required:'权限不足，此操作仅限管理员。', super_admin_required:'权限不足，此操作仅限超级管理员。', account_missing:'没有找到该账号，请刷新。',
+  incorrect_password:'密码不正确，请核对你本人的登录密码。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
+  account_conflict:'账号已被他人修改，已重新读取，请核对后再操作。', member_taken:'该游戏成员已关联其他账号。',
+  own_role:'不能对自己执行该操作。', member_missing:'没有找到该成员。',
   warehouse_identity_reserved:'此地点已有同名仓库，请检查现有仓库及归档记录。',
   warehouse_inactive:'当前仓库状态不允许写入，请重新读取。', warehouse_missing:'没有找到仓库。',
   version_conflict:'其他人已先修改。已保留本次输入，请先核对最新版本。',
@@ -113,8 +117,9 @@ export async function api(url, method='GET', body) {
   const code = data?.detail
   if (typeof code==='string' && code.startsWith('invalid_row:'))
     throw Error(`第 ${code.split(':')[1]} 行有误，请使用「物品名,非负整数」。`)
-  throw Error(errors[code] || ({413:'内容过大，请分仓导入。',422:'请检查名称、数量和必填字段。',429:errors.try_later})[response.status]
-    || `请求失败（${response.status}），请稍后重试。`)
+  // 附上错误码和状态，调用方据此决定是否重新读取；不自动重放写操作。
+  throw Object.assign(Error(errors[code] || ({403:'权限不足。',413:'内容过大，请分仓导入。',422:'请检查名称、数量和必填字段。',429:errors.try_later})[response.status]
+    || `请求失败（${response.status}），请稍后重试。`), {code: typeof code==='string' ? code : '', status: response.status})
 }
 
 export function modal(heading, body, submit, large=false) {

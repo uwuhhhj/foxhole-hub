@@ -1,4 +1,4 @@
-import {$, api, admin, title, esc, empty, notify, time, modal, dialog, foot} from './ui.js'
+import {$, api, admin, superAdmin, title, esc, empty, notify, time, modal, dialog, foot} from './ui.js'
 
 // 桌面同步工具由 GitHub Actions 在 Windows 上构建，固定发布在 sync-client 版本下，不放进本站镜像。
 const DOWNLOAD='https://github.com/uwuhhhj/foxhole-hub/releases/download/sync-client/FoxholeHubSync.exe'
@@ -14,8 +14,8 @@ export async function devices(show,navigate){
       <li>运行同步工具，填写站点地址 <code>${esc(location.origin)}</code> 和设备令牌，选择存档目录后开始同步。</li>
       <li>工具按存档里的采集时间提交，公共仓默认跳过（管理员可开启），整仓为零的仓库会跳过并提示到网页确认。</li></ol>
       <p>设备令牌只能读取仓库和写入库存，不能管理账号。改密码、角色变化或停用账号时，设备会自动失效。不用的设备请及时撤销。</p></div></section>
-    <section class="panel"><div class="bar"><h2>${all?'全部设备':'我的设备'}</h2><div class="group">
-      ${admin()?`<label class="check"><input type="checkbox" id="all" ${all?'checked':''}>显示所有成员</label>`:''}
+    <section class="panel"><div class="bar"><h2>${all?(superAdmin()?'全部设备':'本人及普通成员的设备'):'我的设备'}</h2><div class="group">
+      ${admin()?`<label class="check"><input type="checkbox" id="all" ${all?'checked':''}>${superAdmin()?'显示所有账号':'显示普通成员'}的设备</label>`:''}
       <button class="primary" id="add">新建设备</button></div></div>
       ${list.map(d=>`<div class="row bar"><span><b>${esc(d.name)}</b>${all?` <small>${esc(d.username)}</small>`:''}<br>
         <small class="muted">创建于 ${time(d.created_at)} · 最近使用 ${d.last_used_at?time(d.last_used_at):'从未'}</small></span>

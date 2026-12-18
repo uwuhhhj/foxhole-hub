@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul} from './board-data.js'
+  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
@@ -36,7 +36,15 @@ const catBar=packs=>`<div class="cats" role="group" aria-label="分类"><button 
   `<button ${isPacked(c)?'class="packed"':''} data-cat="${c}" aria-pressed="${view.cat===c}"><span class="mark">${icon(byId.get(tabs[c])||{}).replace(' loading="lazy"','')}</span>${category(c).zh}</button>`).join('')}</div>`
 /** 大件库存的构成，两种状态都有才需要说明。 */
 const makeupOf=(crates,units)=>[units&&`未打包 ${num(units)} 件`,crates&&`打包 ${num(crates)} 箱`].filter(Boolean).join('，')
-const haulText=i=>{const {crates,units}=haul(i);return [crates&&`打包 ${num(crates)} 箱`,units&&`未打包 ${num(units)} 件`].filter(Boolean).join(' + ')}
+const tierName={transit:'中转',rear:'后勤'}
+/** 发往前线的来源：先中转后后勤，大件分开写打包箱数和未打包件数。 */
+const shipText=i=>{
+  const h=bulky.has(i.cat)&&haul(i)
+  return supply.map(z=>{
+    const t=h?[h[z].crates&&`打包 ${num(h[z].crates)} 箱`,h[z].units&&`未打包 ${num(h[z].units)} 件`].filter(Boolean).join(' + '):i.shipFrom[z]&&num(i.shipFrom[z])
+    return t&&`${tierName[z]}运 ${t}`
+  }).filter(Boolean).join('，')+' 到前线'
+}
 
 /* 任务：按优先级告诉成员先做什么、去哪做。手写任务由管理员在本页发布。 */
 const verbs={改装:'要改',其他来源:'还缺'}
@@ -274,12 +282,12 @@ function stockView(){
     `<button class="filter f-${k}" data-state="${k}" aria-pressed="${view.state===k}"><b>${items.filter(i=>inState(i,k)).length}</b> ${l}</button>`).join('')}</div>`:''
   // 选中单个仓库时「仓库管理」换成该仓库的详情，按钮总宽不变。
   const tools=`<div class="tools"><div class="seg mode" role="group" aria-label="显示方式"><button data-gap="" aria-pressed="${!view.gap}">库存数量</button><button data-gap="1" aria-pressed="${view.gap}">对比需求</button></div>
-    ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:'<button class="quiet" data-go="list">仓库管理</button>'}<button class="solid" data-import>导入库存</button></div>`
+    ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:`<button class="quiet" data-go="list">${admin()?'仓库管理':'仓库列表'}</button>`}<button class="solid" data-import>导入库存</button></div>`
   if(!warehouses.length)return `<div class="tasks">${none('还没有仓库。在游戏里打开仓库复制库存，回到这里按 Ctrl+V，或点下面的按钮粘贴。')}<button class="solid" data-import>导入库存</button></div>`
   return frame([['place','仓库',w?w.name:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`)
 }
 
-/* 需求：基础加上勾选的叠加模板。「合计」看结果和构成，点进某一套才编辑它自己的量。 */
+/* 需求：基础加上勾选的叠加模板。「总览」固定在第一项，只读，看结果和构成；点进某一套才按权限编辑它自己的量。 */
 const zero={need:0,front:0,prio:0}
 const tpl=()=>layers.find(t=>t.id===view.layer)
 const draft=t=>view.drafts.get(t.id)?.map||new Map()
@@ -368,18 +376,17 @@ function needsView(){
   const pick=x=>{
     const must=x.base, auto=x.schedule?.kind==='war'
     const grip=edit&&!must?`<button class="layer-grip" draggable="true" data-grip="${x.id}" aria-label="排序 ${esc(x.name)}" title="拖动排序，或按上下键移动"></button>`:''
-    return `<div class="wh layer ${x.enabled?'':'idle'}" data-row-id="${x.id}">${grip}<input type="checkbox" data-layer="${x.id}" ${x.enabled?'checked':''} ${must||auto||x.expired||!edit?'disabled':''} aria-label="启用 ${esc(x.name)}" title="${must?'必选':auto?'随战局自动启用':x.expired?'已过期':edit?'勾选后累加到合计，对所有人生效':'由管理员启用'}">
+    return `<div class="wh layer ${x.enabled?'':'idle'}" data-row-id="${x.id}">${grip}<input type="checkbox" data-layer="${x.id}" ${x.enabled?'checked':''} ${must||auto||x.expired||!edit?'disabled':''} aria-label="启用 ${esc(x.name)}" title="${must?'必选':auto?'随战局自动启用':x.expired?'已过期':edit?'勾选后累加到总览，对所有人生效':'由管理员启用'}">
       <button class="pick sub ${x===t?'on':''}" data-tpl="${x.id}"><span>${esc(x.name)}</span><small>${must?'必选':auto?'战局':x.expired?'已过期':x.schedule?.kind==='temporary'?'临时':'长期'}</small></button></div>`
   }
-  const left=`${layers.map(pick).join('')}${edit?'<button class="pick sub add" data-new title="新建一套只写增加量的模板，勾选后累加到合计"><span>新建模板</span></button>':''}
-    <button class="pick sum ${t?'':'on'}" data-tpl="all"><span>合计</span><small>${items.filter(i=>i.need).length} 种</small></button>
-    `
-  const changed=t?draft(t).size:0, hint=t?.schedule?.kind==='war'?warHint(t):t?.expired?'已过期，不计入合计':t?.enabled?'已启用，累加到合计':'未启用，勾选后才计入合计'
-  const bar=t?`${base||!edit?`<h1 class="heading">${esc(t.name)}</h1><span class="using">${base?'必选，始终计入合计':hint}</span>`:`<input class="heading" data-name value="${esc(t.name)}" maxlength="20" aria-label="模板名称"><button class="quiet" data-rule>${t.schedule?.kind==='war'?'战局条件':t.expires_at?'临时 · '+new Date(t.expires_at).toLocaleDateString()+' 到期':'长期 · 不限时'}</button><span class="using">${hint}</span>`}
+  const left=`<button class="pick sum ${t?'':'on'}" data-tpl="all" title="基础加上已启用的模板，只读"><span>总览</span><small>${items.filter(i=>i.need).length} 种</small></button>
+    ${layers.map(pick).join('')}${edit?'<button class="pick sub add" data-new title="新建一套只写增加量的模板，勾选后累加到总览"><span>新建模板</span></button>':''}`
+  const changed=t?draft(t).size:0, hint=t?.schedule?.kind==='war'?warHint(t):t?.expired?'已过期，不计入总览':t?.enabled?'已启用，累加到总览':'未启用，勾选后才计入总览'
+  const bar=t?`${base||!edit?`<h1 class="heading">${esc(t.name)}</h1><span class="using">${base?'必选，始终计入总览':hint}</span>`:`<input class="heading" data-name value="${esc(t.name)}" maxlength="20" aria-label="模板名称"><button class="quiet" data-rule>${t.schedule?.kind==='war'?'战局条件':t.expires_at?'临时 · '+new Date(t.expires_at).toLocaleDateString()+' 到期':'长期 · 不限时'}</button><span class="using">${hint}</span>`}
     ${edit?`<div class="push"><select class="sortby ${showRear?'wide':''}" data-sorter aria-label="排序方式">${Object.entries(sorts).map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>按${l}</option>`).join('')}</select><button class="quiet" data-rear aria-pressed="${showRear}">${showRear?'隐藏':'显示'}后勤储备</button><span class="save" id="save" ${changed?'':'hidden'}><span id="changed">改了 ${changed} 种</span><button class="quiet" data-undo>撤销</button><button class="solid" data-save>保存</button></span>
-    ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">合计</h1><span class="using">由「${esc(names())}」组成，点物品看构成</span>`
+    ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">总览</h1><span class="using">由「${esc(names())}」组成，只读，点物品看构成</span>`
   const empty=!view.cat&&!items.some(i=>target(i).need)
-  return frame([['tpl','模板，可多选',t?t.name:'合计',left]],bar,empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):edit&&t?`<div class="sheet ${showRear?'':'slim'}">${(view.cat?[view.cat]:cats).map(sheet).join('')}</div>`:board(part),catBar())
+  return frame([['tpl','模板，可多选',t?t.name:'总览',left]],bar,empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):edit&&t?`<div class="sheet ${showRear?'':'slim'}">${(view.cat?[view.cat]:cats).map(sheet).join('')}</div>`:board(part),catBar())
 }
 
 /* 制造：按产地分栏，优先级在前，缺口已扣除在产订单。 */
@@ -441,14 +448,14 @@ function shipView(){
   let total=0
   const runs=routes.map(r=>{
     let n=0
-    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} 列</h2><span>${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} 节：${cargo(part.map(k=>r.boxes[k]))}</span></header>
+    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} 列</h2><span>${tierName[r.zone]} ${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} 节：${cargo(part.map(k=>r.boxes[k]))}</span></header>
         <div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>`).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一列</p></section>`
   }).join('')
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} 节货</small></button>`).join('')}
     <label class="cars-input">每列挂 <input type="number" min="1" max="${trains[view.train][1]}" value="${view.cars}" data-cars> 节平板</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
   const short=lack.map(i=>`<button class="pick" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small class="low">差 ${num(i.frontGap-i.ship)}</small></button>`).join('')
-  const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进火车，要单独运</span></header><div class="loose">${loose.map(({i,n})=>`<button data-item="${esc(i.id)}">${thing(i)}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
-  return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
+  const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进火车，要单独运</span></header><div class="loose">${loose.map(({i,n,zone})=>`<button data-item="${esc(i.id)}">${thing(i,tierName[zone])}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
+  return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','中转和后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
 }
 
 function routeDetails(i){
@@ -461,14 +468,14 @@ function routeDetails(i){
 }
 
 function openItem(i){
-  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&`后勤运 ${bulky.has(i.cat)?haulText(i):num(i.ship)} 到前线`].filter(Boolean)
+  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
   const zone=([z,l])=>{
     const ws=warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])
-    return `<section class="${ws.length?'':'nil'}"><h3>${l}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${meter(i.qty[w.id],i.total)}<b>${num(i.qty[w.id])}</b></button>`).join('')}</section>`
+    return `<section class="${ws.length?'':'nil'}"><h3>${l}${z==='other'?'（不计入）':''}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${meter(i.qty[w.id],i.total)}<b>${num(i.qty[w.id])}</b></button>`).join('')}</section>`
   }
   $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><div><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>关闭</button></div></header>
     ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}
-    <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}</span></p>${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
+    <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}${i.other?`；其他仓库另有 ${num(i.other)}，不计入`:''}</span></p>${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
     ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${routeDetails(i)}${Object.entries(zones).map(zone).join('')}`
   $('#drawer').hidden=false
   view.item=i.id
@@ -493,13 +500,13 @@ function render(){
 const writing=()=>view.writing||document.activeElement?.closest?.('#page input:not([type=checkbox]),#page select,#page textarea')
 /** 打开一个看板页。有缓存时先显示，再读取最新数据。 */
 export async function openBoard(show){
-  if(view.key!==state.page)Object.assign(view,{key:state.page,panel:'',state:'',cat:'',open:'',writing:''})
+  // 每次进入需求页都先打开只读的「总览」，未保存的模板草稿仍保留在各自模板上。
+  if(view.key!==state.page)Object.assign(view,{key:state.page,panel:'',state:'',cat:'',open:'',writing:''},state.page==='needs'?{layer:'all'}:{})
   const cached=ready
   if(cached)render()
   const changed=await load()
   ready=true
-  // 管理员直接进入可编辑的基础模板，其他成员看合计。
-  view.layer||=admin()&&layers.find(l=>l.base)?.id||'all'
+  view.layer||='all'
   if(!cached&&!show(''))return
   if(!cached||changed)view.loaded.clear()
   if(!cached||!writing())render()
@@ -598,9 +605,9 @@ function editRule(t){
   modal('模板类型 · '+t.name,`<form>
     <label>类型<select name="kind"><option value="temporary">临时需求</option><option value="permanent" ${rule.kind==='permanent'?'selected':''}>长期需求 · 不限时</option><option value="war" ${rule.kind==='war'?'selected':''}>按战争天数启用</option></select></label>
     <div data-expiry><label>到期时间（本地时间）<input type="datetime-local" name="expiry" value="${initial}" required></label>
-    <p>默认 42 天。到期后保留模板，停止计入合计。</p>
+    <p>默认 42 天。到期后保留模板，停止计入总览。</p>
     <button class="quiet" type="button" data-reset-expiry>从现在起 42 天</button></div>
-    <p data-permanent>不设到期时间，手动勾选后持续计入合计。</p>
+    <p data-permanent>不设到期时间，手动勾选后持续计入总览。</p>
     <div data-range><p>开战当天为第 1 天，每 24 小时增加一天。至少填写一项，边界当天不启用。</p>
     <label>大于（天）<input type="number" min="0" max="100000" name="after" value="${rule.after_day??''}" placeholder="例如 2"></label>
     <label>小于（天）<input type="number" min="2" max="100001" name="before" value="${rule.before_day??''}" placeholder="例如 5"></label>

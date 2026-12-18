@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from .auth import User, admin
 from .db import connect
-from .inventory import Input, Text, Tier
+from .inventory import Input, Text, Tier, record_totals
 from .regions import identity, match_location, place
 
 router = APIRouter(prefix="/inventory", tags=["locations"])
@@ -107,6 +107,8 @@ def edit(lid: str, body: LocationChange, user: User):
                    region=%s,town=%s,structure=%s,tier=%s,version=version+1 WHERE id=%s""",
                 (same,same, *values, lid),
             )
+            if row["tier"] != body.tier:
+                record_totals(db)
             return record(db, user, fetch(db, lid), "edit")
     except UniqueViolation:
         raise HTTPException(409, "location_identity_reserved") from None

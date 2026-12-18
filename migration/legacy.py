@@ -16,6 +16,12 @@ from psycopg import Error
 from psycopg.types.json import Jsonb
 
 
+def migrated_role(account):
+    if account["role"] not in ("admin", "member"):
+        raise ValueError("Unknown legacy role")
+    return "super_admin" if account["role"] == "admin" else "member"
+
+
 def tier(value):
     # 与 003 迁移相同：旧标签改名，缺失时视为临时。
     value = {"后方": "后勤", "中线": "中转"}.get(value, value)
@@ -94,7 +100,7 @@ def migrate_data(accounts, spaces, commit=False):
             if counts[mid] != 1:
                 mid = None
             report["linked" if mid else "unlinked"] += 1
-            report[a["role"]] += 1
+            report[migrated_role(a)] += 1
             db.execute(
                 """INSERT INTO accounts(username,pwd_hash,game_name,role,member_id,failed_attempts,locked_until,created_at,last_login)
    VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
@@ -102,7 +108,7 @@ def migrate_data(accounts, spaces, commit=False):
                     a["username"],
                     a["pwd_hash"],
                     a["game_name"],
-                    a["role"],
+                    migrated_role(a),
                     mid,
                     a["failed_attempts"],
                     a["locked_until"],
@@ -198,8 +204,10 @@ def migrate_data(accounts, spaces, commit=False):
             r["username"]: (r["pwd_hash"], r["role"])
             for r in db.execute("SELECT username,pwd_hash,role FROM accounts")
         }
-        if actual != {a["username"]: (a["pwd_hash"], a["role"]) for a in accounts}:
+        if actual != {a["username"]: (a["pwd_hash"], migrated_role(a)) for a in accounts}:
             raise ValueError("Account mismatch")
+        if not report["super_admin"]:
+            raise ValueError("Legacy import requires an administrator")
         if db.execute("SELECT original FROM legacy_imports").fetchone()["original"] != space:
             raise ValueError("Source mismatch")
         if db.execute("SELECT 1 FROM sessions LIMIT 1").fetchone():

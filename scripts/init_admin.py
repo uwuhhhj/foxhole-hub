@@ -1,4 +1,4 @@
-"""首次安装时从本地控制台创建管理员。"""
+"""首次安装时从本地控制台创建超级管理员。"""
 
 import sys
 from getpass import getpass
@@ -20,17 +20,17 @@ def create_first_admin(body: Registration):
             raise RuntimeError("数据库已有账号，不能重复初始化。")
         db.execute(
             """INSERT INTO accounts(username,game_name,pwd_hash,role)
-               VALUES (%s,%s,%s,'admin')""",
+               VALUES (%s,%s,%s,'super_admin')""",
             (body.username.lower(), name, bcrypt.hashpw(password, bcrypt.gensalt()).decode()),
         )
 
 
 if __name__ == "__main__":
     if not sys.stdin.isatty():
-        sys.exit("请从交互终端初始化管理员。")
+        sys.exit("请从交互终端初始化超级管理员。")
     try:
         admin = Registration(
-            username=input("管理员用户名（3 至 20 位字母、数字或下划线） ").strip(),
+            username=input("超级管理员用户名（3 至 20 位字母、数字或下划线） ").strip(),
             game_name=input("游戏名称（2 至 20 个字符） ").strip(),
             password=getpass("密码（至少 8 字符，至多 72 字节） "),
         )
@@ -41,4 +41,4 @@ if __name__ == "__main__":
         sys.exit("请检查用户名、游戏名称和密码长度。")
     except RuntimeError as exc:
         sys.exit(str(exc))
-    print("管理员账号已创建。")
+    print("超级管理员账号已创建。")

@@ -144,15 +144,15 @@ def version(w, expected):
 
 
 def record_totals(db):
-    """全团物品总量变化时追加趋势点。箱装与散装按 item_key 合并，与旧站曲线口径一致。"""
+    """仅统计前线、中转和后勤。箱装与散装按 item_key 合并。"""
     # now() is the transaction start, which can precede a writer that held the lock.
     # Timestamp the following statement only after obtaining the global totals lock.
     db.execute("SELECT pg_advisory_xact_lock(4207001)")
     db.execute(
         """WITH cur AS (
              SELECT item_key(r->>'name') AS item,sum((r->>'qty')::bigint) AS qty
-             FROM warehouses w,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
-             WHERE w.status IN ('active','paused') GROUP BY 1),
+             FROM warehouses w JOIN locations l ON l.id=w.location_id,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
+             WHERE w.status IN ('active','paused') AND l.tier IN ('前线','中转','后勤') GROUP BY 1),
            last AS (SELECT DISTINCT ON (item) item,qty FROM stock_history ORDER BY item,at DESC)
            INSERT INTO stock_history(item,at,qty)
            SELECT item,statement_timestamp(),coalesce(cur.qty,0) FROM cur FULL JOIN last USING(item)
@@ -375,10 +375,11 @@ def archive(user: User):
 
 @router.get("/summary", response_model=list[Total])
 def totals(user: User):
+    """正常和暂停的前线、中转、后勤库存。其他分类仅供明细查询。"""
     with connect() as db:
         return db.execute("""SELECT r->>'name' AS name,coalesce(s->>'label','') AS label,sum((r->>'qty')::bigint)::bigint AS qty
-   FROM warehouses w,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
-   WHERE status IN ('active','paused') GROUP BY 1,2 ORDER BY 1,2""").fetchall()
+   FROM warehouses w JOIN locations l ON l.id=w.location_id,jsonb_array_elements(w.sections) s,jsonb_array_elements(s->'rows') r
+   WHERE w.status IN ('active','paused') AND l.tier IN ('前线','中转','后勤') GROUP BY 1,2 ORDER BY 1,2""").fetchall()
 
 
 class Stock(BaseModel):
@@ -418,7 +419,8 @@ class Activity(BaseModel):
 
 @router.get("/events", response_model=list[Activity])
 def events(user: User, limit: Annotated[int, Query(ge=1, le=1000)] = 200):
-    """全站最近的仓库与地点操作，新的在前。所有成员可见，与旧站操作记录一致。"""
+    """仅管理员和超级管理员可读全站仓库与地点操作。"""
+    admin(user)
     with connect() as db:
         return db.execute(
             """(SELECT 'warehouse' AS kind,e.warehouse_id AS target_id,
@@ -449,11 +451,10 @@ class Changes(BaseModel):
 
 @router.get("/warehouses/{wid}/changes", response_model=Changes)
 def changes(wid: str, user: User):
-    """最近一次库存写入的登记人和数量变化（按 item_key 合并箱装与散装前的原名比较）。"""
+    """仅管理员和超级管理员可查看最近一次库存写入人及数量变化。"""
+    admin(user)
     with connect() as db:
-        w = get(db, wid)
-        if w["status"] in ("archived", "deleted"):
-            admin(user)
+        get(db, wid)
         rows = db.execute(
             """SELECT e.at,e.action,a.username,e.snapshot->'sections' AS sections FROM events e
                JOIN accounts a ON a.id=e.actor WHERE e.warehouse_id=%s

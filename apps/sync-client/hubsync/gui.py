@@ -539,7 +539,7 @@ class App:
 
         def job():
             me = Client(self.cfg["server"], self.cfg["token"]).me()
-            role = "管理员" if me["role"] == "admin" else "成员"
+            role = {"admin": "管理员", "super_admin": "超级管理员"}.get(me["role"], "成员")
             self.events.put(
                 ("log", ("连接成功：{}（{}）".format(me["game_name"], role), "created"))
             )

@@ -329,17 +329,20 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forged .strip{flex-wrap:wrap;gap:4px 24px;min-height:0;padding:14px 24px 10px}.forged .strip .push{margin-left:0}.forged .strip .using{white-space:nowrap}
 .forged .lanes{padding-top:6px}
 .forge-where{grid-template-columns:repeat(2,120px);background:var(--deep)}.forge-where button{height:38px;font-size:16px}
-.forge-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 20px;min-height:104px;padding:10px 16px;font-size:15px;color:var(--soft)}
-.forge-hint{grid-column:1/-1;color:var(--faint)}
-.forge-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
-.forge-chip{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--edge)}
-.forge-chip>.ico{flex:none;width:44px;height:44px}.chip-body{display:grid;gap:4px;min-width:0;flex:1}
-.chip-top{display:flex;align-items:baseline;gap:4px;color:var(--soft)}.chip-top b{font-size:26px;font-weight:700;line-height:1;color:var(--ink)}.chip-top small{margin-left:auto;font-size:13px;white-space:nowrap}
-.chip-load{font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.forge-chip.low{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--low) 55%,transparent);background:color-mix(in srgb,var(--low) 7%,var(--panel))}.forge-chip.low .chip-top b{color:var(--low)}
-.loads{display:flex;align-items:center;height:12px}.loads>i{display:block;width:15px;height:12px;background:#323a37;box-shadow:inset 0 0 0 1px #4a5551}.loads>i>i{display:block;height:100%;background:#c3ccc8}
-.loads .cell-mid{margin-right:2px}.loads .cell-end{margin-right:7px}.forge-chip.low .loads>i>i{background:color-mix(in srgb,var(--low) 70%,var(--soft))}.loads em{font-style:normal;font-size:12px;color:var(--soft)}
-.forge-count{display:grid;gap:6px;justify-items:end;text-align:right;white-space:nowrap}.forge-count p{display:flex;align-items:baseline;gap:6px}.forge-count b{font-size:18px;font-weight:650;color:var(--ink)}.forge-count .quiet{margin-left:14px;font-size:14px}
+/* 计划总计：一块面板。上行总箱数和运量，中间一条合并运量条（一格一卡车 15 箱，四格一集装箱 60 箱，按材料分色），下行是各材料图例。 */
+.forge-total{margin:10px 16px 12px;padding:12px 16px 12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--edge);min-height:118px;font-size:15px;color:var(--soft)}
+.forge-hint{display:grid;place-items:center;min-height:94px;color:var(--faint)}
+.load-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px}
+.load-head p{display:flex;align-items:baseline;gap:8px}.load-head .big{font-size:30px;font-weight:700;line-height:1;color:var(--ink)}.load-head p>span{font-size:16px;color:var(--ink)}
+.load-meta b{font-size:17px;font-weight:650;color:var(--ink)}.load-meta .quiet{margin-left:14px;font-size:14px}
+.loadbar{display:flex;gap:4px;height:22px;margin:12px 0}
+.loadbar>span{display:flex;flex:1 1 0;max-width:74px;min-width:6px;background:#2a3130;box-shadow:inset 0 0 0 1px #3d4643}.loadbar>span.box-end{margin-right:12px}
+.loadbar i{display:block;height:100%;background:var(--c)}
+.loadbar.flat{max-width:none}.loadbar.flat i{flex:none}
+.load-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px}.load-key{margin-left:auto;font-size:12.5px;color:var(--faint)}
+.mat{display:flex;align-items:center;gap:8px}.mat .swatch{width:10px;height:10px;background:var(--c)}.mat .ico{width:30px;height:30px}
+.mat>b{font-size:20px;font-weight:700;color:var(--ink)}.mat>span{display:grid;font-size:13.5px;color:var(--ink);line-height:1.25}.mat small{font-size:12.5px;color:var(--soft)}
+.mat.low>b,.mat.low small{color:var(--low)}
 .forge-cards{columns:3 260px;column-gap:10px;margin-top:12px}
 .forge-card{break-inside:avoid;margin:0 0 10px;background:var(--panel);--c:#8a948f}
 .forge-card h3{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;font-size:15px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,white);background:color-mix(in srgb,var(--c) 26%,var(--bg))}

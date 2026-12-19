@@ -365,19 +365,30 @@ function loadText(n){
   const box=Math.floor(n/CAPACITY), car=Math.floor(n%CAPACITY/TRUCK), rest=n%TRUCK
   return [box&&`${box} 集装箱`,car&&`${car} 车`,rest&&`${rest} 箱`].filter(Boolean).join(' + ')||'0 箱'
 }
-/** 运量格：一格一卡车（15 箱），四格一集装箱（60 箱）；最后一格按零头填一部分。格数多少直接看出几种材料的配比。 */
-const LOAD_CELLS=16
-function loadCells(n){
-  const full=Math.floor(n/TRUCK), part=n%TRUCK, cells=Math.min(LOAD_CELLS,full+(part?1:0))
-  const cell=k=>`<i class="cell-${k%4===3?'end':'mid'}"><i data-w="${k<full?100:part/TRUCK*100}"></i></i>`
-  return `<span class="loads" aria-hidden="true">${Array.from({length:cells},(_,k)=>cell(k)).join('')}${full+(part?1:0)>LOAD_CELLS?'<em>…</em>':''}</span>`
+/** 材料在运量条和图例里的颜色。 */
+const matColor={Cloth:'#cfd5d1',Wood:'#86aecb',Explosive:'#d9a35a',HeavyExplosive:'#c7735e'}
+/** 合并运量条：按基础、精炼、爆炸、重型爆炸的次序依次装，一格一卡车 15 箱，四格一集装箱 60 箱，格里按材料分色。
+ *  格数太多时不再分格，只按比例画一条。 */
+function loadBar(mats){
+  const total=sum(mats,m=>m.n)
+  if(!total)return ''
+  const seg=(m,n,of)=>`<i data-w="${n/of*100}" data-color="${matColor[m.i.id]||'#9aa6a1'}" title="${esc(m.i.name)} ${n} 箱"></i>`
+  if(total>TRUCK*48)return `<span class="loadbar flat">${mats.map(m=>seg(m,m.n,total)).join('')}</span>`
+  const cells=[]
+  let cell=[], room=TRUCK
+  for(const m of mats){let left=m.n
+    while(left>0){const put=Math.min(left,room);cell.push([m,put]);left-=put;room-=put
+      if(!room){cells.push(cell);cell=[];room=TRUCK}}}
+  if(cell.length)cells.push(cell)
+  return `<span class="loadbar">${cells.map((c,k)=>`<span class="${k%4===3?'box-end':''}">${c.map(([m,n])=>seg(m,n,TRUCK)).join('')}</span>`).join('')}</span>`
 }
 function forgeTotal(c=forgeCalc()){
-  if(!forge.plan.length)return '<span class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</span>'
+  if(!forge.plan.length)return '<p class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</p>'
   const total=sum(c.mats,m=>m.n)
-  const chip=m=>{const gap=Math.max(0,m.n-m.i.total)
-    return `<span class="forge-chip ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个，现有 ${num(m.i.total)} 箱。一格 = 一卡车 15 箱，四格 = 一集装箱 60 箱">${icon(m.i)}<span class="chip-body"><span class="chip-top"><b>${num(m.n)}</b> 箱<small>${esc(m.i.name)}</small></span>${loadCells(m.n)}<small class="chip-load">${loadText(m.n)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
-  return `<div class="forge-chips">${c.mats.map(chip).join('')}</div><div class="forge-count"><p><b>${num(total)}</b> 箱材料 · ${loadText(total)}</p><p><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列${c.save?` · <span class="ok">比原价省 ${c.save}%</span>`:''}<button class="quiet" data-forge-clear>清空</button></p></div>`
+  const mat=m=>{const gap=Math.max(0,m.n-m.i.total)
+    return `<span class="mat ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个"><i class="swatch" data-color="${matColor[m.i.id]||'#9aa6a1'}"></i>${icon(m.i)}<b>${num(m.n)}</b><span>${esc(m.i.name)}<small>${loadText(m.n)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
+  return `<div class="load-head"><p><b class="big">${num(total)}</b> 箱材料<span>= ${loadText(total)}</span></p><p class="load-meta"><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列${c.save?` · <span class="ok">比原价省 ${c.save}%</span>`:''}<button class="quiet" data-forge-clear>清空</button></p></div>
+    ${loadBar(c.mats)}<div class="load-legend">${c.mats.map(mat).join('')}<small class="load-key">一格 = 1 车 15 箱 · 四格 = 1 集装箱 60 箱</small></div>`
 }
 function forgeSum(c=forgeCalc()){
   if(!c.rows.length)return ''

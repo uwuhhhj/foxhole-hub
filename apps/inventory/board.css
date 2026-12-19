@@ -340,9 +340,9 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-tile{position:relative;display:grid;place-items:center;aspect-ratio:1;background:var(--bg);user-select:none}
 .forge-tile .ico{width:46px;height:46px;opacity:.5}
 .forge-tile.short .ico,.forge-tile.in .ico,.forge-tile:hover .ico{opacity:1}
-.forge-tile:hover{background:var(--raise)}.forge-tile.short{box-shadow:inset 0 -3px var(--low)}
+.forge-tile:hover{background:var(--raise)}.forge-tile.short{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--low) 50%,transparent),inset 0 0 12px color-mix(in srgb,var(--low) 16%,transparent)}
 .forge-tile.in{background:var(--on);box-shadow:inset 0 0 0 3px var(--ink)}
-.forge-tile b{position:absolute;top:3px;right:4px;font-size:12.5px;font-weight:650;line-height:1;color:var(--low)}
+.forge-tile b{position:absolute;top:4px;right:5px;font-size:12px;font-weight:500;line-height:1;color:color-mix(in srgb,var(--low) 55%,var(--soft))}
 .forge-tile em{position:absolute;left:3px;bottom:3px;min-width:20px;padding:0 4px;font-size:13px;font-style:normal;font-weight:650;line-height:18px;text-align:center;color:var(--deep);background:var(--ink)}
 .forge-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}.forge-split h4{margin-top:14px}
 .forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 0;padding-bottom:6px;font-size:16px;font-weight:650;border-bottom:1px solid var(--edge)}

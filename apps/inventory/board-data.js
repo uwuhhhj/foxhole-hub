@@ -197,7 +197,8 @@ export const combine=list=>list.reduce((s,v)=>v?{need:s.need+v.need,front:s.fron
 
 /** 某一范围内的数量：kind 为 qty、crates（打包箱数）或 units（未打包件数），place 为仓库、区域或空。
  *  空表示全部计入的仓库，不含「其他」；单选某个仓库时不论是否勾选都照实显示。 */
-export const countIn=(i,kind,place='')=>warehouses.reduce((s,w)=>s+((place===w.id||!skipped.has(w.id)&&(place?w.zone===place:stocked.has(w.zone)))&&i[kind][w.id]||0),0)
+/** place：空为全部，仓库 id 为单仓，分区名为该分区，「@地点 id」为同一地点的全部仓库。 */
+export const countIn=(i,kind,place='')=>warehouses.reduce((s,w)=>s+((place===w.id||!skipped.has(w.id)&&(place.startsWith('@')?w.location_id===place.slice(1):place?w.zone===place:stocked.has(w.zone)))&&i[kind][w.id]||0),0)
 /** 大件怎么运：先中转后后勤，每处先整箱运打包的，再用未打包的补；还差不到一箱时多带一箱，并相应少带未打包的。
  *  每一项都不超过该处的现货，返回各处的箱数和件数，short 为仍未满足的件数。 */
 export function haul(i){
@@ -430,11 +431,21 @@ export async function saveLayer(layer,{version=layer.version,name=layer.name,ena
   return saved
 }
 
-/** 东西最多的后勤地点，做好的物资都送回这里。short 是口头叫法，full 是完整地名。 */
+/** 后勤地点，做好的物资送回其中任意一处，就近即可。spots 按存货从多到少排，w、short、full 是存货最多的那处。
+ *  short 是口头叫法，full 是完整地名；many 为真时有多处可选。 */
 export function hub(){
   const rear=counted('rear'), size=id=>rear.filter(w=>w.location_id===id).reduce((s,w)=>s+items.reduce((t,i)=>t+i.qty[w.id],0),0)
-  const w=[...rear].sort((a,b)=>size(b.location_id)-size(a.location_id))[0]
-  return w?{w,short:w.short,full:`${w.region} · ${w.town} ${w.structure}`}:{short:'后勤仓库',full:''}
+  const spots=[...new Set(rear.map(w=>w.location_id))].sort((a,b)=>size(b)-size(a)).map(id=>{
+    const w=rear.find(x=>x.location_id===id)
+    return {w,short:w.short,full:`${w.region} · ${w.town} ${w.structure}`}
+  })
+  return {...(spots[0]||{w:null,short:'后勤仓库',full:''}),spots,many:spots.length>1}
+}
+/** 送回哪里的说法：只有一处就点名，有几处就说就近，并列出全部。 */
+export function homeText(){
+  const {short,spots,many}=hub(), all=spots.map(s=>s.short).join('、')
+  return many?{store:`存进就近的后勤仓库，${all} 都行`,ship:`做好运回就近的后勤地点，${all} 都行`}
+    :spots.length?{store:`存进 ${short} 的后勤仓库`,ship:`做好运回 ${short}`}:{store:'存进后勤仓库',ship:'做好运回后勤仓库'}
 }
 /** 到哪些仓库取料：先后勤，再中转，存得多的在前；不动前线仓库、「其他」仓库和别人的私有仓库。 */
 export function sources(i,n){
@@ -448,11 +459,11 @@ export function sources(i,n){
 
 /** 任务清单：同一优先级里，按 精炼、制造、改装 的先后排。运输另在运输页安排。 */
 export function tasks(){
-  const {short}=hub()
+  const {store,ship}=homeText()
   const kinds=[
-    ['精炼厂','精炼材料',`采集原料送进精炼厂，做多少都行。做好装箱，存进 ${short} 的后勤仓库。`],
-    ['大工厂','到大工厂下单',`去「大规模生产工厂」，每单 9 箱，大件 5 箱。做好运回 ${short}。`],
-    ['普通工厂','到小工厂生产',`去「工厂」，大工厂做不了这些，每单最多 4 箱。做好运回 ${short}。`],
+    ['精炼厂','精炼材料',`采集原料送进精炼厂，做多少都行。做好装箱，${store}。`],
+    ['大工厂','到大工厂下单',`去「大规模生产工厂」，每单 9 箱，大件 5 箱。${ship}。`],
+    ['普通工厂','到小工厂生产',`去「工厂」，大工厂做不了这些，每单最多 4 箱。${ship}。`],
     ['改装','到改装厂升级载具','先备好底车，开进改装厂里升级。'],
     ['其他来源','补充其他来源的物资','点开物品查看设施配方或获取方式。']]
   // 制造本身要用掉的材料，扣掉库存里超出需求的部分，剩下的单独列成一条有余力再做的精炼任务。
@@ -467,7 +478,7 @@ export function tasks(){
       if(!l.length)continue
       list.push({kind:source,title,guide,go:'make',list:l.map(i=>({i,n:Math.max(0,i.make-doneOf(i)),need:factory(source)?workload([i],source):[]}))})
     }
-    if(level===3&&fuel.length)list.unshift({kind:'精炼厂',title:'给制造备材料',guide:`工厂的订单全部做完，还差这些材料。采集原料送进精炼厂，做多少都行，存进 ${short} 的后勤仓库。`,go:'make',list:fuel})
+    if(level===3&&fuel.length)list.unshift({kind:'精炼厂',title:'给制造备材料',guide:`工厂的订单全部做完，还差这些材料。采集原料送进精炼厂，做多少都行，${store}。`,go:'make',list:fuel})
     return {level,orders:orders.filter(o=>o.level===level),list:list.map(t=>({...t,list:t.list.sort((a,b)=>!a.n-!b.n)}))}
   })
 }

@@ -80,8 +80,8 @@ const matName={bmat:'Cloth',rmat:'Wood',emat:'Explosive',hemat:'HeavyExplosive'}
 const term=(text,w,focus='')=>w?`<button type="button" class="term" data-spot="${esc(w.id)}" data-focus="${focus}">${esc(text)}</button>`:esc(text)
 /** 给任务说明里的地点和工厂加上地图链接。 */
 function linked(text){
-  const {w,short}=hub(), marks=[[short,''],['「大规模生产工厂」','mpf'],['「工厂」','factory'],['精炼厂','refinery']]
-  return !w?esc(text):marks.reduce((html,[word,focus])=>html.replace(esc(word),()=>term(word,w,focus)),esc(text))
+  const {w,spots}=hub(), marks=[...spots.map(s=>[s.short,'',s.w]),['「大规模生产工厂」','mpf',w],['「工厂」','factory',w],['精炼厂','refinery',w]]
+  return !w?esc(text):marks.reduce((html,[word,focus,at])=>html.replace(esc(word),()=>term(word,at,focus)),esc(text))
 }
 /** 领取键的显示名，如「水桶 4 箱」。内容已经不在清单上的返回空。 */
 function claimName(key){
@@ -130,7 +130,12 @@ function myCard(){
   const size=r=>bulky.has(r.i.cat)?`${num(r.n)} 箱（${num(r.n*perCrate(r.i.id))} 件）`:`${num(r.n)} 箱`
   const step=(name,body,side='')=>`<li><h4>${name}${side&&`<b>${side}</b>`}</h4>${body}</li>`
   const trip=(name,steps)=>`<section><h3>${name}</h3><ol class="steps">${steps.join('')}</ol></section>`
-  const back=what=>step('送回 '+esc(home.short),`<p>${what}存进 ${term(home.short,home.w)}${home.full?`（${esc(home.full)}）`:''}的后勤仓库。</p>`)
+  // 后勤地点有几处就都列出来，就近送哪处都行。
+  const spot=s=>`${term(s.short,s.w)}${s.full?`（${esc(s.full)}）`:''}`
+  const homeName=home.many?'就近后勤':' '+esc(home.short)
+  const homeAt=verb=>home.many?`${verb}就近的后勤仓库，${home.spots.map(spot).join('、')}都行。</p>`
+    :`${verb} ${spot(home)}的后勤仓库。</p>`
+  const back=what=>step('送回'+homeName,`<p>${what}${homeAt('存进')}`)
 
   // 制造：先看队列再取料，免得拆了包、运到了才发现排不进去。
   const plants=['大工厂','普通工厂'].filter(k=>of(k).length), load=sum(mats,m=>m.crates)
@@ -156,7 +161,8 @@ function myCard(){
 
   const refined=of('精炼厂')
   const smelting=refined.length?trip('精炼',[step('采集原料',`<ul>${refined.map(r=>line(r,r.raw?esc(r.raw[0]):'没有原料数据',`${r.raw?`每 ${num(r.raw[1])} ${r.raw[0]}做 1 箱，`:''}${r.i.make?`还缺 ${num(r.i.make)} 箱，`:''}做多少都行`)).join('')}</ul>`),
-    step('送进精炼厂',`<p>找离 ${esc(home.short)} ${term('最近的精炼厂',home.w,'refinery')}，把原料放进去，等它炼完。</p>`),back('炼好后装箱，')]):''
+    step('送进精炼厂',home.many?`<p>找离要送去的后勤地点最近的精炼厂（${home.spots.map(s=>term(s.short+'附近',s.w,'refinery')).join('、')}），把原料放进去，等它炼完。</p>`
+      :`<p>找离 ${esc(home.short)} ${term('最近的精炼厂',home.w,'refinery')}，把原料放进去，等它炼完。</p>`),back('炼好后装箱，')]):''
 
   const base=r=>{
     const b=byId.get(r.i.base)
@@ -164,7 +170,7 @@ function myCard(){
   }
   const upgrade=of('改装')
   const upgrading=upgrade.length?trip('改装',[step('开上底车',`<ul>${upgrade.map(r=>line(r,`${num(r.n)} 件`,base(r))).join('')}</ul>`),step('到改装厂升级',guideText('frontline')),
-    step('停回 '+esc(home.short),`<p>改好后停到 ${term(home.short,home.w)}${home.full?`（${esc(home.full)}）`:''}的后勤仓库。</p>`)]):''
+    step('停回'+homeName,`<p>改好后${homeAt('停到')}`)]):''
 
   const other=of('其他来源')
   const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'')).join('')}</ul>${guideText('source')}</section>`:''
@@ -206,7 +212,7 @@ const kitCard=()=>`<section class="kits"><h3>没想好做什么？<small>这些�
 const lessons=[
   ['挑一份',()=>`<div class="demo"><span class="claim"><b>9<small>箱</small></b></span><i>→</i><span class="claim taken mine"><b>9<small>箱</small></b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
     <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「正在生产」就行，做多少都算帮忙。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
-  ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${esc(hub().short)}</h4></li></ol>
+  ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${hub().many?'就近的后勤':esc(hub().short)}</h4></li></ol>
     <p>领取后，「我的任务」列出要带的材料，「怎么做」列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
   ['更新库存',()=>`<p>东西送到后，网站不会自己知道。在游戏里打开仓库，复制库存，回到网站按 <b>Ctrl+V</b>，核对后确认。</p><p>库存更新后，做完的任务会自动变少。不会导入也没关系，告诉管理员一声就行。</p>`]]
 function tour(at=0){
@@ -260,9 +266,10 @@ function tasksView(){
 
 /* 库存：默认是真实数量，「对比需求」才显示差额、目标和缺货状态。选分类时列出该类全部物品。 */
 function stockView(){
-  const p=view.place, w=warehouses.find(x=>x.id===p), front=p==='front'||w?.zone==='front'
+  const p=view.place, w=warehouses.find(x=>x.id===p), at=p.startsWith('@')&&warehouses.find(x=>x.location_id===p.slice(1))
+  const front=p==='front'||(w||at)?.zone==='front'
   // 库存数量模式下，大件只数未打包的，打包的在「打包载具」「打包建筑」里按箱数；对比需求时合并折算成件。
-  const have=i=>countIn(i,!view.gap&&bulky.has(i.cat)?'units':'qty',p), need=i=>!view.gap?0:!p?i.need:front?i.frontNeed:w?i.need:0
+  const have=i=>countIn(i,!view.gap&&bulky.has(i.cat)?'units':'qty',p), need=i=>!view.gap?0:!p?i.need:front?i.frontNeed:w||at?i.need:0
   const packRow=i=>opened(i,'pack',`<button class="cell t-plain" data-item="${esc(i.id)}" data-spot="pack" ${expanded(i,'pack')} title="每箱 ${perCrate(i.id)} 件，拆箱后成为${category(i.cat).zh}">${thing(i)}<strong>${num(countIn(i,'crates',p))} 箱</strong></button>`)
   const row=i=>{
     const packs=bulky.has(i.cat)?countIn(i,'crates',p):0
@@ -286,15 +293,20 @@ function stockView(){
     <button class="pick sub ${p===x.id?'on':''}" data-place="${x.id}" title="${seen?'采集于 '+seen.toLocaleString('zh-CN'):'没有采集时间'}${x.status==='paused'?'，已暂停同步':''}"><span>${esc(x.name)}</span><small class="${tone}">${ago}</small></button></div>`
   }
   const places=`<button class="pick ${p?'':'on'}" data-place="">全部仓库</button>${Object.entries(zones).map(([z,l])=>{
-    const ws=warehouses.filter(x=>x.zone===z), spots=[...new Set(ws.map(x=>x.place))]
-    return ws.length?`<button class="pick zone ${p===z?'on':''}" data-place="${z}">${l}</button>${spots.map(s=>`<p class="spot" title="${esc(ws.find(x=>x.place===s).town)}">${esc(s)}${ws.find(x=>x.place===s).short!==s?`（${esc(ws.find(x=>x.place===s).short)}）`:''}</p>${ws.filter(x=>x.place===s).map(line).join('')}`).join('')}`:''}).join('')}`
+    const ws=warehouses.filter(x=>x.zone===z), spots=[...new Set(ws.map(x=>x.location_id))]
+    // 地点也能点：合计这里计入汇总的全部仓库，右边是箱数。
+    const spot=id=>{
+      const here=ws.filter(x=>x.location_id===id), a=here[0], key='@'+id, crates=items.reduce((s,i)=>s+countIn(i,bulky.has(i.cat)?'crates':'qty',key),0)
+      return `<button class="pick spot ${p===key?'on':''}" data-place="${esc(key)}" title="${esc(a.town)}，合计这里的 ${here.length} 个仓库"><span>${esc(a.place)}${a.short!==a.place?`（${esc(a.short)}）`:''}</span><small>${num(crates)} 箱</small></button>${here.map(line).join('')}`
+    }
+    return ws.length?`<button class="pick zone ${p===z?'on':''}" data-place="${z}">${l}</button>${spots.map(spot).join('')}`:''}).join('')}`
   const left=view.gap?`<div class="filters" role="group" aria-label="按状态筛选">${Object.entries(states).map(([k,l])=>
     `<button class="filter f-${k}" data-state="${k}" aria-pressed="${view.state===k}"><b>${items.filter(i=>inState(i,k)).length}</b> ${l}</button>`).join('')}</div>`:''
   // 选中单个仓库时「仓库管理」换成该仓库的详情，按钮总宽不变。
   const tools=`<div class="tools"><div class="seg mode" role="group" aria-label="显示方式"><button data-gap="" aria-pressed="${!view.gap}">库存数量</button><button data-gap="1" aria-pressed="${view.gap}">对比需求</button></div>
     ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:`<button class="quiet" data-go="list">${admin()?'仓库管理':'仓库列表'}</button>`}<button class="solid" data-import>导入库存</button></div>`
   if(!warehouses.length)return `<div class="tasks">${none('还没有仓库。在游戏里打开仓库复制库存，回到这里按 Ctrl+V，或点下面的按钮粘贴。')}<button class="solid" data-import>导入库存</button></div>`
-  return frame([['place','仓库',w?w.name:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`)
+  return frame([['place','仓库',w?w.name:at?at.place:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`)
 }
 
 /* 需求：基础加上勾选的叠加模板。「总览」固定在第一项，只读，看结果和构成；点进某一套才按权限编辑它自己的量。 */

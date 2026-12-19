@@ -46,7 +46,7 @@ function sheet(){
   const rows=mine()
   if(!rows.length)return '<p class="mini-none">还没有领取。到「挑选」里加几样，这里会列出要带的材料。</p>'
   const {crowded}=plan()
-  return materials(true)+`<section><h2>要做<span>送回 ${esc(hub().short)}</span></h2><ul>${rows.map(r=>{
+  return materials(true)+`<section><h2>要做<span>${hub().many?'送回就近的后勤':'送回 '+esc(hub().short)}</span></h2><ul>${rows.map(r=>{
     const p=r.part, refine=p?.kind==='精炼厂', keys=esc(JSON.stringify(r.keys))
     const note=r.done?'已完成，等库存更新':`${p?(refine?'正在生产':names[p.kind]+(p.kind==='大工厂'?` ${r.keys.length} 单`:p.kind==='普通工厂'?` ${Math.ceil(r.size/4)} 单`:'')):''}${p?'，':''}剩 ${r.left} 分钟`
     return `<li class="${r.done?'mini-done':''}">${p?icon(p.i):''}<span>${esc(r.name)}${r.size?` <b>${num(r.size)} ${unit(p)}</b>`:''}<small>${note}</small></span>${r.done||refine?'':`<button class="mini-ok" data-finish="${keys}">完成</button>`}<button class="quiet" data-drop="${keys}">${r.done?'撤销':refine?'退出':'取消'}</button></li>`}).join('')}</ul>${

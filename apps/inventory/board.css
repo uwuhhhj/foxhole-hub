@@ -313,3 +313,35 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .layer.wh input{left:25px}
 .layer .pick.sub{padding-left:50px}
 @media(max-width:760px){.layer .layer-grip{top:10px}}
+
+/* 后勤计算器：库存页右侧，跟随滚动。分类里要造的在前，选中物品后算材料。 */
+.frame.with-forge{grid-template-columns:232px minmax(0,1fr) 330px}
+.forge{position:sticky;top:0;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;background:var(--deep);border-left:1px solid var(--line);padding:0 16px 20px}
+.forge>h2{margin:0 -16px;padding:9px 16px;font-size:16px;font-weight:650;background:var(--on)}
+.forge-where{grid-template-columns:repeat(2,1fr);margin:12px 0 10px}.forge-where button{height:32px}
+.forge-lines{display:flex;flex-wrap:wrap;gap:4px}
+.forge-lines button{display:flex;align-items:center;gap:5px;height:28px;padding:0 9px;font-size:13px;color:var(--soft);background:var(--panel)}
+.forge-lines button:hover{color:var(--ink);background:var(--raise)}.forge-lines [aria-pressed=true]{color:var(--ink);background:var(--on);font-weight:650}
+.forge-lines b{min-width:16px;padding:0 3px;font-size:11.5px;line-height:16px;text-align:center;color:#111;background:var(--low)}
+.forge-list{max-height:260px;overflow-y:auto;margin-top:10px;background:var(--panel);scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.forge-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border-bottom:1px solid var(--line)}
+.forge-item:hover{background:var(--raise)}.forge-item.on{background:var(--on);box-shadow:inset 3px 0 var(--ink)}
+.forge-item .thing{min-width:0}.forge-item b{flex:none;font-size:13px;font-weight:600}.forge-item>small{flex:none;font-size:12.5px;color:var(--faint)}
+.forge-count{display:flex;align-items:center;gap:6px;margin-top:14px}
+.forge-count>button{width:32px;height:32px;font-size:16px;text-align:center;background:var(--panel)}.forge-count>button:hover{background:var(--raise)}
+.forge-count input{width:64px;height:32px;padding:0 8px;font-size:16px;text-align:center;color:var(--ink);background:var(--raise)}
+.forge-count>span{color:var(--soft)}.forge-quick{display:flex;gap:12px;margin-left:auto;font-size:13px}
+.forge-out{margin-top:12px}
+.forge-made{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.forge-made>span{flex:none;font-size:16px;font-weight:650}
+.forge-now{padding:6px 0 4px;font-size:13px;color:var(--soft)}
+.forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 0;padding-bottom:5px;font-size:14px;font-weight:650;border-bottom:1px solid var(--edge)}.forge h4 small{font-size:12.5px;font-weight:400;color:var(--soft)}
+.forge-mats{list-style:none;padding:0}
+.forge-mats li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.forge-mats li>span small{display:block;font-size:12.5px;color:var(--faint)}.forge-mats b{font-size:15px;font-weight:650;white-space:nowrap}
+.forge-mats li>small{grid-column:2/4;font-size:12.5px;color:var(--soft)}.forge-mats li>small.low{color:var(--low)}
+.forge-save{padding-top:8px;font-size:13px;color:var(--ok)}
+@media(max-width:1280px){.frame.with-forge{grid-template-columns:204px minmax(0,1fr) 300px}}
+@media(max-width:1180px){.frame.with-forge{grid-template-columns:204px minmax(0,1fr)}.forge{grid-column:2;position:static;max-height:none;border-left:0;border-top:1px solid var(--line);margin-top:24px}}
+@media(max-width:760px){.frame.with-forge{grid-template-columns:minmax(0,1fr)}.forge{grid-column:1}}
+.forge .low{color:var(--low)}
+.forge-orders{padding:6px 0 2px;font-size:13px;color:var(--soft)}

@@ -310,6 +310,24 @@ function workload(list,kind){
   return toCrates(need)
 }
 
+/** 计算器：工厂队列分类（次序同 recipes.json），以及某物品能否在 factory 或 mpf 制作。看板只收录殖民物品，守军专属配方不算。 */
+export const factoryLines=()=>[...lines.values()]
+export const lineOfItem=i=>lineOf(i)
+export function canMake(i,place){
+  const r=recipeOf.get(i.id)
+  return !!r&&!!lines.get(r.itemCategory)?.[place]&&r.craftLocation.includes(place)&&(place!=='mpf'||r.isMpfCraftable!==false)&&r.faction.some(f=>f!=='warden')
+}
+/** 在 kind（大工厂或普通工厂）做 n 箱：按单拆分（大工厂每单 9 箱、大件 5 箱，工厂每单 4 箱），
+ *  返回每单箱数、每箱产出，以及各材料的精确用量、箱数和不打折时的用量。 */
+export function quote(i,n,kind){
+  const r=recipeOf.get(i.id), size=kind==='大工厂'?(bulky.has(i.cat)?5:9):4, orders=[]
+  for(let left=n;left>0;left-=size)orders.push(Math.min(size,left))
+  const used={}
+  for(const s of orders)for(const [m,v] of Object.entries(costOf(i,s,kind)))used[m]=(used[m]||0)+v
+  const list=Object.entries(used).filter(([m])=>byId.has(mats[m][0])).map(([m,exact])=>({i:byId.get(mats[m][0]),exact,n:Math.ceil(exact/mats[m][1]),full:r.cost[m]*n}))
+  return {orders,size,per:r?.numberProduced||1,mats:list}
+}
+
 /** 一种物品剩下的缺口全部做完要用的材料，只有工厂有配方数据。 */
 export const materialsFor=(kind,i)=>factory(kind)?workload([i],kind):[]
 /** 把一种物品的量拆成一个人能接的小份。

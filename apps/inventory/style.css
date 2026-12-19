@@ -247,3 +247,6 @@ dialog .glyph{width:24px;height:24px}
 .aim-mini{min-width:0;margin:0}.aim-mini main{padding:8px 10px}.aim-mini main>select{min-height:32px;padding:3px 8px;font-size:14px}.aim-mini .aim-now{padding:10px 2px}.aim-mini .aim-read b{font-size:min(17vw,64px)}.aim-mini .aim-form{grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 0 0;border-top:1px solid var(--line)}.aim-mini .aim-steps{grid-template-columns:repeat(4,1fr)}.aim-mini .aim-form :is(button,input){min-height:34px;padding-block:3px}
 @media(max-width:760px){#aim{grid-template-columns:minmax(0,1fr)}.aim-list li{grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px}.aim-list li>small{text-align:left}.aim-list li>button{grid-column:2/4;min-height:38px}nav{justify-content:space-between;gap:12px}}
 @media(prefers-reduced-motion:reduce){.aim-fresh b{animation:none}}
+/* 天数滑条：需求模板的临时时长。 */
+input.slider{min-height:0;height:28px;padding:0;border:0;background:none;accent-color:var(--wip);cursor:pointer}
+.slider-scale{display:flex;justify-content:space-between;margin-top:-4px;color:var(--faint);font-size:13px}

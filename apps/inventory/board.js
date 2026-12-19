@@ -604,18 +604,22 @@ function warHint(t){
 }
 function editRule(t){
   const rule=t.schedule||{kind:'permanent'}
-  const localTime=date=>new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
-  const initial=localTime(t.expires_at?new Date(t.expires_at):new Date(Date.now()+42*86400000))
+  // 临时模板用滑条选从现在起的天数，默认 3 天。没拖动滑条时不改原到期时间。
+  const DAY=86400000, MAX=42, DEFAULT=3
+  const left=t.expires_at&&!t.expired?Math.min(MAX,Math.max(1,Math.ceil((new Date(t.expires_at)-Date.now())/DAY))):DEFAULT
+  const until=days=>new Date(Date.now()+days*DAY)
+  const when=date=>date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
   modal('模板类型 · '+t.name,`<form>
     <label>类型<select name="kind"><option value="temporary">临时需求</option><option value="permanent" ${rule.kind==='permanent'?'selected':''}>长期需求 · 不限时</option><option value="war" ${rule.kind==='war'?'selected':''}>按战争天数启用</option></select></label>
-    <div data-expiry><label>到期时间（本地时间）<input type="datetime-local" name="expiry" value="${initial}" required></label>
-    <p>默认 42 天。到期后保留模板，停止计入总览。</p>
-    <button class="quiet" type="button" data-reset-expiry>从现在起 42 天</button></div>
+    <div data-expiry><label>持续时间 <b data-days></b><input class="slider" type="range" name="days" min="1" max="${MAX}" step="1" value="${left}" aria-describedby="expiry-at"></label>
+    <p class="slider-scale"><span>1 天</span><span>${MAX} 天</span></p>
+    <p id="expiry-at" data-at></p>
+    <p>默认 3 天，从保存时起算。到期后保留模板，停止计入总览。</p></div>
     <p data-permanent>不设到期时间，手动勾选后持续计入总览。</p>
     <div data-range><p>开战当天为第 1 天，每 24 小时增加一天。至少填写一项，边界当天不启用。</p>
     <label>大于（天）<input type="number" min="0" max="100000" name="after" value="${rule.after_day??''}" placeholder="例如 2"></label>
     <label>小于（天）<input type="number" min="2" max="100001" name="before" value="${rule.before_day??''}" placeholder="例如 5"></label>
-    <p>满足条件时自动勾选，无需手动启用。</p></div>${foot('保存类型')}</form>`,async({kind,after,before,expiry})=>{
+    <p>满足条件时自动勾选，无需手动启用。</p></div>${foot('保存类型')}</form>`,async({kind,after,before,days})=>{
     const schedule={kind}
     if(kind==='war'){
       if(!after&&!before)throw Error('请填写至少一个天数条件。')
@@ -624,19 +628,23 @@ function editRule(t){
       if(before)schedule.before_day=+before
     }
     const fields={schedule}
-    if(kind==='temporary'&&(expiry!==initial||t.expired)){
-      const date=new Date(expiry)
-      if(!(date.getTime()>Date.now()))throw Error('请选择未来的到期时间。')
-      fields.expires_at=date.toISOString()
-    }
+    // 新设为临时、已过期或拖动过滑条时按天数重算；否则保留原到期时间。
+    if(kind==='temporary'&&(moved||t.expired||!t.expires_at))fields.expires_at=until(+days).toISOString()
     await amend(t,fields)
     dialog.close()
     await load()
     render()
   })
   const select=dialog.querySelector('select')
-  const expiry=dialog.querySelector('[name=expiry]')
-  dialog.querySelector('[data-reset-expiry]').onclick=()=>{expiry.value=localTime(new Date(Date.now()+42*86400000))}
+  const expiry=dialog.querySelector('[name=days]')
+  let moved=false
+  const show=()=>{
+    dialog.querySelector('[data-days]').textContent=expiry.value+' 天'
+    const at=!moved&&t.expires_at&&!t.expired?new Date(t.expires_at):until(+expiry.value)
+    dialog.querySelector('[data-at]').textContent=(!moved&&t.expires_at&&!t.expired?'当前到期：':'将于 ')+when(at)+(!moved&&t.expires_at&&!t.expired?'':' 到期')
+  }
+  expiry.oninput=()=>{moved=true;show()}
+  show()
   select.onchange=()=>{
     const war=select.value==='war'
     dialog.querySelector('[data-permanent]').hidden=select.value!=='permanent'

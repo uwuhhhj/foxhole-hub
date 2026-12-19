@@ -651,7 +651,7 @@ def test_demand_schedule(admin, monkeypatch):
     assert first["schedule"]["kind"] == "temporary"
     assert (
         datetime.fromisoformat(first["expires_at"]) - datetime.fromisoformat(first["updated_at"])
-    ).total_seconds() == 42 * 86400
+    ).total_seconds() == 3 * 86400
     edited = admin.put(url, json={**body, "version": 1}).json()
     assert edited["expires_at"] == first["expires_at"]
     with connect() as db:

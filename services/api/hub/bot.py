@@ -66,6 +66,9 @@ BASES = [
     (r"^Truck(Mobility|Multi|Offensive)C", "TruckC"), (r"^AmbulanceFlameC", "AmbulanceC"),
     (r"^LandingCraftOffensiveC", "LandingCraftC"), (r"^MortarTankC", ""),
 ]  # fmt: skip
+# 与网页 iconOf 相同：迫击炮弹用本地图标，其余取物品表的图标。路径相对站点根目录。
+LOCAL_ICONS = {"MortarAmmo": "Mortar_Shell", "MortarAmmoFL": "Mortar_Shell_Flare",
+               "MortarAmmoSH": "Mortar_Shell_Shrapnel"}  # fmt: skip
 CRATE = re.compile(r"[（(](?:箱装|crate)[）)]\s*$", re.IGNORECASE)
 
 
@@ -120,6 +123,7 @@ def key_of(g, name):
 class Shortage(BaseModel):
     item: str
     name: str
+    icon: str | None
     unit: Literal["箱", "件"]
     prio: int
     source: str
@@ -131,6 +135,7 @@ class Shortage(BaseModel):
 class Haul(BaseModel):
     item: str
     name: str
+    icon: str | None
     unit: Literal["箱", "件"]
     prio: int
     front_need: int
@@ -164,7 +169,10 @@ def compute():
         ).fetchall()
         levels = db.execute(PRIORITIES).fetchall()
         layers = evaluate(db.execute(LAYERS + ORDER).fetchall())
-        custom = db.execute("SELECT item,original,name FROM item_custom").fetchall()
+        custom = db.execute(
+            """SELECT item,original,name,CASE WHEN icon IS NULL THEN NULL ELSE md5(icon) END AS digest
+               FROM item_custom"""
+        ).fetchall()
     zone = {w["id"]: ZONES.get(w["tier"], "other") for w in houses}
 
     # 每个物品在各区的箱装和散装数。
@@ -197,10 +205,13 @@ def compute():
             s = need.get(iid, (0, 0, 0))
             need[iid] = (s[0] + n, s[1] + f, min(s[2] or 9, level or 9) % 9)
 
-    names = {}
+    names, icons = {}, {}
     for c in custom:
+        key = key_of(g, c["original"] or c["item"])
         if c["name"]:
-            names[key_of(g, c["original"] or c["item"])] = c["name"]
+            names[key] = c["name"]
+        if c["digest"]:
+            icons[key] = f"/api/v1/inventory/item-icons/{c['digest']}.png"
 
     make, ship = [], []
     for iid, (total_need, front_need, level) in need.items():
@@ -217,9 +228,13 @@ def compute():
         info = g["table"].get(iid)
         name = names.get(iid) or (info["names"]["display"] if info else iid)
         unit = "件" if big or cat == "Other" else "箱"
+        icon = icons.get(iid) or (
+            f"/game/calcicons/items/{LOCAL_ICONS[iid]}.png" if iid in LOCAL_ICONS
+            else "/game/" + info["icon"] if info and info.get("icon") else None
+        )  # fmt: skip
         if total_need and have < total_need:
             make.append(
-                {"item": iid, "name": name, "unit": unit, "prio": level, "source": source(g, iid),
+                {"item": iid, "name": name, "icon": icon, "unit": unit, "prio": level, "source": source(g, iid),
                  "need": total_need, "have": have, "short": total_need - have}
             )  # fmt: skip
         gap = max(0, front_need - front)
@@ -227,7 +242,7 @@ def compute():
             moved = min(gap, transit + rear)
             near = min(moved, transit)
             ship.append(
-                {"item": iid, "name": name, "unit": unit, "prio": level, "front_need": front_need,
+                {"item": iid, "name": name, "icon": icon, "unit": unit, "prio": level, "front_need": front_need,
                  "front": front, "ship": moved, "from_transit": near, "from_rear": moved - near,
                  "missing": gap - moved}
             )  # fmt: skip

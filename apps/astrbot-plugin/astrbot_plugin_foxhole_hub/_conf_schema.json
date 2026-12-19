@@ -8,13 +8,47 @@
   "token": {
     "type": "string",
     "description": "机器人令牌",
-    "hint": "管理员在网页「个人账号 → 群聊机器人」新建，以 fhb_ 开头，只能读取后勤摘要。",
+    "hint": "管理员在网页「个人账号 → 同步工具与设备 → 群聊机器人」新建，以 fhb_ 开头，只能读取后勤摘要。",
     "secret": true,
     "default": ""
   },
+  "send_image": {
+    "type": "bool",
+    "description": "以图片发送",
+    "hint": "需要 Pillow 和中文字体（AstrBot 官方镜像自带）。找不到字体或出图失败时自动改发文字。",
+    "default": true
+  },
+  "image_max_items": {
+    "type": "int",
+    "description": "图片里每栏最多几项",
+    "default": 20
+  },
+  "font_path": {
+    "type": "string",
+    "description": "中文字体文件（可选）",
+    "hint": "留空时自动查找 Noto Sans CJK、微软雅黑等系统字体。",
+    "default": ""
+  },
+  "link_text": {
+    "type": "string",
+    "description": "图片后的提示文字",
+    "hint": "单独作为一条消息发送，留空且不带链接时不发。",
+    "default": "完整需求、领取任务请到网页查看："
+  },
+  "site_link": {
+    "type": "string",
+    "description": "网页链接",
+    "default": "https://foxhole.simmc.cc/#tasks"
+  },
+  "include_link": {
+    "type": "bool",
+    "description": "提示里附带链接",
+    "hint": "QQ 官方机器人可能拒发带未备案域名的消息。若提示发不出去，关闭这项只留文字。",
+    "default": true
+  },
   "max_items": {
     "type": "int",
-    "description": "每类最多列出几项",
+    "description": "文字模式每类最多列出几项",
     "default": 10
   },
   "min_prio": {
@@ -43,7 +77,9 @@
     "type": "list",
     "description": "每日定时播报",
     "hint": "24 小时制，例如 09:00、21:00。留空则不定时播报。",
-    "items": {"type": "string"},
+    "items": {
+      "type": "string"
+    },
     "default": []
   },
   "utc_offset": {
@@ -55,7 +91,9 @@
     "type": "list",
     "description": "已订阅的会话",
     "hint": "由「/后勤订阅」自动写入，一般不需要手动修改。",
-    "items": {"type": "string"},
+    "items": {
+      "type": "string"
+    },
     "default": []
   }
 }

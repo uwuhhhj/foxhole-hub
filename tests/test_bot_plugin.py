@@ -50,3 +50,20 @@ def test_pusher():
     # 优先级不计入摘要，数量变化才算变化。
     assert p.check(data, now + timedelta(minutes=130), **kw) is None
     assert p.check(less, now + timedelta(minutes=140), **kw) == "change"
+
+
+def test_card():
+    import sys
+
+    import pytest
+
+    pytest.importorskip("PIL")
+    sys.path.insert(0, "apps/astrbot-plugin")
+    from astrbot_plugin_foxhole_hub.card import find_fonts, render_png
+
+    fonts = find_fonts()
+    if not fonts:
+        pytest.skip("no CJK font")
+    png = render_png(data, fonts, limit=1, stamp="12-19 21:30 更新")
+    assert png.startswith(b"\x89PNG")
+    assert render_png({**data, "ship": []}, fonts, kind="make").startswith(b"\x89PNG")

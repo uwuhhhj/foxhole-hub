@@ -1414,6 +1414,17 @@
             "title": "Front Need",
             "type": "integer"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
           "item": {
             "title": "Item",
             "type": "string"
@@ -1446,6 +1457,7 @@
         "required": [
           "item",
           "name",
+          "icon",
           "unit",
           "prio",
           "front_need",
@@ -2771,6 +2783,17 @@
             "title": "Have",
             "type": "integer"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
           "item": {
             "title": "Item",
             "type": "string"
@@ -2807,6 +2830,7 @@
         "required": [
           "item",
           "name",
+          "icon",
           "unit",
           "prio",
           "source",

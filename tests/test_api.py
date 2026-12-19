@@ -1340,6 +1340,7 @@ def test_bot_logistics(admin):
         ("TruckC", 5, 5, "件", 2),
     ]
     assert summary["make"][1]["name"] == "R-1 Hauler 运输卡车"
+    assert summary["make"][1]["icon"].startswith("/game/icons/")
     [cloth] = summary["ship"]
     assert (cloth["ship"], cloth["from_transit"], cloth["from_rear"], cloth["missing"]) == (
         80, 30, 50, 10)  # fmt: skip

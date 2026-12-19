@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from datetime import UTC, datetime, timedelta, timezone
 
 import aiohttp
@@ -11,6 +12,11 @@ from astrbot.api.event import AstrMessageEvent, MessageChain, filter
 from astrbot.api.star import Context, Star
 
 from .report import Pusher, render
+
+try:
+    from .card import find_fonts, render_png
+except ImportError:  # 没有 Pillow 时只发文字。
+    find_fonts = render_png = None
 
 KINDS = {
     "缺货": "make",
@@ -32,6 +38,7 @@ class FoxholeHub(Star):
         super().__init__(context)
         self.config = config
         self.pusher = Pusher()
+        self.icons: dict[str, bytes] = {}
         self.task: asyncio.Task | None = None
         try:
             asyncio.get_running_loop()
@@ -74,6 +81,61 @@ class FoxholeHub(Star):
     def limit(self) -> int:
         return max(1, int(self.config.get("max_items") or 10))
 
+    def zone(self):
+        return timezone(timedelta(hours=int(self.config.get("utc_offset", 8) or 0)))
+
+    async def load_icons(self, base: str, paths: set[str]):
+        """图标按路径缓存在内存里。单个图标失败时不画图标。"""
+        missing = [p for p in paths if p and p not in self.icons]
+        if not missing:
+            return
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+
+            async def one(path):
+                try:
+                    async with session.get(base + path) as r:
+                        if r.status == 200:
+                            self.icons[path] = await r.read()
+                except aiohttp.ClientError, TimeoutError:
+                    pass
+
+            await asyncio.gather(*(one(p) for p in missing))
+
+    async def compose(
+        self, data: dict, *, kind="", min_prio=0, title="后勤需求"
+    ) -> list[MessageChain]:
+        """先发图片（失败时发文字），再单独发一条网页提示，链接被平台拒绝也不影响前一条。"""
+        fonts = None
+        if render_png and self.config.get("send_image", True):
+            fonts = await asyncio.to_thread(find_fonts, str(self.config.get("font_path") or ""))
+        first = None
+        if fonts:
+            limit = max(1, int(self.config.get("image_max_items") or 20))
+            rows = [*data["make"][:limit], *data["ship"][:limit]]
+            base = str(self.config.get("hub_url") or "").strip().rstrip("/")
+            try:
+                await self.load_icons(base, {r.get("icon") for r in rows})
+                at = datetime.fromisoformat(data["generated_at"]).astimezone(self.zone())
+                png = await asyncio.to_thread(
+                    render_png, data, fonts, icons=self.icons, kind=kind, limit=limit,
+                    min_prio=min_prio, title=title, stamp=at.strftime("%m-%d %H:%M 更新"),
+                )  # fmt: skip
+                first = MessageChain().base64_image(base64.b64encode(png).decode())
+            except Exception:  # noqa: BLE001 - 出图失败时改发文字。
+                logger.exception("Foxhole Hub 后勤图片生成失败")
+        if first is None:
+            text = render(data, kind=kind, limit=self.limit(), min_prio=min_prio, title=title)
+            first = MessageChain().message(text)
+        chains = [first]
+        hint = str(self.config.get("link_text") or "").strip()
+        link = str(self.config.get("site_link") or "").strip()
+        if link and self.config.get("include_link", True):
+            hint = f"{hint}\n{link}" if hint else link
+        if hint:
+            chains.append(MessageChain().message(hint))
+        return chains
+
     def subscribers(self) -> list[str]:
         return list(self.config.get("subscribers") or [])
 
@@ -89,7 +151,8 @@ class FoxholeHub(Star):
         except HubError as e:
             yield event.plain_result(str(e))
             return
-        yield event.plain_result(render(data, kind=KINDS.get(kind.strip(), ""), limit=self.limit()))
+        for chain in await self.compose(data, kind=KINDS.get(kind.strip(), "")):
+            yield event.chain_result(chain.chain)
 
     @filter.command("后勤订阅")
     async def subscribe(self, event: AstrMessageEvent):
@@ -134,11 +197,10 @@ class FoxholeHub(Star):
         except HubError as e:
             logger.warning(f"Foxhole Hub 后勤轮询：{e}")
             return
-        zone = timezone(timedelta(hours=int(self.config.get("utc_offset", 8) or 0)))
         min_prio = int(self.config.get("min_prio") or 0)
         reason = self.pusher.check(
             data,
-            datetime.now(UTC).astimezone(zone),
+            datetime.now(UTC).astimezone(self.zone()),
             min_prio=min_prio,
             on_change=bool(self.config.get("push_on_change", True)),
             cooldown=int(self.config.get("cooldown_minutes") or 0),
@@ -146,10 +208,11 @@ class FoxholeHub(Star):
         )
         if not reason:
             return
-        text = render(data, limit=self.limit(), min_prio=min_prio, title=REASONS[reason])
+        chains = await self.compose(data, min_prio=min_prio, title=REASONS[reason])
         for umo in umos:
-            try:
-                await self.context.send_message(umo, MessageChain().message(text))
-            except Exception:  # noqa: BLE001 - 一个会话失败不影响其他会话。
-                # QQ 官方机器人未开启「主动在群聊内发言」或超过频控时会失败。
-                logger.exception(f"Foxhole Hub 推送失败：{umo}")
+            for chain in chains:
+                try:
+                    await self.context.send_message(umo, chain)
+                except Exception:  # noqa: BLE001 - 一条失败不影响其他消息和会话。
+                    # QQ 官方机器人未开启「主动在群聊内发言」、超过频控或链接未备案时会失败。
+                    logger.exception(f"Foxhole Hub 推送失败：{umo}")

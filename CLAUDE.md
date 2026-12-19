@@ -54,7 +54,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 管理员 PUT /auth/accounts/{username}/status 提交 disabled、current_password 停用或启用账号，停用立即撤销会话和设备；登录返回 403 account_disabled。GET /auth/accounts 含 last_login、disabled。
 
 - 管理员 POST /bot/tokens 提交 name，返回只显示一次的 fhb_ 机器人令牌（最多 10 个）；GET /bot/tokens 列出，DELETE /bot/tokens/{id} 撤销。机器人令牌只能调用 GET /bot/logistics，不随账号失效。网页会话也可读取该接口。
-- GET /bot/logistics 返回服务端按 board-data.js 的 recalc 规则算出的 make（缺货待造）和 ship（待运前线，先中转后后勤），含中文名、单位、优先级和 digest（数量变化才变）。改看板算法时同步修改 services/api/hub/bot.py。AstrBot 插件位于 apps/astrbot-plugin，不进网页镜像。
+- GET /bot/logistics 返回服务端按 board-data.js 的 recalc 规则算出的 make（缺货待造）和 ship（待运前线，先中转后后勤），含中文名、图标路径 icon（相对站点根）、单位、优先级和 digest（数量变化才变）。改看板算法时同步修改 services/api/hub/bot.py。AstrBot 插件位于 apps/astrbot-plugin，不进网页镜像。
 
 置顶小窗由 apps/inventory/pinned.js 用文档画中画打开，mini.js 为需求单与挑选，aim.js 为炮击；小窗的样式也只能来自 style.css 和 board.css。
 

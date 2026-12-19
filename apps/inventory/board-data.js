@@ -310,6 +310,8 @@ function workload(list,kind){
   return toCrates(need)
 }
 
+/** 材料每箱多少个，如基础材料 100。 */
+export const crateSize=id=>Object.values(mats).find(([x])=>x===id)?.[1]||1
 /** 计算器：工厂队列分类（次序同 recipes.json），以及某物品能否在 factory 或 mpf 制作。看板只收录殖民物品，守军专属配方不算。 */
 export const factoryLines=()=>[...lines.values()]
 export const lineOfItem=i=>lineOf(i)

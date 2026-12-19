@@ -57,13 +57,20 @@ const verbs={改装:'要改',其他来源:'还缺'}
 const bands={1:'先做这些',2:'然后',3:'有余力再做'}
 const SHOWN=5, PARTS=24
 const hue=who=>[...who].reduce((h,c)=>(h*31+c.codePointAt())%360,7)
+/** 头像里的名字：从开头取，中文等宽字算 2，英文算 1，最多占 room 格，如 dan、Alex、张三。 */
+const nick=(who,room=4)=>{
+  let out='', used=0
+  for(const c of who.trim()){const w=c.codePointAt()>0x2e7f?2:1;if(used+w>room)break;out+=c;used+=w}
+  return out||[...who][0]||'?'
+}
+const face=(who,room)=>`<i class="who" data-hue="${hue(who)}">${esc(nick(who,room))}</i>`
 const left=c=>minutesLeft(c)<100?minutesLeft(c)+' 分钟':Math.ceil(minutesLeft(c)/60)+' 小时'
 /** 一小份任务。领取后留在原位，显示领取人和剩余分钟；完成后变绿，等库存更新。 */
 const claim=(key,label,about,extra='')=>{
   const all=claimsOf(key), over=all.filter(c=>c.done), done=over.length>0, got=done?over:all, mine=got.some(c=>c.mine)
   const tip=done?`${got[0].game_name} 已完成，等库存更新。${left(got[0])}后或库存变化时消失${mine||admin()?'，点击可以撤销':''}`:got.length?`${got.map(c=>`${c.game_name}，剩 ${minutesLeft(c)} 分钟`).join('；')}。${mine?'再点一次取消，右键标记完成':'点击一起做'}`:'点击领取，60 分钟内有效'
   return `<button ${extra} class="claim ${got.length?'taken':''} ${mine?'mine':''} ${done?'finished':''}" data-claim="${esc(key)}" aria-pressed="${mine}" aria-label="${esc(about)}，${esc(tip)}" title="${esc(tip)}"><b>${label}</b>${
-    got.slice(0,3).map(c=>`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i>`).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
+    got.slice(0,3).map(c=>face(c.game_name,got.length>1?2:4)).join('')}${got.length?`<small>${got.length>3?`等 ${got.length} 人 `:''}${done?'完成':minutesLeft(got.at(-1))+'分'}</small>`:''}</button>`
 }
 const refining=key=>key.startsWith('精炼厂:')
 /** 精炼不分份：每个在做的人占一块，后面总有一个「正在生产」，来的人越多越好。 */
@@ -71,8 +78,8 @@ const join=i=>`<button class="claim" data-claim="${esc(refineKey(i))}" aria-labe
 function crew(i){
   const got=claimsOf(refineKey(i))
   return got.map(c=>{
-    const face=`<i class="who" data-hue="${hue(c.game_name)}">${esc([...c.game_name].at(-1))}</i><b>${c.mine?'我在做':'在做'}</b><small>${minutesLeft(c)}分</small>`
-    return c.mine?`<button class="claim taken mine" data-claim="${esc(c.key)}" title="再点一次退出" aria-label="我在精炼${esc(i.name)}，点击退出">${face}</button>`:`<span class="claim taken" title="${esc(c.game_name)} 在精炼">${face}</span>`
+    const shown=`${face(c.game_name)}<b>${c.mine?'我在做':'在做'}</b><small>${minutesLeft(c)}分</small>`
+    return c.mine?`<button class="claim taken mine" data-claim="${esc(c.key)}" title="再点一次退出" aria-label="我在精炼${esc(i.name)}，点击退出">${shown}</button>`:`<span class="claim taken" title="${esc(c.game_name)} 在精炼">${shown}</span>`
   }).join('')+(got.some(c=>c.mine)?'':join(i))
 }
 const matName={bmat:'Cloth',rmat:'Wood',emat:'Explosive',hemat:'HeavyExplosive'}

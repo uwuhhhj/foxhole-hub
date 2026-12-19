@@ -81,7 +81,7 @@ textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--raise);bo
 span.claim.taken:hover{background:none}
 .claim.mine,.claim.mine:hover{background:var(--ink);box-shadow:none;color:var(--deep)}.claim.mine :is(b,small){color:inherit}.claim.finished,.claim.finished:hover{background:color-mix(in srgb,var(--ok) 16%,var(--panel));box-shadow:none}.claim.finished :is(b,small){color:var(--ok)}.good>button .cut{color:var(--ok)}
 .tally li{display:flex;align-items:center;gap:12px;padding:9px 0}.tally li>span{flex:1;min-width:0}.tally small{display:block;color:var(--soft)}.calc .tally li>button{flex:none;width:auto}.tally .solid{height:30px;padding:0 12px;color:#bcdcc0;background:color-mix(in srgb,var(--ok) 24%,var(--panel))}.tally .solid:hover{color:var(--deep);background:var(--ok)}.tally .over small{color:var(--ok)}
-.who{display:grid;place-items:center;width:20px;height:20px;font-size:12px;font-style:normal;font-weight:650;color:#111;background:hsl(var(--h) 45% 70%)}
+.who{display:grid;place-items:center;min-width:20px;height:20px;padding:0 3px;white-space:nowrap;font-size:12px;font-style:normal;font-weight:650;color:#111;background:hsl(var(--h) 45% 70%)}
 .claim .who+.who{margin-left:-4px}
 .goods a{padding-top:8px;color:var(--soft)}.goods a:hover{color:var(--ink)}
 .compose{display:grid;gap:10px;margin-bottom:22px;padding:14px;background:var(--panel)}.compose textarea{padding:8px 12px;background:var(--raise);resize:vertical}

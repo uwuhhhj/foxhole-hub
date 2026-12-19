@@ -328,13 +328,16 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-left{min-width:0}.forge-left>.forge-bar{position:sticky;top:0;z-index:2}
 .forged .strip{flex-wrap:wrap;gap:4px 24px;min-height:0;padding:14px 24px 10px}.forged .strip .push{margin-left:0}.forged .strip .using{white-space:nowrap}
 .forged .lanes{padding-top:6px}
-.forge-where{grid-template-columns:repeat(3,120px);background:var(--deep)}.forge-where button{height:38px;font-size:16px}
+.forge-where{grid-template-columns:repeat(3,112px);gap:2px;padding:2px;background:var(--deep)}.forge-where button{height:34px;font-size:14.5px;color:var(--faint)}.forge-where button:hover{color:var(--soft);background:rgb(255 255 255 / .03)}.forge-where button[aria-pressed=true]{background:#46514d;color:var(--ink);font-weight:600}
 /* 计划总计：一块面板。上行总箱数和运量，中间一条合并运量条（一格一卡车 15 箱，四格一集装箱 60 箱，按材料分色），下行是各材料图例。 */
 .forge-total{margin:10px 16px 12px;padding:12px 16px 12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--edge);min-height:118px;font-size:15px;color:var(--soft)}
 .forge-hint{display:grid;place-items:center;min-height:94px;color:var(--faint)}
-.load-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px}
+.load-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.load-big{display:flex;align-items:baseline;gap:8px;margin:0;padding-right:24px}.load-big b{font-size:34px;font-weight:700;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}.load-big span{font-size:14px;color:var(--soft)}
+.load-stats{display:flex;flex-wrap:wrap;margin:0}.load-stats>div{padding:0 22px;border-left:1px solid var(--edge)}.load-stats dt{font-size:12px;color:var(--faint);letter-spacing:.04em}.load-stats dd{margin:2px 0 0;font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.load-head>.quiet{margin-left:auto}
 .load-head p{display:flex;align-items:baseline;gap:8px}.load-head .big{font-size:30px;font-weight:700;line-height:1;color:var(--ink)}.load-head p>span{font-size:16px;color:var(--ink)}
-.load-meta b{font-size:17px;font-weight:650;color:var(--ink)}.load-meta .quiet{margin-left:14px;font-size:14px}
+.load-head>.quiet{height:34px;padding:0 18px;border:1px solid var(--edge);background:var(--raise);font-size:14.5px;color:var(--soft)}.load-head>.quiet:hover{border-color:#8a6a63;color:#e6c3ba;background:#3a2c29}
 .loadbar{display:flex;gap:4px;height:22px;margin:12px 0}
 .loadbar>span{display:flex;flex:1 1 0;max-width:74px;min-width:6px;background:#2a3130;box-shadow:inset 0 0 0 1px #3d4643}.loadbar>span.box-end{margin-right:12px}
 .loadbar i{display:block;height:100%;background:var(--c)}
@@ -343,7 +346,8 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .mat{display:flex;align-items:center;gap:8px}.mat .swatch{width:10px;height:10px;background:var(--c)}.mat .ico{width:30px;height:30px}
 .mat>b{font-size:20px;font-weight:700;color:var(--ink)}.mat>span{display:grid;font-size:13.5px;color:var(--ink);line-height:1.25}.mat small{font-size:12.5px;color:var(--soft)}
 .mat.low>b,.mat.low small{color:var(--low)}
-.forge-cards{columns:4 280px;column-gap:10px;margin-top:12px}
+/* 列由脚本按卡片大小分好：最大的一张在最右列，其余从左往右填最矮的列。 */
+.forge-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start;margin-top:12px}.forge-cards[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}.forge-cards[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}.forge-cards[data-cols="1"]{grid-template-columns:minmax(0,1fr)}.forge-col{display:grid;gap:10px}.forge-col>.forge-card{margin:0}
 .forge-card{break-inside:avoid;margin:0 0 10px;background:var(--panel);--c:#8a948f}
 .forge-card h3{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;font-size:15px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,white);background:color-mix(in srgb,var(--c) 26%,var(--bg))}
 .forge-card h3 small{margin-left:10px;font-size:13px;font-weight:400;color:var(--low)}.forge-card h3 .quiet{font-size:13px;color:inherit}.forge-card h3 .quiet:hover{color:var(--ink)}
@@ -356,7 +360,7 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-tile.in{background:color-mix(in srgb,var(--ink) 9%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 40%,transparent)}
 .forge-tile b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:600;line-height:1.2;color:#d6a093;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
 /* 没有图标的物品写名字。 */
-.tile-name{display:block;max-width:100%;white-space:normal;max-height:100%;padding:0 5px;font-size:12px;line-height:1.3;text-align:center;color:var(--soft);overflow:hidden;word-break:break-all}.forge-tile:hover .tile-name,.forge-tile.in .tile-name{color:var(--ink)}
+.tile-name{display:block;max-width:100%;white-space:normal;max-height:100%;padding:0 3px;font-size:11px;line-height:1.25;text-align:center;color:var(--soft);overflow:hidden;overflow-wrap:anywhere}.tile-name small{display:block;margin-top:2px;font-size:11px;color:var(--faint)}.forge-tile:hover .tile-name,.forge-tile.in .tile-name{color:var(--ink)}
 .forge-tile em{position:absolute;left:0;top:0;padding:0 5px;font-size:12px;font-style:normal;font-weight:650;line-height:17px;color:var(--deep);background:var(--ink)}
 .forge-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}.forge-split h4{margin-top:14px}
 .forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 0;padding-bottom:6px;font-size:16px;font-weight:650;border-bottom:1px solid var(--edge)}

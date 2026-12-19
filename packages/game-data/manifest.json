@@ -3,7 +3,7 @@
   "calcicons":{"bytes":88637,"files":23,"sha256":"f8678ee4b17aba02f13c475fd96957c9308560835eb8cd8df30726344a2c4c7a"},
   "icons":{"bytes":2662796,"files":366,"sha256":"ddaf9800d6702dba1561662a0438fc7298980176c11f805c5398a655c995d567"}
  },
- "content_sha256":"3977f6f5297b83407f58e7b7ddb82d19f970dc60aa8bd5ce180b9e84bd0a3eb4",
+ "content_sha256":"8a16f2d9c7eb8e591f118e70d070d38c95f8c6c908b50c49b84bf77e606e9fa5",
  "counts":{
   "aliases":938,
   "calcicons":23,
@@ -15,7 +15,7 @@
   "icons":366,
   "icons_unreferenced":0,
   "items":383,
-  "production_routes":454,
+  "production_routes":480,
   "recipes":214,
   "region_loose_keys":108,
   "regions":53,
@@ -34,7 +34,7 @@
   "items.json":{"bytes":158214,"sha256":"d8de10added594a97f9e1e73d409078569b7a3b57185f8c08a93672707f8f657"},
   "normalize.js":{"bytes":4435,"sha256":"87431e14f0f6e76c6d89c8db752737da60580ab0a1fce91a2a9eba10d95b8513"},
   "normalize.py":{"bytes":4464,"sha256":"7e178c6e36bb4b53c769d51b1568f9c93a59fea294ed47d4d0e3d78493e1f06f"},
-  "production.json":{"bytes":136279,"sha256":"b30d55919d2e614dcfc3bb8fd6b3088ca5ab7159d067f7e954b40c2610714e26"},
+  "production.json":{"bytes":149781,"sha256":"7589f586557295745b80a7420313fefc86d33e20b205172d64542dcaf13c64a4"},
   "recipes.json":{"bytes":110275,"sha256":"e4d6dbaf31b7bd69f08668b2c686bc8184adaf354885239c331a5430a60218be"},
   "regions.json":{"bytes":6114,"sha256":"405884b52ef65bb3245e62619aa62a9c0bb3f15d3b960dd73142237a35f1c406"},
   "sync/catalog.json":{"bytes":1413775,"sha256":"42b41973d0e602e5bc4c91f649a298b4e7bef6de7db6883056e8782a1976f546"},
@@ -45,5 +45,5 @@
  },
  "name":"foxhole-hub-game-data",
  "source":"extracted from the legacy logistics site",
- "version":"2026-12-20+3977f6f5297b"
+ "version":"2026-12-20+8a16f2d9c7eb"
 }

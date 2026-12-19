@@ -37,6 +37,35 @@ STATIONS = {
     "Oil Well": "油井",
     "Offshore Platform": "海上平台",
     "BMS Bloodtender": "BMS Bloodtender",
+    "Dry Dock": "干船坞",
+}
+# Vehicles the item table does not list yet (battle tanks, trains, large ships). They only feed the
+# facility calculator, so they are kept apart from the item table under "products".
+PRODUCT_SITES = {"Small Assembly Station", "Large Assembly Station", "Dry Dock"}
+VEHICLE_TYPES = {
+    "Battle Tank": ("战斗坦克", "Vehicles"),
+    "Super Tank": ("超重型坦克", "Vehicles"),
+    "Locomotive": ("机车", "Vehicles"),
+    "Container Car": ("集装箱车厢", "Vehicles"),
+    "Infantry Car": ("步兵车厢", "Vehicles"),
+    "Flatbed Car": ("平板车厢", "Vehicles"),
+    "Caboose": ("守车", "Vehicles"),
+    "Combat Car": ("战斗车厢", "Vehicles"),
+    "First Aid Car": ("急救车厢", "Vehicles"),
+    "Long-Range Artillery Car": ("远程火炮车厢", "Vehicles"),
+    "Small Train Locomotive": ("小型机车", "Vehicles"),
+    "Small Liquid Container Car": ("小型液罐车厢", "Vehicles"),
+    "Small Container Car": ("小型集装箱车厢", "Vehicles"),
+    "Small Flatbed Car": ("小型平板车厢", "Vehicles"),
+    "Small Box Car": ("小型厢式车厢", "Vehicles"),
+    "Destroyer": ("驱逐舰", "Vehicles"),
+    "Submarine": ("潜艇", "Vehicles"),
+    "Aircraft Carrier": ("航空母舰", "Vehicles"),
+    "Battleship": ("战列舰", "Vehicles"),
+    "Base Ship": ("基地船", "Vehicles"),
+    "Resource Ship": ("资源运输船", "Vehicles"),
+    "Liquid Transport Ship": ("液体运输船", "Vehicles"),
+    "Storage Ship": ("仓储船", "Vehicles"),
 }
 RAW = {
     "Salvage": "废料",
@@ -58,6 +87,8 @@ def build(source):
     snapshot = json.loads(payload)
     aliases = json.loads((OUT / "aliases.json").read_text("utf8"))["aliases"]
     routes = {}
+    products = {}
+    vehicles = {v["name"]: v for v in snapshot["vehicles"]}
 
     def resolve(name):
         return aliases.get(norm_item_name(name.replace("⧸", "/")))
@@ -67,6 +98,17 @@ def build(source):
 
     for r in snapshot["recipes"]:
         key = resolve(r["output"])
+        v = vehicles.get(r["output"])
+        if (
+            not key
+            and v
+            and r["source"] in PRODUCT_SITES
+            and r["faction"] != "WARDENS"
+            and v["type"] in VEHICLE_TYPES
+        ):
+            key = v["codename"]
+            zh, category = VEHICLE_TYPES[v["type"]]
+            products[key] = {"en": r["output"], "zh": zh, "category": category, "faction": r["faction"]}
         if not key:
             continue
         if not r["inputs"] and r["source"] not in {"Water Pump", "Oil Well", "Offshore Platform"}:
@@ -227,6 +269,7 @@ def build(source):
         "stations": STATIONS,
         "raw": RAW,
         "routes": routes,
+        "products": products,
     }
 
 

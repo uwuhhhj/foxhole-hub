@@ -28,7 +28,7 @@ export function age(at){
   return [m<1?'刚刚':m<60?m+'m':h<24?h+'h':Math.floor(h/24)+'d',h<6?'recent':h<24?'':h<72?'aging':'old']
 }
 export const types = {Public:'公仓',Reserve:'储备',Private:'私有'}
-export const tiers = ['后勤','中转','前线','临时','其他']
+export const tiers = ['后勤','中转','前线','其他']
 // 与后端 item_key、game-data normItemName 一致：去掉一个箱装后缀、修剪、小写、折叠弯引号。
 export const itemKey = name => String(name||'').replace(/[（(](?:箱装|crate)[）)]\s*$/i,'').trim()
   .toLowerCase().replace(/[“”]/g,'"').replace(/[‘’]/g,"'")

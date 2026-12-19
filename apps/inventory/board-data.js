@@ -61,7 +61,7 @@ const localIcon={MortarAmmo:'Mortar_Shell',MortarAmmoFL:'Mortar_Shell_Flare',Mor
 const iconOf=(id,i)=>localIcon[id]?`/game/calcicons/items/${localIcon[id]}.png`:i.icon?'/game/'+i.icon:''
 
 export const zones={front:'前线仓库',transit:'中转仓库',rear:'后勤仓库',other:'其他仓库'}
-/** 地点标签决定仓库归哪一类，原样保留中转和后勤以区分取货顺序；临时及没列出的标签都归「其他」。 */
+/** 地点标签决定仓库归哪一类，原样保留中转和后勤以区分取货顺序；其他标签归「其他」。 */
 export const zoneOf={前线:'front',中转:'transit',后勤:'rear'}
 /** 计入总库存、生产缺口和发运的分类。「其他」只供明细查询。 */
 export const stocked=new Set(['front','transit','rear'])

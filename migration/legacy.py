@@ -23,9 +23,9 @@ def migrated_role(account):
 
 
 def tier(value):
-    # 与 003 迁移相同：旧标签改名，缺失时视为临时。
-    value = {"后方": "后勤", "中线": "中转"}.get(value, value)
-    return (value or "").strip()[:20] or "临时"
+    # 旧标签改名；前线、中转、后勤以外的一律归「其他」（与 025 迁移相同）。
+    value = {"后方": "后勤", "中线": "中转"}.get((value or "").strip(), (value or "").strip())
+    return value if value in ("前线", "中转", "后勤") else "其他"
 
 
 def stamp(value):

@@ -14,7 +14,8 @@ from .regions import place as canonical_place
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
-Tier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+# 地点标签四选一：前线、中转、后勤计入总库存，其他只供明细查询。
+Tier = Literal["后勤", "中转", "前线", "其他"]
 Status = Literal["active", "paused", "archived", "deleted"]
 Access = Literal["Reserve", "Private", "Public"]
 
@@ -56,7 +57,7 @@ class Create(Snapshot):
     name: Text
     access: Access
     note: str = Field(default="", max_length=2000)
-    tier: Tier = "临时"
+    tier: Tier = "其他"
 
 
 class Replace(Snapshot):

@@ -782,9 +782,13 @@
             "type": "string"
           },
           "tier": {
-            "default": "临时",
-            "maxLength": 20,
-            "minLength": 1,
+            "default": "其他",
+            "enum": [
+              "后勤",
+              "中转",
+              "前线",
+              "其他"
+            ],
             "title": "Tier",
             "type": "string"
           },
@@ -1919,8 +1923,12 @@
             "type": "string"
           },
           "tier": {
-            "maxLength": 20,
-            "minLength": 1,
+            "enum": [
+              "后勤",
+              "中转",
+              "前线",
+              "其他"
+            ],
             "title": "Tier",
             "type": "string"
           },

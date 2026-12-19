@@ -1,6 +1,6 @@
 import {api, dialog, modal, notify, foot, esc, options, types, warehouse, admin} from './ui.js'
 
-/** 地点标签四选一，决定仓库归哪一类：前线、中转、后勤计入总库存，其他只供明细查询。旧的「临时」等标签都按其他处理。 */
+/** 地点标签四选一，决定仓库归哪一类：前线、中转、后勤计入总库存，其他只供明细查询。旧的「临时」等标签已由 025 迁移改为其他。 */
 export const TIERS=['后勤','中转','前线','其他']
 export const tierField=(value='其他')=>{
   const now=TIERS.includes(value)?value:'其他'

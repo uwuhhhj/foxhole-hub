@@ -393,7 +393,7 @@ def test_locations_and_attributes(admin):
     path = create(admin)
     wid = path.rsplit("/", 1)[-1]
     [loc] = admin.get(I + "/locations").json()
-    assert (loc["tier"], loc["warehouses"], loc["version"]) == ("临时", 1, 1)
+    assert (loc["tier"], loc["warehouses"], loc["version"]) == ("其他", 1, 1)
     edit = {"version": 1, "region": "R2", "town": "t", "structure": "port", "tier": "前线"}
     moved = admin.put(I + "/locations/" + loc["id"], json=edit).json()
     assert (moved["region"], moved["version"]) == ("R2", 2)
@@ -425,7 +425,7 @@ def test_locations_and_attributes(admin):
 def test_member_location_limits(member):
     assert member.post(W, json={**data, "tier": "前线"}).status_code == 403
     created = seed_warehouse(member, data).json()
-    assert created["tier"] == "临时"
+    assert created["tier"] == "其他"
     edit = {"version": 1, "region": "x", "town": "t", "structure": "s", "tier": "前线"}
     assert member.put(I + "/locations/" + created["location_id"], json=edit).status_code == 403
     attrs = {"version": 1, "name": "x", "access": "Reserve", "location_id": created["location_id"]}
@@ -1348,7 +1348,7 @@ def test_bot_logistics(admin):
                  ("R-1 Hauler (Crate)", 1), ("R-1 Hauler", 2)],
         "中转": [("Basic Materials (Crate)", 30)],
         "前线": [("Basic Materials (Crate)", 10)],
-        "临时": [("Basic Materials (Crate)", 500)],
+        "其他": [("Basic Materials (Crate)", 500)],
     }  # fmt: skip
     for n, (tier, stock) in enumerate(rows.items()):
         body = {**data, "town": f"t{n}", "tier": tier, "sections": [

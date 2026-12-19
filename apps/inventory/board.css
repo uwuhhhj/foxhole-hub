@@ -215,14 +215,15 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 #drawer{position:fixed;inset:56px 0 0 auto;width:min(380px,100vw);padding:0 24px 24px;background:#232a28;box-shadow:-16px 0 40px #0007;overflow:auto;z-index:4}
 #drawer header{display:flex;justify-content:space-between;align-items:center;gap:12px;height:64px}
 #drawer h2{font-size:17px;min-width:0}#drawer h2 .ico{width:32px;height:32px}
-.nick{color:var(--soft);margin:-8px 0 12px}.mix{padding-top:6px;color:var(--soft)}
+.nick{color:var(--soft);margin:-8px 0 12px}.acquire{color:var(--soft);margin:10px 0 0}.mix{padding-top:6px;color:var(--soft)}
 .figure strong{display:block;font-size:40px;line-height:1.15;font-weight:600}.figure span{color:var(--soft)}
 #drawer ul{list-style:none;padding:12px 0 0;font-weight:600}
 #drawer header>div{display:flex;gap:18px}#drawer section{margin-top:22px}#drawer .nil{margin-top:14px}#drawer .nil h3{border:0;font-weight:400;color:var(--faint)}
 #drawer h3{display:flex;justify-content:space-between;font-size:14px;padding-bottom:5px;border-bottom:1px solid var(--edge)}
 .hold:hover{background:var(--on)}.hub .sel{background:var(--on);box-shadow:inset 3px 0 var(--ink)}
-.hold{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 80px 48px;gap:12px;align-items:center;padding:7px 0}
-.hold span small{display:block}.hold>b{text-align:right;font-weight:600}
+.hold{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 72px 84px;gap:12px;align-items:center;padding:7px 0}
+.hold span small{display:block}.hold>b{text-align:right;font-weight:600;white-space:nowrap}.hold>b small{margin-left:3px;color:var(--faint);font-weight:400}
+.hold .meter.overcap i{background:var(--low)}
 
 @media(min-width:761px) and (max-width:1560px){.tools{gap:10px;padding:8px 16px 8px 4px}.tools .seg.mode{grid-template-columns:repeat(2,80px)}.cats{padding:0 6px}.cats button{min-width:46px;padding-inline:6px;font-size:12px}}
 @media(max-width:1280px){.strip,.train,.single,.board,.lanes{padding-inline:16px}.board{column-gap:14px}.frame{grid-template-columns:204px minmax(0,1fr)}.side h3,.pick{padding-left:18px}.pick{padding-right:14px}.pick.sub{padding-left:44px}.wh input,.pick.add::before{left:20px}}

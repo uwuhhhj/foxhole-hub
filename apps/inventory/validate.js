@@ -2,9 +2,11 @@
 import {normItemName} from '/game/normalize.js'
 import {loadJson, loadItems, itemInfo, isCrate, baseName} from './game.js'
 
-// 游戏仓库容量：公共仓每类至多 1000 箱；私人仓材料 300、其他 100；载具/建筑公共仓 1000、私人仓 10；载具箱公共仓 100、私人仓 10。
+// 游戏仓库容量：公共仓每类至多 1000 箱；私人仓材料（含稀有金属、维护补给）300、其他 100；载具/建筑公共仓 1000、私人仓 10；载具箱公共仓 100、私人仓 10。
 const CAP={pubItem:1000,pubMat:1000,pubVeh:1000,pubVehCrate:100,priItem:100,priMat:300,priVeh:10,priVehCrate:10}
 const MATS=new Set(['基础材料','精炼材料','爆炸火药','重型爆炸火药','砂砾','basic materials','refined materials','explosive powder','heavy explosive powder','gravel'])
+// 按物品 id 识别材料，名称表只兜底未收录的写法。
+const MAT_IDS=new Set(['Cloth','Wood','Explosive','HeavyExplosive','GroundMaterials','RareMetal','MaintenanceSupplies'])
 let valid=null
 
 export async function prepare(){
@@ -18,7 +20,7 @@ const known=name=>valid.has(normItemName(name))||valid.has(normItemName(baseName
 export function capOf(name,access){
   const pub=access==='Public', crate=isCrate(name), cat=itemInfo(name).category
   if(cat==='Vehicles'||cat==='Structures')return crate?(pub?CAP.pubVehCrate:CAP.priVehCrate):(pub?CAP.pubVeh:CAP.priVeh)
-  if(MATS.has(normItemName(name))||MATS.has(normItemName(baseName(name))))return pub?CAP.pubMat:CAP.priMat
+  if(MAT_IDS.has(itemInfo(name).id)||MATS.has(normItemName(name))||MATS.has(normItemName(baseName(name))))return pub?CAP.pubMat:CAP.priMat
   return pub?CAP.pubItem:CAP.priItem
 }
 

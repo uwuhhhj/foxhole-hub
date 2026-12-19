@@ -6,6 +6,7 @@ import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
 import {showTrend} from './trends.js'
+import {capOf} from './validate.js'
 
 const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
@@ -21,6 +22,11 @@ let view=fresh(), go=()=>{}, ready=false
 const icon=i=>i.icon?`<img class="ico" src="${i.icon}" alt="" loading="lazy">`:'<span class="ico"></span>'
 const thing=(i,note=i.nick)=>`<span class="thing" title="${esc(i.name+(i.nick?' · '+i.nick:''))}">${icon(i)}<span>${esc(i.name)}${note?`<small>${esc(note)}</small>`:''}</span></span>`
 const meter=(have,need)=>`<span class="meter"><i data-w="${need?Math.min(100,have/need*100):0}"></i></span>`
+/** 单仓占用：数量占该仓库这类物品上限的比例，超过上限标红。 */
+const usage=(i,w)=>{
+  const cap=capOf(i.raw,w.access), qty=i.qty[w.id]
+  return `<span class="meter${qty>cap?' overcap':''}" title="单仓上限 ${cap}"><i data-w="${Math.min(100,qty/cap*100)}"></i></span>`
+}
 const rank=p=>p?`<em class="rank p${p}">${prios[p]}</em>`:''
 const facts=list=>`<p class="facts">${list.filter(([n],k)=>n||!k).map(([n,l,c=''])=>`<span class="${c}"><b>${num(n)}</b> ${l}</span>`).join('')}</p>`
 const none=t=>`<p class="none">${t}</p>`
@@ -464,7 +470,7 @@ function shipView(){
 
 function routeDetails(i){
   const routes=productionFor(i.id)
-  if(!routes.length)return `<p class="nick">${esc(acquisitionFor(i.id)||'暂无已核实的生产配方。')}</p>`
+  if(!routes.length)return `<p class="acquire">${esc(acquisitionFor(i.id)||'暂无已核实的生产配方。')}</p>`
   return `<details><summary>生产配方（${routes.length}）</summary>${routes.map(r=>
     `<section><b>${esc(r.site)}</b><p>${esc(r.inputs)} → ${esc(r.output)}</p>
     ${r.meta?`<small>${esc(r.meta)}</small>`:''}</section>`).join('')}
@@ -475,7 +481,7 @@ function openItem(i){
   const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
   const zone=([z,l])=>{
     const ws=warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])
-    return `<section class="${ws.length?'':'nil'}"><h3>${l}${z==='other'?'（不计入）':''}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${meter(i.qty[w.id],i.total)}<b>${num(i.qty[w.id])}</b></button>`).join('')}</section>`
+    return `<section class="${ws.length?'':'nil'}"><h3>${l}${z==='other'?'（不计入）':''}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${usage(i,w)}<b>${num(i.qty[w.id])}<small>/ ${num(capOf(i.raw,w.access))}</small></b></button>`).join('')}</section>`
   }
   $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><div><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>关闭</button></div></header>
     ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}

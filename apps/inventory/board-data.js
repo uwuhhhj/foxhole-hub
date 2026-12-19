@@ -319,10 +319,10 @@ export function canMake(i,place){
   const r=recipeOf.get(i.id)
   return !!r&&!!lines.get(r.itemCategory)?.[place]&&r.craftLocation.includes(place)&&(place!=='mpf'||r.isMpfCraftable!==false)&&r.faction.some(f=>f!=='warden')
 }
-/** 在 kind（大工厂或普通工厂）做 n 箱：按单拆分（大工厂每单 9 箱、大件 5 箱，工厂每单 4 箱），
+/** 在 kind（大工厂或普通工厂）做 n 箱：按队列拆分（大工厂一个队列 9 箱、大件 5 箱，小工厂一个队列 1 箱），
  *  返回每单箱数、每箱产出，以及各材料的精确用量、箱数和不打折时的用量。 */
 export function quote(i,n,kind){
-  const r=recipeOf.get(i.id), size=kind==='大工厂'?(bulky.has(i.cat)?5:9):4, orders=[]
+  const r=recipeOf.get(i.id), size=kind==='大工厂'?(bulky.has(i.cat)?5:9):1, orders=[]
   for(let left=n;left>0;left-=size)orders.push(Math.min(size,left))
   const used={}
   for(const s of orders)for(const [m,v] of Object.entries(costOf(i,s,kind)))used[m]=(used[m]||0)+v

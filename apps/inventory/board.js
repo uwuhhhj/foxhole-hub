@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,TRUCK,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize} from './board-data.js'
+  loading,CAPACITY,TRUCK,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize,facilityRoutes,stationName,inputName} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
@@ -320,31 +320,42 @@ function stockView(){
 
 /* 后勤计算器：制造页右侧三分之二。全部工厂队列分类一次铺开成卡片，卡里要造的在前；点一下就是这个物品排满一个队列。
  * 点击加一个队列，Shift+点击补齐缺口，右键减一个队列。顶部一行总计，下方是计划和材料明细。缺口列表默认收起。工厂、计划和收起状态记在本机。 */
+const clean=list=>Array.isArray(list)?list.filter(p=>p&&typeof p.id==='string'&&p.n>0):[]
 const forge=(()=>{
-  const blank={place:'mpf',plan:[],fold:'left'}
-  try{const s={...blank,...JSON.parse(localStorage.getItem('make-plan')||'{}')};return {...s,fold:['left','right',''].includes(s.fold)?s.fold:'left',plan:Array.isArray(s.plan)?s.plan.filter(p=>p&&typeof p.id==='string'&&p.n>0):[]}}catch{return blank}
+  const blank={place:'mpf',plan:[],fplan:[],fold:'left'}
+  try{const s={...blank,...JSON.parse(localStorage.getItem('make-plan')||'{}')};return {...s,fold:['left','right',''].includes(s.fold)?s.fold:'left',plan:clean(s.plan),fplan:clean(s.fplan)}}catch{return blank}
 })()
-const forgePlaces={mpf:['大工厂','大规模生产工厂，每单 9 箱（大件 5 箱），单内第 2 箱起减免材料'],factory:['普通工厂','小工厂一个队列 1 箱，不打折']}
+const forgePlaces={mpf:['大工厂','大规模生产工厂，每单 9 箱（大件 5 箱），单内第 2 箱起减免材料'],factory:['普通工厂','小工厂一个队列 1 箱，不打折'],facility:['改装/设施','改装站、装配站、车库、造船厂等设施，点一下加一次生产']}
+/** 改装/设施另记一份计划，和工厂的计划互不影响。 */
+const facility=()=>forge.place==='facility'
+const planOf=()=>facility()?forge.fplan:forge.plan
+const setPlanList=list=>{if(facility())forge.fplan=list;else forge.plan=list}
+/** 改装/设施里列出的物品：工厂做不了、但有设施路线的。 */
+const atFacility=i=>['改装','其他来源'].includes(i.source)&&facilityRoutes(i.id).length>0
+const forgeCan=i=>facility()?atFacility(i):canMake(i,forge.place)
 const keepForge=()=>localStorage.setItem('make-plan',JSON.stringify(forge))
 const forgeRank=(a,b)=>!a.make-!b.make||(a.make&&(byPrio(a,b)||a.total/a.need-b.total/b.need))||a.index-b.index
 const forgeKind=()=>forgePlaces[forge.place][0]
 /** 点一下就是排满一个队列：大工厂 9 箱（大件 5 箱），小工厂 1 箱。 */
 const forgeStep=i=>forge.place==='mpf'?(bulky.has(i.cat)?5:9):1
 const queues=(i,n)=>Math.ceil(n/forgeStep(i))
+/** 计数的说法：工厂按队列，设施按次。 */
+const runWord=()=>facility()?'次':'个队列'
 /** 缺口折算成箱：大件的缺口按件，工厂按箱出。 */
-const forgeGap=i=>Math.ceil(i.make/(bulky.has(i.cat)?perCrate(i.id):1))
-const inPlan=id=>forge.plan.find(p=>p.id===id)
+const forgeGap=i=>facility()?Math.ceil(i.make/(facilityRoutes(i.id)[0]?.qty||1)):Math.ceil(i.make/(bulky.has(i.cat)?perCrate(i.id):1))
+const inPlan=id=>planOf().find(p=>p.id===id)
 const short=n=>n>=1000?Math.floor(n/1000)+'k':String(n)
 function setPlan(id,n){
   const p=inPlan(id)
   n=Math.min(999,Math.max(0,Math.floor(n)||0))
-  if(!n)forge.plan=forge.plan.filter(x=>x.id!==id)
+  if(!n)setPlanList(planOf().filter(x=>x.id!==id))
   else if(p)p.n=n
-  else forge.plan.push({id,n})
+  else planOf().push({id,n})
   keepForge()
 }
 /** 整个计划的队列数、各材料用量（按箱向上取整）和原价，供顶部总计和下方明细共用。 */
 function forgeCalc(){
+  if(facility())return facilityCalc()
   const kind=forgeKind(), use=new Map()
   let orders=0, full=0, paid=0
   const rows=forge.plan.map(p=>{
@@ -358,6 +369,47 @@ function forgeCalc(){
   const order=['Cloth','Wood','Explosive','HeavyExplosive'], rank=id=>(order.indexOf(id)+5)%5
   const mats=[...use.values()].map(u=>({...u,n:Math.ceil(u.exact/crateSize(u.i.id))})).sort((a,b)=>rank(a.i.id)-rank(b.i.id))
   return {rows,mats,orders,save:full>paid?Math.round((1-paid/full)*100):0}
+}
+/** 设施计划：每次按第一条设施路线算，原料按物品合计；底车（base）排在最前。 */
+function facilityCalc(){
+  const use=new Map()
+  let runs=0, secs=0, power=0
+  const rows=forge.fplan.map(p=>{
+    const i=byId.get(p.id), r=i&&facilityRoutes(i.id)[0]
+    if(!r)return {p,i,off:true}
+    runs+=p.n;secs+=(r.seconds||0)*p.n;power=Math.max(power,r.power||0)
+    for(const v of r.inputs){
+      const key=v.item_id||v.item, u=use.get(key)||{key,name:inputName(v),i:byId.get(v.item_id),n:0,base:!!v.base}
+      u.n+=v.qty*p.n;use.set(key,u)
+    }
+    return {p,i,r}
+  })
+  return {rows,mats:[...use.values()].sort((a,b)=>b.base-a.base||b.n-a.n),runs,secs,power}
+}
+const clock=s=>[Math.floor(s/3600)&&Math.floor(s/3600)+' 小时',Math.floor(s%3600/60)&&Math.floor(s%3600/60)+' 分',s%60&&s%60+' 秒'].filter(Boolean).join(' ')||'—'
+const made=r=>r.crate?'箱':'件'
+/** 设施升级的中文名，没收录的保留英文。 */
+const upgrades={'Large Shell Factory':'大型炮弹厂','Rocket Battery Workshop':'火箭炮车间','Tripod Factory':'三脚架工厂','Heavy Munitions Foundry':'重型弹药铸造厂','Small Arms Workshop':'轻武器车间','Special-Issue Firearms Assembly':'特种枪械装配线','Aircraft Assembly':'飞机装配','Assembly Bay':'装配间','Forge':'锻造炉','Metal Press':'金属压机','Smelter':'熔炉','Blast Furnace':'高炉','Engineering Station':'工程站','Recycler':'回收机','Cracking Unit':'裂解装置','Petrochemical Plant':'石化厂','Reformer':'重整装置','Electric Oil Well':'电动油井','Fracker':'压裂机','Advanced Structure Manufactory':'高级结构制造厂','Battery Line':'炮组生产线','Field Station':'野战站','Motor Pool':'车辆调配场','Naval Works':'海军工坊','Tank Factory':'坦克工厂','Weapons Platform':'武器平台'}
+const routeText=r=>[stationName(r.site)+(r.upgrade?`（${upgrades[r.upgrade]||r.upgrade}）`:''),r.power&&`${r.power} MW`,r.seconds&&`${clock(r.seconds)}/次`].filter(Boolean).join(' · ')
+/** 原料一项：游戏物品给出现有库存；底车按件比较，不够标红。 */
+function facilityMat(m){
+  const short=m.base&&m.i&&m.i.total<m.n
+  const have=m.i?`现有 ${num(m.i.total)} ${unitOf(m.i)}`:'原料'
+  return `<span class="mat ${short?'low':''}">${m.i?icon(m.i):'<span class="ico"></span>'}<b>${num(m.n)}</b><span>${esc(m.name)}<small>${m.base?'底车 · ':''}${short?`缺 ${num(m.n-m.i.total)}`:have}</small></span></span>`
+}
+function facilityTotal(c){
+  if(!forge.fplan.length)return '<p class="forge-hint">点图标加一次生产 · Shift+点击按缺口补齐 · 右键减一次。改装车要先备好底车</p>'
+  return `<div class="load-head"><p><b class="big">${num(c.runs)}</b> 次生产<span>· ${forge.fplan.length} 种 · 单台合计 ${clock(c.secs)}${c.power?` · 最高 ${c.power} MW`:''}</span></p><p class="load-meta"><button class="quiet" data-forge-clear>清空</button></p></div>
+    <div class="load-legend facility">${c.mats.map(facilityMat).join('')}</div>`
+}
+function facilitySum(c){
+  if(!c.rows.length)return ''
+  const row=({p,i,r,off})=>off?`<li class="off">${i?icon(i):'<span class="ico"></span>'}<span>${esc(i?.name||p.id)}<small>没有设施路线</small></span><button class="quiet" data-forge-del="${esc(p.id)}">移出</button></li>`
+    :`<li>${icon(i)}<span>${esc(i.name)}<small>${p.n} 次 · 产出 ${num(p.n*r.qty)} ${made(r)} · ${esc(routeText(r))}${i.make?` · <span class="${p.n<forgeGap(i)?'low':'ok'}">缺 ${num(i.make)}</span>`:''}</small></span>
+      <span class="forge-n"><button data-forge-step="-1" data-id="${esc(i.id)}" aria-label="少一次">−</button><input type="number" min="0" max="999" value="${p.n}" data-forge-n="${esc(i.id)}" aria-label="${esc(i.name)} 次数"><button data-forge-step="1" data-id="${esc(i.id)}" aria-label="多一次">＋</button></span></li>`
+  const mat=m=>`<li>${m.i?icon(m.i):'<span class="ico"></span>'}<span>${esc(m.name)}<small>${m.base?'底车 · ':''}${m.i?`现有 ${num(m.i.total)} ${unitOf(m.i)}`:'原料'}</small></span><b>${num(m.n)}</b></li>`
+  return `<div class="forge-split"><section><h4>设施计划</h4><ul class="forge-rows">${c.rows.map(row).join('')}</ul></section>
+    <section><h4>原料合计</h4>${c.mats.length?`<ul class="forge-rows forge-mats">${c.mats.map(mat).join('')}</ul>`:none('没有原料数据')}</section></div>`
 }
 /** 顶部一行总计，滚到哪里都看得见。 */
 /** 箱数换成运量：集装箱 60 箱、卡车 15 箱，如 137 箱 = 2 集装箱 + 1 车 + 2 箱。 */
@@ -383,6 +435,7 @@ function loadBar(mats){
   return `<span class="loadbar">${cells.map((c,k)=>`<span class="${k%4===3?'box-end':''}">${c.map(([m,n])=>seg(m,n,TRUCK)).join('')}</span>`).join('')}</span>`
 }
 function forgeTotal(c=forgeCalc()){
+  if(facility())return facilityTotal(c)
   if(!forge.plan.length)return '<p class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</p>'
   const total=sum(c.mats,m=>m.n)
   const mat=m=>{const gap=Math.max(0,m.n-m.i.total)
@@ -391,6 +444,7 @@ function forgeTotal(c=forgeCalc()){
     ${loadBar(c.mats)}<div class="load-legend">${c.mats.map(mat).join('')}<small class="load-key">一格 = 1 车 15 箱 · 四格 = 1 集装箱 60 箱</small></div>`
 }
 function forgeSum(c=forgeCalc()){
+  if(facility())return facilitySum(c)
   if(!c.rows.length)return ''
   const row=({p,i,q,off})=>off?`<li class="off">${i?icon(i):'<span class="ico"></span>'}<span>${esc(i?.name||p.id)}<small>${forgeKind()}做不了</small></span><button class="quiet" data-forge-del="${esc(p.id)}" aria-label="移出计划">移出</button></li>`
     :`<li>${icon(i)}<span>${esc(i.name)}<small>${q.orders.length} 个队列 · 产出 ${num(p.n*q.per)}${i.make?` · <span class="${p.n<forgeGap(i)?'low':'ok'}">缺 ${num(forgeGap(i))} 箱</span>`:''}</small></span>
@@ -401,13 +455,18 @@ function forgeSum(c=forgeCalc()){
 }
 /** 全部分类一次铺开成卡片，三列排；每张卡里要造的在前。 */
 function forgePane(){
-  const can=items.filter(i=>canMake(i,forge.place)), lines=factoryLines().map(l=>({...l,list:can.filter(i=>lineOfItem(i)===l.tag).sort(forgeRank)})).filter(l=>l.list.length)
+  const can=items.filter(forgeCan)
+  // 工厂按队列分类分卡；设施按第一条路线所在的设施分卡，次序按物品多少。
+  const lines=facility()?[...can.reduce((m,i)=>{const k=facilityRoutes(i.id)[0].site;return m.set(k,[...(m.get(k)||[]),i])},new Map())].map(([site,list])=>({tag:site,name:stationName(site),cat:list[0].cat,list:list.sort(forgeRank)}))
+    :factoryLines().map(l=>({...l,list:can.filter(i=>lineOfItem(i)===l.tag).sort(forgeRank)})).filter(l=>l.list.length)
+  // 大卡在前、小卡在后，只有一两个物品的分类落到最后（右下角）。
+  lines.sort((a,b)=>b.list.length-a.list.length)
   const c=forgeCalc()
   const head=`<div class="forge-head"><h2 class="forge-bar">后勤计算器<div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
     <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
-    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(forgeGap(x))} 箱`:`，现有 ${num(x.total)}`}${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列">${icon(x)}${x.make?`<b>${short(forgeGap(x))}</b>`:''}${k?`<em>×${k}</em>`:''}</button>`}
+    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(facility()?x.make:forgeGap(x))}${facility()?'':' 箱'}`:`，现有 ${num(x.total)}`}${facility()?`\n${esc(routeText(facilityRoutes(x.id)[0]))}${n?`\n已排 ${n} 次`:''}\n点击加一次，Shift+点击按缺口补齐，右键减一次`:`${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列`}">${icon(x)}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
   const card=l=>{const k=l.list.filter(x=>x.make).length
     return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${l.list.map(tile).join('')}</div></section>`}
   return `<aside class="forge" aria-label="后勤计算器">${head}<div class="forge-cards">${lines.map(card).join('')}</div><div class="forge-sum">${forgeSum(c)}</div></aside>`
@@ -892,7 +951,7 @@ function click(e){
   else if(d.forgePick){const i=byId.get(d.forgePick);setPlan(i.id,e.shiftKey&&i.make?Math.max(inPlan(i.id)?.n||0,forgeGap(i)):(queues(i,inPlan(i.id)?.n||0)+1)*forgeStep(i))}
   else if(d.forgeStep)setPlan(d.id,(inPlan(d.id)?.n||0)+ +d.forgeStep)
   else if(d.forgeDel)setPlan(d.forgeDel,0)
-  else if('forgeClear' in d){forge.plan=[];keepForge()}
+  else if('forgeClear' in d){setPlanList([]);keepForge()}
   else if(d.forgeFill){for(const b of page.querySelectorAll(`[data-forge-card="${CSS.escape(d.forgeFill)}"] .forge-tile.short`)){const i=byId.get(b.dataset.forgePick);setPlan(i.id,Math.max(inPlan(i.id)?.n||0,forgeGap(i)))}}
   else if(d.state){view.state=view.state===d.state?'':d.state;view.place=''}
   else if('gap' in d){view.gap=!!d.gap;view.state='';if(view.gap&&isPacked(view.cat))view.cat=''}

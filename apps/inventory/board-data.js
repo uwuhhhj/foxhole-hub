@@ -310,6 +310,14 @@ function workload(list,kind){
   return toCrates(need)
 }
 
+/** 计算器的「改装/设施」：工厂和大工厂以外的生产路线（改装站、装配站、车库、造船厂等），去掉守军专属的。 */
+export function facilityRoutes(id){
+  const routes=production.routes[id]
+  return Array.isArray(routes)?routes.filter(r=>r.site!=='Factory'&&r.faction!=='WARDENS'):[]
+}
+export const stationName=site=>production.stations[site]||site
+/** 路线原料的显示名：游戏物品用中文名，原料（废料、硫磺等）用对照表。 */
+export const inputName=v=>sde[v.item_id]?.names.display||production.raw[v.item]||v.item
 /** 材料每箱多少个，如基础材料 100。 */
 export const crateSize=id=>Object.values(mats).find(([x])=>x===id)?.[1]||1
 /** 计算器：工厂队列分类（次序同 recipes.json），以及某物品能否在 factory 或 mpf 制作。看板只收录殖民物品，守军专属配方不算。 */

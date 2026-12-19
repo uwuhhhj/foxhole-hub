@@ -315,8 +315,8 @@ export function facilityRoutes(id){
   const routes=production.routes[id]
   return Array.isArray(routes)?routes.filter(r=>r.site!=='Factory'&&r.faction!=='WARDENS'):[]
 }
-/** 物品表还没收录、只在设施计算器里出现的载具（战斗坦克、火车、大船）：没有库存和图标。 */
-export const facilityProducts=()=>Object.entries(production.products||{}).map(([id,p])=>({id,cat:p.category,name:`${p.en} ${p.zh}`,label:[p.en.match(/“(.+?)”/)?.[1]||p.en.replace(/^BMS -? ?| by VAC$/g,'').replace(/^(\S+ \S+) \S*\d\S*$/,'$1'),p.zh],icon:'',source:'其他来源',total:0,make:0,qty:{},catalogless:true}))
+/** 物品表还没收录、只在设施计算器里出现的载具（战斗坦克、火车、大船）：没有库存，图标取自 wiki。 */
+export const facilityProducts=()=>Object.entries(production.products||{}).map(([id,p])=>({id,cat:p.category,name:`${p.en} ${p.zh}`,label:[p.en.match(/“(.+?)”/)?.[1]||p.en.replace(/^BMS -? ?| by VAC$/g,'').replace(/^(\S+ \S+) \S*\d\S*$/,'$1'),p.zh],icon:p.icon?'/game/'+p.icon:'',source:'其他来源',total:0,make:0,qty:{},catalogless:true}))
 export const stationName=site=>production.stations[site]||site
 /** 路线原料的显示名：游戏物品用中文名，原料（废料、硫磺等）用对照表。 */
 export const inputName=v=>sde[v.item_id]?.names.display||production.raw[v.item]||v.item

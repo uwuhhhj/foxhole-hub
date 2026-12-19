@@ -330,8 +330,8 @@ const forgePlaces={mpf:['大工厂','大规模生产工厂，每单 9 箱（大�
 const facility=()=>forge.place==='facility'
 const planOf=()=>facility()?forge.fplan:forge.plan
 const setPlanList=list=>{if(facility())forge.fplan=list;else forge.plan=list}
-/** 改装/设施里列出的产品：工厂做不了、但有设施路线的；资源物资（建筑材料、装配材料、燃料等）是原料，不列。 */
-const atFacility=i=>i.cat!=='Resource'&&['改装','其他来源'].includes(i.source)&&facilityRoutes(i.id).length>0
+/** 改装/设施里列出的产品：有设施路线的都列，包括工厂也能做的（如步兵装备工厂的铁拳、粘弹）；资源物资（建筑材料、装配材料、燃料等）是原料，不列。 */
+const atFacility=i=>i.cat!=='Resource'&&facilityRoutes(i.id).length>0
 const forgeCan=i=>facility()?atFacility(i):canMake(i,forge.place)
 /** 计算器里的物品：库存物品，或只在设施里出现的载具。 */
 const forgeItem=id=>byId.get(id)||facilityProducts().find(x=>x.id===id)
@@ -461,16 +461,33 @@ function forgeSum(c=forgeCalc()){
 /** 全部分类一次铺开成卡片，三列排；每张卡里要造的在前。 */
 /** 卡片分几列：按计算器的宽度，每列至少 300 像素，最多四列。 */
 const forgeCols=()=>{const w=(page.clientWidth||innerWidth)*(forge.fold==='left'?1:2/3)-40;return Math.max(1,Math.min(4,Math.floor(w/300)))}
-/** 军械（轻武器、重武器、重弹药）先从左边放；最大的一张卡单独放最右列；其余从大到小放进最矮的列，同高靠左。 */
+/** 设施卡里的小类，按代号判断，次序即显示顺序；没对上的归「其他」。 */
+const facilityKinds=[['坦克',/Tank/],['火炮',/^(Large)?Field|^Emplaced/],['装甲车',/^(ArmoredCar|HalfTrack|ScoutVehicle|Motorcycle|LandingCraft)|Oracle/],['卡车',/Truck|^Ambulance/],
+  ['工程车辆',/^(Construction|Harvester)|Stone Camel/],['飞机',/^Aircraft|Siren|Tulka/],['火车',/Train/],['船只',/^LargeShip|Boat/],['部件',/Part/]]
+const kindOfFacility=i=>facilityKinds.find(([,re])=>re.test(i.id))?.[0]||'其他'
+/** 改装/设施里的装配站（载具多）按小类插一行小标题；弹药、装备这类设施照原样铺。 */
+const assembly=new Set(['Small Assembly Station','Large Assembly Station','Garage'])
+const subgroups=l=>facility()&&assembly.has(l.tag)?new Set(l.list.map(kindOfFacility)).size:0
+function grouped(l,tile){
+  const list=l.list
+  if(subgroups(l)<2)return list.map(tile).join('')
+  const order=[...facilityKinds.map(([k])=>k),'其他']
+  const by=list.reduce((m,i)=>{const k=kindOfFacility(i);return m.set(k,[...(m.get(k)||[]),i])},new Map())
+  return [...by].sort(([a],[b])=>order.indexOf(a)-order.indexOf(b)).map(([k,xs])=>`<p class="forge-sub">${k}<small>${xs.length}</small></p>${xs.map(tile).join('')}`).join('')
+}
+/** 工厂：军械（轻武器、重武器、重弹药）先从左边放，最大的一张卡单独放最右列。
+ *  改装/设施：最大的一张（小型装配站）放最左列，其余小卡靠右。都是从大到小放进最矮的列。 */
 const armory=['small_arms','heavy_arms','heavy_ammunition']
 function stack(lines,n){
-  const cols=Array.from({length:n},()=>[]), h=Array(n).fill(0), rows=l=>1+Math.ceil(l.list.length/6)
+  const cols=Array.from({length:n},()=>[]), h=Array(n).fill(0), rows=l=>1+Math.ceil((l.list.length+(subgroups(l)>1?subgroups(l):0))/6)
   const put=(l,k)=>{cols[k].push(l);h[k]+=rows(l)}
-  const rest=[...lines]
-  if(n>1){const big=rest.reduce((a,b)=>b.list.length>a.list.length?b:a);rest.splice(rest.indexOf(big),1);put(big,n-1)}
-  rest.sort((a,b)=>(armory.indexOf(a.tag)+1||9)-(armory.indexOf(b.tag)+1||9)||b.list.length-a.list.length)
-  const left=n>1?n-1:n
-  for(const l of rest){let k=0;for(let j=1;j<left;j++)if(h[j]<h[k])k=j;if(n>1&&h[n-1]<h[k]&&!armory.includes(l.tag))k=n-1;put(l,k)}
+  const rest=[...lines].sort((a,b)=>(armory.indexOf(a.tag)+1||9)-(armory.indexOf(b.tag)+1||9)||b.list.length-a.list.length)
+  if(n===1){rest.forEach(l=>put(l,0));return cols}
+  const big=rest.reduce((a,b)=>b.list.length>a.list.length?b:a), side=facility()?0:n-1
+  rest.splice(rest.indexOf(big),1);put(big,side)
+  // 工厂从左往右挑最矮的列；设施从右往左挑，小卡靠右。最大卡那一列只在它更矮时才用。
+  const others=[...Array(n).keys()].filter(j=>j!==side), scan=facility()?others.reverse():others
+  for(const l of rest){let k=scan[0];for(const j of scan)if(h[j]<h[k])k=j;if(h[side]<h[k]&&!armory.includes(l.tag))k=side;put(l,k)}
   return cols
 }
 function forgePane(){
@@ -485,7 +502,7 @@ function forgePane(){
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
     return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(facility()?x.make:forgeGap(x))}${facility()?'':' 箱'}`:`，现有 ${num(x.total)}`}${facility()?`\n${esc(routeText(facilityRoutes(x.id)[0]))}${n?`\n已排 ${n} 次`:''}\n点击加一次，Shift+点击按缺口补齐，右键减一次`:`${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列`}">${x.icon?icon(x):`<span class="tile-name">${x.label?`${esc(x.label[0])}<small>${esc(x.label[1])}</small>`:esc(x.name.split(' ').pop())}</span>`}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
   const card=l=>{const k=l.list.filter(x=>x.make).length
-    return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${l.list.map(tile).join('')}</div></section>`}
+    return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${grouped(l,tile)}</div></section>`}
   return `<aside class="forge" aria-label="后勤计算器">${head}<div class="forge-cards" data-cols="${forgeCols()}">${stack(lines,forgeCols()).map(col=>`<div class="forge-col">${col.map(card).join('')}</div>`).join('')}</div><div class="forge-sum">${forgeSum(c)}</div></aside>`
 }
 /** 输入箱数时只换汇总、总计和图标角标，不动正在输入的框。 */

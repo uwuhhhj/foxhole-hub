@@ -68,6 +68,8 @@ Foxhole 由 Siege Camp 开发。游戏名称、物品名和图标归各自权利
 
 `production.json` 由 [Foxhole Wiki](https://foxhole.wiki.gg/wiki/Production) 贡献者的 Cargo 表生成，使用 [2026-11-30 社区快照](https://github.com/quantumperception/foxhole-logistics/blob/3e82c119e106ae4d0753e55877592d4cc654a5df/src/shared/data/recipes.json)，补充 [步兵装备工厂](https://foxhole.wiki.gg/wiki/Infantry_Kit_Factory)、[Manticore Mortar](https://foxhole.wiki.gg/wiki/Manticore_Mortar) 等条目，来源见各行 url。筛选、中文翻译、物品关联及补录后的衍生数据独立按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享。站点使用者请保留署名。快照未注明游戏版本。
 
+`calcicons/vehicles/` 是物品表尚未收录的载具（战斗坦克、火车、大船）的图标，按代号命名，取自 Foxhole Wiki 对应的 File 页面（如 [File:BattleTank.png](https://foxhole.wiki.gg/wiki/File:BattleTank.png)），同样按 CC BY-NC-SA 4.0 使用并保留署名。只在 `production.json` 的 `products` 里引用。
+
 `qty` 是单批产量，`crate=true` 时按箱，`capacity` 为每箱件数。输入项有 capacity 时数量同样以箱计。power 为 MW，seconds 为秒，null 表示未知。preview 表示测试服参考值。`acquisition` 记录非生产获取途径及旧名称的核对提示。设施配方只在详情展示，不参与工厂队列或大工厂折扣。不要将缺少投入的未核实条目视为零成本。
 
 生产来源有更新时先审查差异，更新 `scripts/import_production.py` 中固定的来源和 SHA-256。从根目录执行 `python scripts/import_production.py <下载的快照路径>`，再运行下方生成命令刷新清单。源快照不提交到 Git。

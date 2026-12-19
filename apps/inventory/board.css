@@ -360,7 +360,9 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-tile.in{background:color-mix(in srgb,var(--ink) 9%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 40%,transparent)}
 .forge-tile b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:600;line-height:1.2;color:#d6a093;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
 /* 没有图标的物品写名字。 */
-.tile-name{display:block;max-width:100%;white-space:normal;max-height:100%;padding:0 3px;font-size:11px;line-height:1.25;text-align:center;color:var(--soft);overflow:hidden;overflow-wrap:anywhere}.tile-name small{display:block;margin-top:2px;font-size:11px;color:var(--faint)}.forge-tile:hover .tile-name,.forge-tile.in .tile-name{color:var(--ink)}
+.tile-name{display:block;max-width:100%;white-space:normal;max-height:100%;padding:0 3px;font-size:11px;line-height:1.25;text-align:center;color:var(--soft);overflow:hidden;overflow-wrap:anywhere}/* 装配站卡片里的小类标记：和图标一样大的一格，接在上一组后面，不单独占一行。 */
+.forge-sub{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;aspect-ratio:1;margin:0;box-shadow:inset 3px 0 0 var(--edge);background:rgb(255 255 255 / .02);font-size:13px;font-weight:600;color:var(--soft)}.forge-sub small{font-size:11.5px;font-weight:400;color:var(--faint)}
+.tile-name small{display:block;margin-top:2px;font-size:11px;color:var(--faint)}.forge-tile:hover .tile-name,.forge-tile.in .tile-name{color:var(--ink)}
 .forge-tile em{position:absolute;left:0;top:0;padding:0 5px;font-size:12px;font-style:normal;font-weight:650;line-height:17px;color:var(--deep);background:var(--ink)}
 .forge-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}.forge-split h4{margin-top:14px}
 .forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 0;padding-bottom:6px;font-size:16px;font-weight:650;border-bottom:1px solid var(--edge)}

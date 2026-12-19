@@ -109,6 +109,10 @@ def build(source):
             key = v["codename"]
             zh, category = VEHICLE_TYPES[v["type"]]
             products[key] = {"en": r["output"], "zh": zh, "category": category, "faction": r["faction"]}
+            # Icons downloaded from the Foxhole Wiki file pages (CC BY-NC-SA 4.0), one per codename.
+            icon = f"calcicons/vehicles/{key}.png"
+            if (OUT / icon).is_file():
+                products[key]["icon"] = icon
         if not key:
             continue
         if not r["inputs"] and r["source"] not in {"Water Pump", "Oil Well", "Offshore Platform"}:

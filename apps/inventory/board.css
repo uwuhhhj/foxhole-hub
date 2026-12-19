@@ -314,8 +314,8 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .layer .pick.sub{padding-left:50px}
 @media(max-width:760px){.layer .layer-grip{top:10px}}
 
-/* 后勤计算器：库存页右侧，跟随滚动。分类里要造的在前，选中物品后算材料。 */
-.frame.with-forge{grid-template-columns:232px minmax(0,1fr) 330px}
+/* 后勤计算器：制造页右侧，跟随滚动。分类里要造的在前，选中物品后算材料。 */
+.forged{display:grid;grid-template-columns:minmax(0,1fr) 330px}
 .forge{position:sticky;top:0;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;background:var(--deep);border-left:1px solid var(--line);padding:0 16px 20px}
 .forge>h2{margin:0 -16px;padding:9px 16px;font-size:16px;font-weight:650;background:var(--on)}
 .forge-where{grid-template-columns:repeat(2,1fr);margin:12px 0 10px}.forge-where button{height:32px}
@@ -340,8 +340,8 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-mats li>span small{display:block;font-size:12.5px;color:var(--faint)}.forge-mats b{font-size:15px;font-weight:650;white-space:nowrap}
 .forge-mats li>small{grid-column:2/4;font-size:12.5px;color:var(--soft)}.forge-mats li>small.low{color:var(--low)}
 .forge-save{padding-top:8px;font-size:13px;color:var(--ok)}
-@media(max-width:1280px){.frame.with-forge{grid-template-columns:204px minmax(0,1fr) 300px}}
-@media(max-width:1180px){.frame.with-forge{grid-template-columns:204px minmax(0,1fr)}.forge{grid-column:2;position:static;max-height:none;border-left:0;border-top:1px solid var(--line);margin-top:24px}}
-@media(max-width:760px){.frame.with-forge{grid-template-columns:minmax(0,1fr)}.forge{grid-column:1}}
+@media(max-width:1500px){.forged .lanes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1280px){.forged{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-width:1180px){.forged{grid-template-columns:minmax(0,1fr)}.forge{position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}}
 .forge .low{color:var(--low)}
 .forge-orders{padding:6px 0 2px;font-size:13px;color:var(--soft)}

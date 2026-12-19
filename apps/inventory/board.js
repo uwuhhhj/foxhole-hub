@@ -31,9 +31,9 @@ const rank=p=>p?`<em class="rank p${p}">${prios[p]}</em>`:''
 const facts=list=>`<p class="facts">${list.filter(([n],k)=>n||!k).map(([n,l,c=''])=>`<span class="${c}"><b>${num(n)}</b> ${l}</span>`).join('')}</p>`
 const none=t=>`<p class="none">${t}</p>`
 /** 侧栏分组 [键, 标题, 当前选择, 内容]。宽屏竖排全部展开；窄屏只剩一排按钮，点开一组、选完收起。 */
-const frame=(groups,bar,main,top='',right='')=>`<div class="frame${right?' with-forge':''}"><aside class="side"><div class="openers">${groups.map(([id,title,now])=>
+const frame=(groups,bar,main,top='')=>`<div class="frame"><aside class="side"><div class="openers">${groups.map(([id,title,now])=>
   `<button data-panel="${id}" aria-expanded="${view.panel===id}"><small>${title}</small><span>${esc(now)}</span></button>`).join('')}</div>${groups.map(([id,title,,html])=>
-  `<section class="fold g-${id} ${view.panel===id?'open':''}"><h3>${title}</h3>${html}</section>`).join('')}</aside><div>${top}${bar&&`<div class="strip">${bar}</div>`}${main}</div>${right}</div>`
+  `<section class="fold g-${id} ${view.panel===id?'open':''}"><h3>${title}</h3>${html}</section>`).join('')}</aside><div>${top}${bar&&`<div class="strip">${bar}</div>`}${main}</div></div>`
 /** 一个大分类就是一个独立区块，标题带用分类颜色。 */
 const block=(c,extra,body)=>`<section class="block" data-color="${category(c).color}"><h2><span>${category(c).zh}</span>${extra}</h2><div class="rows">${body}</div></section>`
 const board=part=>view.cat?`<div class="single">${part(view.cat)}</div>`:`<div class="board">${columns.map(col=>`<div>${col.map(part).join('')}</div>`).join('')}</div>`
@@ -313,10 +313,10 @@ function stockView(){
   const tools=`<div class="tools"><div class="seg mode" role="group" aria-label="显示方式"><button data-gap="" aria-pressed="${!view.gap}">库存数量</button><button data-gap="1" aria-pressed="${view.gap}">对比需求</button></div>
     ${w?`<button class="quiet" data-detail="${esc(w.id)}">仓库详情</button>`:`<button class="quiet" data-go="list">${admin()?'仓库管理':'仓库列表'}</button>`}<button class="solid" data-import>导入库存</button></div>`
   if(!warehouses.length)return `<div class="tasks">${none('还没有仓库。在游戏里打开仓库复制库存，回到这里按 Ctrl+V，或点下面的按钮粘贴。')}<button class="solid" data-import>导入库存</button></div>`
-  return frame([['place','仓库',w?w.name:at?at.place:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`,forgePane())
+  return frame([['place','仓库',w?w.name:at?at.place:p?zones[p]:'全部仓库',places]],left,board(part),`<div class="topbar">${catBar(true)}${tools}</div>`)
 }
 
-/* 后勤计算器：库存页右侧。选工厂和队列分类，分类里要造的排在前面；选中物品后按箱数算材料、分单和缺口。
+/* 后勤计算器：制造页右侧。选工厂和队列分类，分类里要造的排在前面；选中物品后按箱数算材料、分单和缺口。
  * 选择记在本机，箱数换物品时重置为缺口（没有缺口就是一单）。 */
 const forge=(()=>{try{return {place:'mpf',line:'',id:'',...JSON.parse(localStorage.getItem('stock-calc')||'{}'),n:0}}catch{return {place:'mpf',line:'',id:'',n:0}}})()
 const forgePlaces={mpf:['大工厂','大规模生产工厂，每单第 2 箱起减免材料'],factory:['普通工厂','工厂每单最多 4 箱，不打折']}
@@ -360,6 +360,7 @@ function forgePane(){
       <span class="forge-quick"><button class="quiet" data-forge-set="${step}">一单</button>${i.make?`<button class="quiet" data-forge-set="${forgeDefault(i,kind)}">补齐缺口</button>`:''}</span></div>
     <div class="forge-out">${forgeResult(i)}</div></aside>`
 }
+const forged=main=>`<div class="forged"><div>${main}</div>${forgePane()}</div>`
 const forgeRedraw=()=>{const out=$('.forge-out'), i=byId.get(forge.id);if(out&&i){out.innerHTML=forgeResult(i);paint()}}
 
 /* 需求：基础加上勾选的叠加模板。「总览」固定在第一项，只读，看结果和构成；点进某一套才按权限编辑它自己的量。 */
@@ -466,7 +467,7 @@ function needsView(){
 
 /* 制造：按产地分栏，优先级在前，缺口已扣除在产订单。 */
 function makeView(){
-  if(!items.some(i=>i.need))return `<div class="tasks">${unset('需求')}</div>`
+  if(!items.some(i=>i.need))return forged(`<div class="tasks">${unset('需求')}</div>`)
   const make=items.filter(i=>i.make).sort((a,b)=>byPrio(a,b)||a.total/a.need-b.total/b.need)
   const note=i=>{const b=byId.get(i.base);return b?`底车 ${b.name}，有 ${b.total}`:i.nick}
   const row=i=>opened(i,'',`<button class="job ${i.base?'mod':''}" data-item="${esc(i.id)}" ${expanded(i)}>${thing(i,note(i))}${rank(i.prio)||'<em></em>'}${i.base?'':meter(i.total,i.need)}<strong>${num(i.make)}</strong></button>`)
@@ -477,8 +478,8 @@ function makeView(){
       return l.length?block(c,`<small>缺 ${num(sum(l,i=>i.make))}</small>`,l.map(row).join('')):''}).join('')}</section>`
   }
   const big=lane('大工厂','每单 9 箱，大件 5 箱'), rest=lane('精炼厂','材料')+lane('普通工厂','大工厂做不了的')+lane('改装','玩家设施，需要先有底车')+lane('其他来源','设施生产或其他获取方式')
-  return `<div class="strip">${facts([[make.length,'种要造','low'],[sum(make.filter(i=>!bulky.has(i.cat)),i=>i.make),'箱物资'],[sum(make.filter(i=>bulky.has(i.cat)),i=>i.make),'件大件']])}
-    <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`
+  return forged(`<div class="strip">${facts([[make.length,'种要造','low'],[sum(make.filter(i=>!bulky.has(i.cat)),i=>i.make),'箱物资'],[sum(make.filter(i=>bulky.has(i.cat)),i=>i.make),'件大件']])}
+    <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`)
 }
 
 /** 各地点的平板怎样分到每列火车，内容是箱子的原始序号。默认按顺序排，拖动后用自己排的；物资或节数变了就恢复默认。 */
@@ -578,6 +579,8 @@ let jump=null
 function openItem(i,spot=''){
   if(!i)return
   if(!inline.includes(state.page)){jump={id:i.id,cat:i.cat};return go('stock')}
+  // 制造页点开物品时，计算器也换到它（能在当前工厂做的话）。
+  if(state.page==='make'&&canMake(i,forge.place)&&forge.id!==i.id)Object.assign(forge,{line:lineOfItem(i),id:i.id,n:0})
   const same=shown(i,spot)
   Object.assign(view,{item:same?'':i.id,spot:same?'':spot})
   render()

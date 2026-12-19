@@ -24,6 +24,7 @@
 !packages/game-data/
 !packages/game-data/**/*.json
 !packages/game-data/**/*.js
+!packages/game-data/normalize.py
 !packages/game-data/**/*.webp
 !packages/game-data/**/*.png
 **/__pycache__

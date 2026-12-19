@@ -53,6 +53,9 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /inventory/item-custom 返回物品自定义；管理员 PUT 提交 original、name、可选 icon_png（PNG base64，≤64KB）或 clear_icon，名称和图标都为空即删除。图标由 /inventory/item-icons/{md5}.png 公开读取。
 - 管理员 PUT /auth/accounts/{username}/status 提交 disabled、current_password 停用或启用账号，停用立即撤销会话和设备；登录返回 403 account_disabled。GET /auth/accounts 含 last_login、disabled。
 
+- 管理员 POST /bot/tokens 提交 name，返回只显示一次的 fhb_ 机器人令牌（最多 10 个）；GET /bot/tokens 列出，DELETE /bot/tokens/{id} 撤销。机器人令牌只能调用 GET /bot/logistics，不随账号失效。网页会话也可读取该接口。
+- GET /bot/logistics 返回服务端按 board-data.js 的 recalc 规则算出的 make（缺货待造）和 ship（待运前线，先中转后后勤），含中文名、单位、优先级和 digest（数量变化才变）。改看板算法时同步修改 services/api/hub/bot.py。AstrBot 插件位于 apps/astrbot-plugin，不进网页镜像。
+
 置顶小窗由 apps/inventory/pinned.js 用文档画中画打开，mini.js 为需求单与挑选，aim.js 为炮击；小窗的样式也只能来自 style.css 和 board.css。
 
 网页页面为任务、库存、需求、制造、运输，由 apps/inventory/board.js 渲染，数据与算法在 board-data.js，样式在 board.css（根元素类 hub）。其余页面与弹窗使用 style.css，两份样式的类名不要重复。地点标签「前线」归前线仓库，「后勤」「中转」归后勤仓库，其余归其他仓库。

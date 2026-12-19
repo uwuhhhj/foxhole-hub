@@ -1,0 +1,61 @@
+{
+  "hub_url": {
+    "type": "string",
+    "description": "Hub 网址",
+    "hint": "站点根地址，例如 https://hub.example.com，不带 /api。",
+    "default": ""
+  },
+  "token": {
+    "type": "string",
+    "description": "机器人令牌",
+    "hint": "管理员在网页「个人账号 → 群聊机器人」新建，以 fhb_ 开头，只能读取后勤摘要。",
+    "secret": true,
+    "default": ""
+  },
+  "max_items": {
+    "type": "int",
+    "description": "每类最多列出几项",
+    "default": 10
+  },
+  "min_prio": {
+    "type": "int",
+    "description": "推送的最低优先级",
+    "hint": "1 只推一级，2 推一二级，3 推一至三级，0 连普通物资也推。只影响主动推送，指令查询总是列出全部。",
+    "default": 0
+  },
+  "poll_minutes": {
+    "type": "int",
+    "description": "轮询间隔（分钟）",
+    "default": 10
+  },
+  "push_on_change": {
+    "type": "bool",
+    "description": "需求变化时推送",
+    "hint": "缺货或待运数量变化时推送，两次推送至少间隔下面的冷却时间；新出现一级缺货时不受冷却限制。",
+    "default": true
+  },
+  "cooldown_minutes": {
+    "type": "int",
+    "description": "变化推送的冷却时间（分钟）",
+    "default": 120
+  },
+  "daily_times": {
+    "type": "list",
+    "description": "每日定时播报",
+    "hint": "24 小时制，例如 09:00、21:00。留空则不定时播报。",
+    "items": {"type": "string"},
+    "default": []
+  },
+  "utc_offset": {
+    "type": "int",
+    "description": "定时播报使用的时区（相对 UTC 的小时数）",
+    "default": 8
+  },
+  "subscribers": {
+    "type": "list",
+    "description": "已订阅的会话",
+    "hint": "由「/后勤订阅」自动写入，一般不需要手动修改。",
+    "items": {"type": "string"},
+    "default": []
+  }
+}

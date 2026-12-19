@@ -161,7 +161,7 @@ async function accounts(show) {
   }
 }
 
-const accountLabels={enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备'}
+const accountLabels={enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备','bot:create':'新建机器人令牌','bot:revoke':'撤销机器人令牌'}
 /** 账号事件的说明。access 前后角色相同是保存关联，不同是改权；旧记录没有角色时不按当前角色倒推。 */
 function accountLabel(e){
   if(!e.action.startsWith('access:'))return accountLabels[e.action]||e.action

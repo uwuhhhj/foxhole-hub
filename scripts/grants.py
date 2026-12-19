@@ -25,6 +25,8 @@ GRANT SELECT, INSERT, DELETE ON sessions TO foxhole_app;
 -- 设备只做软撤销，摘要和归属不可改。
 GRANT SELECT, INSERT ON devices TO foxhole_app;
 GRANT UPDATE (last_used_at, revoked_at) ON devices TO foxhole_app;
+GRANT SELECT, INSERT ON bot_tokens TO foxhole_app;
+GRANT UPDATE (last_used_at, revoked_at) ON bot_tokens TO foxhole_app;
 GRANT SELECT (id,name) ON members TO foxhole_app;
 GRANT SELECT ON legacy_history, legacy_stock_baselines TO foxhole_app;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO foxhole_app;

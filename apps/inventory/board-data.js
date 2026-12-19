@@ -222,7 +222,8 @@ export function haul(i){
   return {...out,short:left,crates:supply.reduce((s,z)=>s+out[z].crates,0),units:supply.reduce((s,z)=>s+out[z].units,0)}
 }
 
-/** 由计入汇总的仓库和已启用的模板算出差额和状态；任何一项变化后重新调用。 */
+/** 由计入汇总的仓库和已启用的模板算出差额和状态；任何一项变化后重新调用。
+ *  群聊机器人的摘要在 services/api/hub/bot.py 里按同样规则计算，改这里时一并修改。 */
 export function recalc(){
   const on=applied()
   for(const i of items){

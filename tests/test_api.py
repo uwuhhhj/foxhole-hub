@@ -196,7 +196,9 @@ def test_upgrade_deleted_warehouse(admin):
         db.execute("UPDATE warehouses SET status='deleted'")
     command.upgrade(cfg, "head")
     assert admin.get(A + "/me").status_code == 401
-    admin.headers["Authorization"] = "Bearer " + admin.post(A + "/login", json=creds).json()["token"]
+    admin.headers["Authorization"] = (
+        "Bearer " + admin.post(A + "/login", json=creds).json()["token"]
+    )
     assert admin.get(path).status_code == 404
     assert admin.get(path + "/history").json()[0]["action"] == "create"
     assert create(admin) != path
@@ -372,7 +374,9 @@ def test_legacy(client, tmp_path):
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "015")
     command.upgrade(cfg, "head")
-    client.headers["Authorization"] = "Bearer " + client.post(A + "/login", json=creds).json()["token"]
+    client.headers["Authorization"] = (
+        "Bearer " + client.post(A + "/login", json=creds).json()["token"]
+    )
     assert client.get(path + "/changes").json()["deltas"] == [{"name": "sample", "delta": 3}]
     assert (
         client.post(path + "/actions", json={"action": "delete", "version": 2}).status_code == 200
@@ -1305,3 +1309,64 @@ def test_upgrade_roles_and_repeat(client):
         assert (
             db.execute("SELECT target_role FROM account_events").fetchone()["target_role"] is None
         )
+
+
+def test_bot_logistics(admin):
+    B = "/api/v1/bot"
+    rows = {
+        "后勤": [("Basic Materials (Crate)", 50), ("Basic Materials", 999),
+                 ("R-1 Hauler (Crate)", 1), ("R-1 Hauler", 2)],
+        "中转": [("Basic Materials (Crate)", 30)],
+        "前线": [("Basic Materials (Crate)", 10)],
+        "临时": [("Basic Materials (Crate)", 500)],
+    }  # fmt: skip
+    for n, (tier, stock) in enumerate(rows.items()):
+        body = {**data, "town": f"t{n}", "tier": tier, "sections": [
+            {"label": "inventory", "rows": [{"name": a, "qty": q} for a, q in stock]}]}  # fmt: skip
+        assert seed_warehouse(admin, body).status_code == 201
+    base = admin.get(I + "/demand").json()[0]
+    items = [{"item": "Cloth", "need": 200, "front": 100, "prio": 1},
+             {"item": "TruckC", "need": 10}]  # fmt: skip
+    body = {"name": "基础", "items": items, "enabled": True, "version": 1}
+    assert admin.put(I + "/demand/" + base["id"], json=body).status_code == 200
+    # 基础模板的优先级来自全站物资优先级，模板内的 prio 不生效。
+    assert admin.put(I + "/priorities/Basic Materials", json={"level": 1}).status_code == 200
+    assert admin.put(I + "/priorities/R-1 Hauler", json={"level": 2}).status_code == 200
+
+    summary = admin.get(B + "/logistics").json()
+    assert summary["templates"] == ["基础"]
+    assert [(x["item"], x["have"], x["short"], x["unit"], x["prio"]) for x in summary["make"]] == [
+        ("Cloth", 90, 110, "箱", 1),
+        ("TruckC", 5, 5, "件", 2),
+    ]
+    assert summary["make"][1]["name"] == "R-1 Hauler 运输卡车"
+    [cloth] = summary["ship"]
+    assert (cloth["ship"], cloth["from_transit"], cloth["from_rear"], cloth["missing"]) == (
+        80, 30, 50, 10)  # fmt: skip
+
+    session = admin.headers["Authorization"]
+    created = admin.post(B + "/tokens", json={"name": " QQ 群 "})
+    assert created.status_code == 201 and created.headers["Cache-Control"] == "no-store"
+    token = created.json()
+    assert token["token"].startswith("fhb_") and token["name"] == "QQ 群"
+    assert [t["id"] for t in admin.get(B + "/tokens").json()] == [token["id"]]
+    admin.headers["Authorization"] = "Bearer " + token["token"]
+    assert admin.get(B + "/logistics").json()["digest"] == summary["digest"]
+    for method, url in [
+        ("get", W),
+        ("get", A + "/me"),
+        ("get", B + "/tokens"),
+        ("post", B + "/tokens"),
+    ]:
+        assert getattr(admin, method)(url).status_code == 401, url
+    admin.headers["Authorization"] = session
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='member'")
+    assert admin.get(B + "/tokens").status_code == 403
+    assert admin.get(B + "/logistics").status_code == 200
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='admin'")
+    assert admin.delete(B + "/tokens/" + token["id"]).status_code == 204
+    assert admin.delete(B + "/tokens/" + token["id"]).status_code == 404
+    admin.headers["Authorization"] = "Bearer " + token["token"]
+    assert admin.get(B + "/logistics").json()["detail"] == "bot_token_invalid"

@@ -24,6 +24,7 @@
 !packages/game-data/*.json
 !packages/game-data/sync/*.json
 !packages/game-data/maps/index.json
+!apps/astrbot-plugin/*/_conf_schema.json
 !apps/web/package.json
 !apps/web/package-lock.json
 !apps/web/tsconfig*.json

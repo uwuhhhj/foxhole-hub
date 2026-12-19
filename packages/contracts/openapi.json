@@ -494,6 +494,55 @@
         "title": "BatchPaste",
         "type": "object"
       },
+      "BotToken": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "username",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "BotToken",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -1347,6 +1396,68 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Haul": {
+        "properties": {
+          "from_rear": {
+            "title": "From Rear",
+            "type": "integer"
+          },
+          "from_transit": {
+            "title": "From Transit",
+            "type": "integer"
+          },
+          "front": {
+            "title": "Front",
+            "type": "integer"
+          },
+          "front_need": {
+            "title": "Front Need",
+            "type": "integer"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prio": {
+            "title": "Prio",
+            "type": "integer"
+          },
+          "ship": {
+            "title": "Ship",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "箱",
+              "件"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "name",
+          "unit",
+          "prio",
+          "front_need",
+          "front",
+          "ship",
+          "from_transit",
+          "from_rear",
+          "missing"
+        ],
+        "title": "Haul",
+        "type": "object"
+      },
       "Header": {
         "properties": {
           "access": {
@@ -1842,6 +1953,61 @@
         "title": "LoginResult",
         "type": "object"
       },
+      "Logistics": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "make": {
+            "items": {
+              "$ref": "#/components/schemas/Shortage"
+            },
+            "title": "Make",
+            "type": "array"
+          },
+          "ship": {
+            "items": {
+              "$ref": "#/components/schemas/Haul"
+            },
+            "title": "Ship",
+            "type": "array"
+          },
+          "templates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "war_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "War Day"
+          }
+        },
+        "required": [
+          "generated_at",
+          "war_day",
+          "templates",
+          "make",
+          "ship",
+          "digest"
+        ],
+        "title": "Logistics",
+        "type": "object"
+      },
       "MapNote": {
         "properties": {
           "at": {
@@ -1963,6 +2129,60 @@
           "name"
         ],
         "title": "Need",
+        "type": "object"
+      },
+      "NewBotToken": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "username",
+          "created_at",
+          "last_used_at",
+          "token"
+        ],
+        "title": "NewBotToken",
         "type": "object"
       },
       "NewDevice": {
@@ -2545,6 +2765,58 @@
         "title": "Section",
         "type": "object"
       },
+      "Shortage": {
+        "properties": {
+          "have": {
+            "title": "Have",
+            "type": "integer"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "title": "Need",
+            "type": "integer"
+          },
+          "prio": {
+            "title": "Prio",
+            "type": "integer"
+          },
+          "short": {
+            "title": "Short",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "箱",
+              "件"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "name",
+          "unit",
+          "prio",
+          "source",
+          "need",
+          "have",
+          "short"
+        ],
+        "title": "Shortage",
+        "type": "object"
+      },
       "StatusChange": {
         "properties": {
           "current_password": {
@@ -3084,6 +3356,22 @@
           "items"
         ],
         "title": "TemplateInput",
+        "type": "object"
+      },
+      "TokenName": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TokenName",
         "type": "object"
       },
       "Total": {
@@ -3759,6 +4047,147 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/bot/logistics": {
+      "get": {
+        "description": "缺货（make）和待运前线（ship）。普通物品按箱计，大件和未收录物品按件计。\ndigest 只随缺货和待运数量变化，可用于判断是否需要推送。",
+        "operationId": "logistics_api_v1_bot_logistics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logistics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logistics",
+        "tags": [
+          "bot"
+        ]
+      }
+    },
+    "/api/v1/bot/tokens": {
+      "get": {
+        "operationId": "tokens_api_v1_bot_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BotToken"
+                  },
+                  "title": "Response Tokens Api V1 Bot Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tokens",
+        "tags": [
+          "bot"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_v1_bot_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewBotToken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "bot"
+        ]
+      }
+    },
+    "/api/v1/bot/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revoke_api_v1_bot_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke",
+        "tags": [
+          "bot"
         ]
       }
     },

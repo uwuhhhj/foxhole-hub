@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from . import (
     auth,
     board,
+    bot,
     community,
     customize,
     devices,
@@ -34,6 +35,7 @@ for module in (
     community,
     customize,
     maps,
+    bot,
 ):
     app.include_router(module.router, prefix="/api/v1")
 

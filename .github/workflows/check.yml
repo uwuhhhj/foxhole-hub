@@ -59,7 +59,7 @@ jobs:
               -f "$file" -t "foxhole-hub-$service:$GITHUB_SHA" .
           done
           docker run --rm --read-only --cap-drop ALL --network none "foxhole-hub-api:$GITHUB_SHA" \
-            python -c 'from hub.main import app; assert app.openapi()["paths"]["/api/health"]'
+            python -c 'from hub.main import app; from hub.bot import game; assert app.openapi()["paths"]["/api/health"] and game()["recipes"]'
           id=$(docker run -d --network none --cap-drop ALL --security-opt no-new-privileges:true "foxhole-hub-web:$GITHUB_SHA")
           trap 'docker rm -f "$id" >/dev/null' EXIT
           for attempt in {1..15}; do

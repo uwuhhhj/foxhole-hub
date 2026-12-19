@@ -330,8 +330,8 @@ const forgePlaces={mpf:['大工厂','大规模生产工厂，每单 9 箱（大�
 const facility=()=>forge.place==='facility'
 const planOf=()=>facility()?forge.fplan:forge.plan
 const setPlanList=list=>{if(facility())forge.fplan=list;else forge.plan=list}
-/** 改装/设施里列出的物品：工厂做不了、但有设施路线的。 */
-const atFacility=i=>['改装','其他来源'].includes(i.source)&&facilityRoutes(i.id).length>0
+/** 改装/设施里列出的产品：工厂做不了、但有设施路线的；资源物资（建筑材料、装配材料、燃料等）是原料，不列。 */
+const atFacility=i=>i.cat!=='Resource'&&['改装','其他来源'].includes(i.source)&&facilityRoutes(i.id).length>0
 const forgeCan=i=>facility()?atFacility(i):canMake(i,forge.place)
 const keepForge=()=>localStorage.setItem('make-plan',JSON.stringify(forge))
 const forgeRank=(a,b)=>!a.make-!b.make||(a.make&&(byPrio(a,b)||a.total/a.need-b.total/b.need))||a.index-b.index
@@ -466,7 +466,7 @@ function forgePane(){
     <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
-    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(facility()?x.make:forgeGap(x))}${facility()?'':' 箱'}`:`，现有 ${num(x.total)}`}${facility()?`\n${esc(routeText(facilityRoutes(x.id)[0]))}${n?`\n已排 ${n} 次`:''}\n点击加一次，Shift+点击按缺口补齐，右键减一次`:`${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列`}">${icon(x)}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
+    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(facility()?x.make:forgeGap(x))}${facility()?'':' 箱'}`:`，现有 ${num(x.total)}`}${facility()?`\n${esc(routeText(facilityRoutes(x.id)[0]))}${n?`\n已排 ${n} 次`:''}\n点击加一次，Shift+点击按缺口补齐，右键减一次`:`${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列`}">${x.icon?icon(x):`<span class="tile-name">${esc(x.name.split(' ').pop())}</span>`}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
   const card=l=>{const k=l.list.filter(x=>x.make).length
     return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${l.list.map(tile).join('')}</div></section>`}
   return `<aside class="forge" aria-label="后勤计算器">${head}<div class="forge-cards">${lines.map(card).join('')}</div><div class="forge-sum">${forgeSum(c)}</div></aside>`

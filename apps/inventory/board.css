@@ -355,6 +355,8 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-tile:hover{background:var(--raise)}
 .forge-tile.in{background:color-mix(in srgb,var(--ink) 9%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 40%,transparent)}
 .forge-tile b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:600;line-height:1.2;color:#d6a093;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+/* 没有图标的物品写名字。 */
+.tile-name{display:block;max-width:100%;white-space:normal;max-height:100%;padding:0 5px;font-size:12px;line-height:1.3;text-align:center;color:var(--soft);overflow:hidden;word-break:break-all}.forge-tile:hover .tile-name,.forge-tile.in .tile-name{color:var(--ink)}
 .forge-tile em{position:absolute;left:0;top:0;padding:0 5px;font-size:12px;font-style:normal;font-weight:650;line-height:17px;color:var(--deep);background:var(--ink)}
 .forge-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}.forge-split h4{margin-top:14px}
 .forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 0;padding-bottom:6px;font-size:16px;font-weight:650;border-bottom:1px solid var(--edge)}

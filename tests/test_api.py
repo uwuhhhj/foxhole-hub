@@ -540,11 +540,18 @@ def test_game_production():
     assert all(re.search("[一-龥]", v["names"]["display"]) for v in items.values())
     assert items["RifleW"]["names"]["display"] == "No.2 Loughcaster 步枪"
     assert all(r["code"] for r in read("sync/game_template"))
-    routes = read("production")["routes"]
+    production = read("production")
+    routes = production["routes"]
+    # Vehicles the item table does not list yet only feed the facility calculator.
+    products = production["products"]
+    assert not set(products) & set(items)
+    for key, p in products.items():
+        assert p["en"] and re.search("[一-龥]", p["zh"]) and key in routes
+        assert (Path("packages/game-data") / p["icon"]).is_file()
     outputs = set(routes) | {r["item_id"] for r in read("recipes")["items"]}
-    assert set(items) - outputs == set(read("production")["acquisition"])
+    assert set(items) - outputs == set(production["acquisition"])
     for key, group in routes.items():
-        assert key in items and group
+        assert (key in items or key in products) and group
         for route in group:
             assert route["qty"] > 0
             for mat in route["inputs"]:

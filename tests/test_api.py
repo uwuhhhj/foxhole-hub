@@ -276,19 +276,15 @@ def test_access_and_password(admin):
         ).status_code
         == 201
     )
-    with connect() as db:
-        db.execute("INSERT INTO members(id,name) VALUES('m','Two')")
     updates = {
         "role": "admin",
-        "member_id": "m",
         "current_password": creds["password"],
         "previous_role": "guest",
-        "previous_member_id": None,
     }
     assert len(admin.get(A + "/accounts").json()["accounts"]) == 2
-    assert admin.put(A + "/accounts/second", json=updates).json()["member_id"] == "m"
+    assert admin.put(A + "/accounts/second", json=updates).json()["member_id"]
     assert admin.put(A + "/accounts/second", json=updates).status_code == 409
-    own = {**updates, "role": "member", "previous_role": "admin", "member_id": None}
+    own = {**updates, "role": "member", "previous_role": "admin"}
     assert admin.put(A + "/accounts/" + first["username"], json=own).status_code == 409
     change = {"current_password": creds["password"], "new_password": "changed-test-only"}
     assert admin.post(A + "/password", json=change).status_code == 204
@@ -1239,8 +1235,6 @@ def test_role_boundaries(admin):
     change = {
         "role": "admin",
         "previous_role": "member",
-        "member_id": None,
-        "previous_member_id": None,
         "current_password": creds["password"],
     }
     url = A + "/accounts/other"
@@ -1250,7 +1244,7 @@ def test_role_boundaries(admin):
     assert other.get(W, headers={"Authorization": "Bearer " + device["token"]}).status_code == 401
     assert admin.put(url + "/status", json=status).status_code == 403
     assert admin.put(url, json={**change, "role": "member"}).status_code == 403
-    back = {**change, "role": "member", "previous_role": "admin", "create_member": True}
+    back = {**change, "role": "member", "previous_role": "admin"}
     assert root.put(url, json=back).is_success
     assert admin.put(url + "/status", json=status).status_code == 204
     [latest] = admin.get(events + "?limit=1").json()
@@ -1410,7 +1404,7 @@ def test_bot_logistics(admin):
 
 
 def test_guest_review_and_profile(admin):
-    """新注册是访客，看不到站内数据；管理员改为成员时关联或新建编号；本人可改 QQ 和成员名称。"""
+    """新注册是访客，看不到站内数据；改为成员时自动分配编号，编号随账号保留；本人可改 QQ。"""
     guest = {"username": "visitor", "password": creds["password"]}
     bad = admin.post(A + "/register", json={**guest, "game_name": "Visitor", "qq": "0123"})
     assert bad.status_code == 422
@@ -1418,40 +1412,80 @@ def test_guest_review_and_profile(admin):
     assert made.json()["role"] == "guest" and made.json()["qq"] == "123456789"
     g = TestClient(app)
     g.headers["Authorization"] = "Bearer " + g.post(A + "/login", json=guest).json()["token"]
-    assert g.get(A + "/me").json()["member_name"] is None
+    assert g.get(A + "/me").json()["member_id"] is None
     for method, url in [("get", W), ("post", "/api/v1/presence"), ("post", "/api/v1/devices"),
                         ("get", "/api/v1/tasks"), ("get", "/api/v1/bot/logistics")]:  # fmt: skip
         r = g.post(url, json={"name": "x"}) if method == "post" else g.get(url)
         assert r.status_code == 403 and r.json()["detail"] == "guest_pending", url
     assert g.patch(A + "/me", json={"qq": None}).json()["qq"] is None
-    assert g.patch(A + "/me", json={"member_name": "x"}).json()["detail"] == "member_unlinked"
 
     with connect() as db:
         db.execute("INSERT INTO members(id,name) VALUES('CIA-009','A'),('CIA-037','B')")
-    rows = admin.get(A + "/accounts").json()["accounts"]
+    directory = admin.get(A + "/accounts").json()
+    assert list(directory) == ["accounts"]
+    rows = directory["accounts"]
     assert rows[0]["username"] == "visitor" and rows[0]["role"] == "guest"
-    change = {"role": "member", "member_id": None, "previous_role": "guest",
-              "previous_member_id": None, "current_password": creds["password"]}  # fmt: skip
+    change = {"role": "member", "previous_role": "guest", "current_password": creds["password"]}
     url = A + "/accounts/visitor"
-    assert admin.put(url, json=change).json()["detail"] == "member_required"
-    promoted = admin.put(url, json={**change, "create_member": True}).json()
-    assert (promoted["member_id"], promoted["member_name"]) == ("CIA-038", "Visitor")
+    promoted = admin.put(url, json=change).json()
+    assert (promoted["member_id"], promoted["game_name"]) == ("CIA-038", "Visitor")
+    assert "member_name" not in promoted
     # 访客转成员保留登录，等待页可以直接进入。
     assert g.get(W).status_code == 200
-    me = g.patch(A + "/me", json={"member_name": " 新名字 ", "qq": "10001"}).json()
-    assert (me["member_name"], me["qq"], me["member_id"]) == ("新名字", "10001", "CIA-038")
+    me = g.patch(A + "/me", json={"game_name": "新名字", "qq": "10001"}).json()
+    assert (me["game_name"], me["qq"], me["member_id"]) == ("新名字", "10001", "CIA-038")
+    same = {**change, "previous_role": "member"}
+    assert admin.put(url, json=same).json()["member_id"] == "CIA-038"
 
-    edit = {"qq": "20002", "member_name": "管理员改"}
+    edit = {"qq": "20002"}
     assert admin.put(url + "/profile", json=edit).status_code == 403
     with connect() as db:
         db.execute("UPDATE accounts SET role='super_admin' WHERE username='testuser'")
-    edited = admin.put(url + "/profile", json=edit).json()
-    assert (edited["qq"], edited["member_name"]) == ("20002", "管理员改")
+    assert admin.put(url + "/profile", json=edit).json()["qq"] == "20002"
     assert admin.put(A + "/accounts/nobody/profile", json=edit).status_code == 404
 
-    demote = {**change, "role": "guest", "member_id": "CIA-038", "previous_role": "member",
-              "previous_member_id": "CIA-038"}  # fmt: skip
-    assert admin.put(url, json=demote).json()["member_id"] is None
+    # 改回访客不收回编号，再次审核沿用原编号。
+    demote = {**change, "role": "guest", "previous_role": "member"}
+    assert admin.put(url, json=demote).json()["member_id"] == "CIA-038"
     assert g.get(A + "/me").status_code == 401
+    assert admin.put(url, json=change).json()["member_id"] == "CIA-038"
     actions = [e["action"] for e in admin.get(A + "/account-events").json()]
-    assert actions[:4] == ["access:guest", "profile", "profile", "access:member"]
+    assert actions[:5] == ["access:member", "access:guest", "profile", "profile", "access:member"]
+
+
+def test_qq_masked_and_delete_disabled(admin):
+    """他人的 QQ 只有超级管理员能看全；已停用的账号才能删除，删除后从账号管理中消失。"""
+    guest = {"username": "visitor", "password": creds["password"]}
+    admin.post(A + "/register", json={**guest, "game_name": "Visitor", "qq": "2315969251"})
+    g = TestClient(app)
+    g.headers["Authorization"] = "Bearer " + g.post(A + "/login", json=guest).json()["token"]
+    assert g.get(A + "/me").json()["qq"] == "2315969251"
+    row = lambda: next(
+        (a for a in admin.get(A + "/accounts").json()["accounts"] if a["username"] == "visitor"),
+        None,
+    )
+    assert row()["qq"] == "23******51"
+    change = {"role": "member", "previous_role": "guest", "current_password": creds["password"]}
+    assert admin.put(A + "/accounts/visitor", json=change).json()["qq"] == "23******51"
+    exported = admin.get(I + "/export").json()["accounts"]
+    assert {a["username"]: a["qq"] for a in exported}["visitor"] == "23******51"
+    with connect() as db:
+        db.execute("UPDATE accounts SET role='super_admin' WHERE username='testuser'")
+    assert row()["qq"] == "2315969251"
+
+    url = A + "/accounts/visitor"
+    password = {"current_password": creds["password"]}
+    assert admin.request("DELETE", url, json=password).json()["detail"] == "account_active"
+    me = admin.get(A + "/me").json()["username"]
+    assert admin.request("DELETE", A + "/accounts/" + me, json=password).status_code == 409
+    status = {"disabled": True, **password}
+    assert admin.put(url + "/status", json=status).status_code == 204
+    wrong = {"current_password": "wrong-password"}
+    assert admin.request("DELETE", url, json=wrong).status_code == 403
+    assert admin.request("DELETE", url, json=password).status_code == 204
+    assert row() is None
+    assert admin.request("DELETE", url, json=password).status_code == 404
+    assert admin.put(url + "/status", json={**status, "disabled": False}).status_code == 404
+    assert g.post(A + "/login", json=guest).status_code == 403
+    assert "visitor" not in {a["username"] for a in admin.get(I + "/export").json()["accounts"]}
+    assert admin.get(A + "/account-events").json()[0]["action"] == "delete"

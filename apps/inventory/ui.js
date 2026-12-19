@@ -4,10 +4,10 @@ export const dialog = $('#dialog')
 export const state = {user:null, page:'', editing:false, token:sessionStorage.getItem('hub-session')}
 // 角色只在这里判断：两级管理员共用 admin()，账号和角色管理另看 superAdmin()。未识别的角色一律按无管理权限处理。
 export const roles = {guest:'访客', member:'普通成员', admin:'管理员', super_admin:'超级管理员'}
-/** 访客等待审核，看不到站内数据；管理员改为成员时关联成员编号。 */
+/** 访客等待审核，看不到站内数据；管理员改为成员时自动分配成员编号。 */
 export const guest = () => state.user?.role === 'guest'
 /** 成员显示为「名称 / 编号」，名称由本人修改，编号由本站递增分配。 */
-export const memberLabel = u => u.member_id ? `${u.member_name||'未知成员'} / ${u.member_id}` : '未关联成员'
+export const memberLabel = u => u.member_id || '待分配'
 export const QQ_PATTERN = '[1-9][0-9]{4,11}'
 export const isAdminRole = role => role === 'admin' || role === 'super_admin'
 export const roleName = role => roles[role] || '未知角色'
@@ -53,9 +53,9 @@ const errors = {
   invalid_registration:'请检查游戏名称和密码长度。密码上限为 72 字节。',
   username_taken:'用户名已被使用。', try_later:'操作过于频繁，请稍后重试。',
   session_invalid:'登录已失效，请重新登录。', admin_required:'权限不足，此操作仅限管理员。', super_admin_required:'权限不足，此操作仅限超级管理员。', account_missing:'没有找到该账号，请刷新。',
-  incorrect_password:'密码不正确，请核对你本人的登录密码。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', guest_pending:'账号等待管理员审核，审核通过后才能查看站内数据。', member_unlinked:'还没有关联成员编号，管理员审核后才能修改成员名称。', member_required:'普通成员必须关联成员编号，请选择已有编号或新建编号。', invalid_member_name:'成员名称不能为空，最多 30 个字。', too_many_bot_tokens:'机器人令牌已达上限（10 个），请先撤销不用的令牌。', bot_token_missing:'机器人令牌不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
-  account_conflict:'账号已被他人修改，已重新读取，请核对后再操作。', member_taken:'该游戏成员已关联其他账号。',
-  own_role:'不能对自己执行该操作。', member_missing:'没有找到该成员。',
+  incorrect_password:'密码不正确，请核对你本人的登录密码。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', guest_pending:'账号等待管理员审核，审核通过后才能查看站内数据。', too_many_bot_tokens:'机器人令牌已达上限（10 个），请先撤销不用的令牌。', bot_token_missing:'机器人令牌不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
+  account_conflict:'账号已被他人修改，已重新读取，请核对后再操作。',
+  own_role:'不能对自己执行该操作。', account_active:'只能删除已停用的账号，请先停用。',
   warehouse_identity_reserved:'此地点已有同名仓库，请检查现有仓库及归档记录。',
   warehouse_inactive:'当前仓库状态不允许写入，请重新读取。', warehouse_missing:'没有找到仓库。',
   version_conflict:'其他人已先修改。已保留本次输入，请先核对最新版本。',

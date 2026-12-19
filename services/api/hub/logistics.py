@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
-from .auth import User, admin
+from .auth import User, admin, mask_qq
 from .db import connect
 from .inventory import Input, Text
 
@@ -218,12 +218,15 @@ def export(user: User) -> dict:
         "feedback": """SELECT f.id,f.kind,f.text,f.status,f.at,a.game_name AS author FROM feedback f
                        JOIN accounts a ON a.id=f.author WHERE NOT f.deleted""",
         "members": "SELECT id,name FROM members",
-        "accounts": "SELECT username,game_name,role,member_id,qq,created_at,last_login FROM accounts",
+        "accounts": """SELECT username,game_name,role,member_id,qq,created_at,last_login
+                       FROM accounts WHERE deleted_at IS NULL""",
     }
     with connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         if user["role"] != "super_admin":
-            queries["accounts"] += " WHERE role IN ('guest','member')"
+            queries["accounts"] += " AND role IN ('guest','member')"
         data = {key: db.execute(sql + " ORDER BY 1").fetchall() for key, sql in queries.items()}
+        if user["role"] != "super_admin":
+            data["accounts"] = [{**a, "qq": mask_qq(a["qq"])} for a in data["accounts"]]
         data["exported_at"] = db.execute("SELECT now() AS t").fetchone()["t"]
     return data

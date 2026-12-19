@@ -2,13 +2,8 @@
   "components": {
     "schemas": {
       "AccessChange": {
-        "description": "普通成员必须关联成员：member_id 为空时须 create_member 为真，按递增编号新建，名称取游戏名。\n改为访客时解除关联。",
+        "description": "改角色。改为访客以外的角色时，还没有编号的账号自动分配下一个成员编号；编号随账号保留。",
         "properties": {
-          "create_member": {
-            "default": false,
-            "title": "Create Member",
-            "type": "boolean"
-          },
           "current_password": {
             "format": "password",
             "maxLength": 72,
@@ -16,28 +11,6 @@
             "title": "Current Password",
             "type": "string",
             "writeOnly": true
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id"
-          },
-          "previous_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previous Member Id"
           },
           "previous_role": {
             "enum": [
@@ -62,12 +35,27 @@
         },
         "required": [
           "role",
-          "member_id",
           "current_password",
-          "previous_role",
-          "previous_member_id"
+          "previous_role"
         ],
         "title": "AccessChange",
+        "type": "object"
+      },
+      "AccountDelete": {
+        "properties": {
+          "current_password": {
+            "format": "password",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "current_password"
+        ],
+        "title": "AccountDelete",
         "type": "object"
       },
       "AccountEvent": {
@@ -173,17 +161,6 @@
             ],
             "title": "Member Id"
           },
-          "member_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Name"
-          },
           "qq": {
             "anyOf": [
               {
@@ -215,7 +192,6 @@
           "role",
           "game_name",
           "member_id",
-          "member_name",
           "qq",
           "last_login",
           "disabled"
@@ -1181,18 +1157,10 @@
             },
             "title": "Accounts",
             "type": "array"
-          },
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/Member"
-            },
-            "title": "Members",
-            "type": "array"
           }
         },
         "required": [
-          "accounts",
-          "members"
+          "accounts"
         ],
         "title": "Directory",
         "type": "object"
@@ -2123,24 +2091,6 @@
         "title": "Mark",
         "type": "object"
       },
-      "Member": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "Member",
-        "type": "object"
-      },
       "Need": {
         "additionalProperties": false,
         "properties": {
@@ -2587,7 +2537,7 @@
         "type": "object"
       },
       "Profile": {
-        "description": "访客（guest）未关联成员，只能管理本人账号；member_name 为所关联成员的名称。",
+        "description": "账号的显示名就是游戏名称；member_id 是审核通过时自动分配的成员编号，访客可能还没有。",
         "properties": {
           "game_name": {
             "title": "Game Name",
@@ -2603,17 +2553,6 @@
               }
             ],
             "title": "Member Id"
-          },
-          "member_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Name"
           },
           "qq": {
             "anyOf": [
@@ -2646,14 +2585,13 @@
           "role",
           "game_name",
           "member_id",
-          "member_name",
           "qq"
         ],
         "title": "Profile",
         "type": "object"
       },
       "ProfileChange": {
-        "description": "只提交要改的字段。qq 为 null 时清除；member_name 只能在已关联成员时修改。",
+        "description": "只提交要改的字段。qq 为 null 时清除。",
         "properties": {
           "game_name": {
             "anyOf": [
@@ -2667,19 +2605,6 @@
               }
             ],
             "title": "Game Name"
-          },
-          "member_name": {
-            "anyOf": [
-              {
-                "maxLength": 30,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Name"
           },
           "qq": {
             "anyOf": [
@@ -2698,24 +2623,11 @@
         "type": "object"
       },
       "ProfileEdit": {
-        "description": "超级管理员修改他人的 QQ 和关联成员名称，游戏名称由本人修改。",
+        "description": "超级管理员修改他人的 QQ，游戏名称由本人修改。",
         "properties": {
           "game_name": {
             "title": "Game Name",
             "type": "null"
-          },
-          "member_name": {
-            "anyOf": [
-              {
-                "maxLength": 30,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Name"
           },
           "qq": {
             "anyOf": [
@@ -3889,6 +3801,55 @@
       }
     },
     "/api/v1/auth/accounts/{username}": {
+      "delete": {
+        "description": "删除已停用的账号：从账号管理中移除，不能再恢复或登录。操作记录、任务等仍按原游戏名显示，\n用户名和成员编号不再分配给别人。管理范围同停用，不能删除自己。",
+        "operationId": "delete_account_api_v1_auth_accounts__username__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Account",
+        "tags": [
+          "auth"
+        ]
+      },
       "put": {
         "operationId": "access_api_v1_auth_accounts__username__put",
         "parameters": [
@@ -4140,7 +4101,7 @@
         ]
       },
       "patch": {
-        "description": "修改自己的游戏名称、QQ 和所关联成员的名称。成员编号和关联不变。",
+        "description": "修改自己的游戏名称和 QQ。成员编号不变。",
         "operationId": "update_me_api_v1_auth_me_patch",
         "requestBody": {
           "content": {

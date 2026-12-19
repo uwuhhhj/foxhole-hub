@@ -63,18 +63,15 @@ form.onsubmit=async event=>{
   }
 }
 
-/** 资料表单：游戏名称、QQ 和所关联成员的名称。只提交改过的字段。 */
+/** 资料表单：游戏名称和 QQ。只提交改过的字段。 */
 function profileFields(u,{gameName=true}={}){
   return `${gameName?`<label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(u.game_name)}"></label>`:''}
-    <label>QQ 号<input name="qq" inputmode="numeric" pattern="${QQ_PATTERN}" title="5 至 12 位数字" placeholder="选填" value="${esc(u.qq||'')}"></label>
-    ${u.member_id?`<label>成员名称 <small class="muted">编号 ${esc(u.member_id)}</small><input name="member_name" required maxlength="30" value="${esc(u.member_name||'')}"></label>`
-      :'<p class="sub">还没有关联成员编号，管理员审核后会分配。</p>'}`
+    <label>QQ 号<input name="qq" inputmode="numeric" pattern="${QQ_PATTERN}" title="5 至 12 位数字" placeholder="选填" value="${esc(u.qq||'')}"></label>`
 }
 function profileChanges(u,values){
   const body={}
   if('game_name' in values&&values.game_name.trim()!==u.game_name)body.game_name=values.game_name.trim()
   if((values.qq||null)!==(u.qq||null))body.qq=values.qq||null
-  if('member_name' in values&&values.member_name.trim()!==(u.member_name||''))body.member_name=values.member_name.trim()
   return body
 }
 const showProfile=user=>$('#profile').textContent=user.game_name+' · '+roleName(user.role)
@@ -82,7 +79,7 @@ const showProfile=user=>$('#profile').textContent=user.game_name+' · '+roleName
 function profile() {
   if(!mayLeave())return
   const me=state.user
-  modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>关联成员　${esc(memberLabel(me))}<br>QQ 号　　${esc(me.qq||'未填写')}</div>
+  modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(memberLabel(me))}<br>QQ 号　　${esc(me.qq||'未填写')}</div>
     ${guest()?'<p class="sub">账号等待管理员审核。审核通过后可以使用站内功能。</p>':`<div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>`}
     <div class="footer"><button id="rename">修改资料</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
   dialog.querySelector('.menu')?.addEventListener('click',e=>{
@@ -90,7 +87,7 @@ function profile() {
     if(to){dialog.close();navigate(to)}
   })
   $('#rename').onclick=()=>modal('修改资料',`<form>${profileFields(me)}
-    <p class="sub">游戏名称显示在操作记录和在线成员中；成员名称显示在账号管理中，编号不变。</p>${foot('保存')}</form>`,async values=>{
+    <p class="sub">游戏名称显示在操作记录、在线成员和账号管理中，成员编号不变。</p>${foot('保存')}</form>`,async values=>{
       const body=profileChanges(me,values)
       if(Object.keys(body).length)state.user=await api('/auth/me','PATCH',body)
       showProfile(state.user)
@@ -125,26 +122,24 @@ const reread=fn=>async values=>{
 async function accounts(show) {
   const data=await api('/auth/accounts')
   const me=state.user.username, sup=superAdmin()
-  // 管理员看不到其他管理员的账号行，成员名册不代表其余成员都未关联，由服务器判断占用。
-  const assigned=new Set(data.accounts.map(a=>a.member_id))
   const waiting=data.accounts.filter(a=>a.role==='guest').length
   if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人、访客及普通成员'} · ${data.accounts.length} 个账号${waiting?` · ${waiting} 个访客待审核`:''}`)+
-    `<p class="info">新注册的账号是访客，看不到站内数据。核实身份后点「审核」改为成员，同时关联已有编号或新建编号。${sup?'':'改为管理员请联系超级管理员。'}</p>
-    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称、成员或 QQ"></div><div class="panel" id="people"></div>`))return
-  // 本人：管理员只读，超级管理员可改自己的成员关联和资料。他人：超级管理员全部可管，管理员只管访客和普通成员。
+    `<p class="info">新注册的账号是访客，看不到站内数据。核实身份后点「审核」改为成员，系统自动分配成员编号。${sup?'':'改为管理员请联系超级管理员。'}</p>
+    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称、编号${sup?'或 QQ':''}"></div><div class="panel" id="people"></div>`))return
+  // 本人：管理员只读，超级管理员可改自己的资料。他人：超级管理员全部可管，管理员只管访客和普通成员。
   const managed=a=>a.role==='guest'||a.role==='member'
-  const can=a=>a.username===me?{link:sup,status:false,role:false,profile:sup}:sup?{link:true,status:true,role:true,profile:true}
-    :managed(a)?{link:true,status:true,role:true,profile:false}:{link:false,status:false,role:false,profile:false}
+  const can=a=>a.username===me?{status:false,role:false,profile:sup}:sup?{status:true,role:true,profile:true}
+    :managed(a)?{status:true,role:true,profile:false}:{status:false,role:false,profile:false}
   const render=()=>{
     const term=$('#filter').value.toLowerCase()
     $('#people').innerHTML=data.accounts.map((a,i)=>{
-      if(![a.username,a.game_name,a.member_id,a.member_name,a.qq].join(' ').toLowerCase().includes(term))return ''
+      if(![a.username,a.game_name,a.member_id,a.qq].join(' ').toLowerCase().includes(term))return ''
       const c=can(a)
       return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}${a.username===me?' <small class="muted">本人</small>':''}
         <p class="muted">${a.role==='guest'?'<b class="down">访客 · 待审核</b>':roleName(a.role)} · ${esc(memberLabel(a))}${a.qq?` · QQ ${esc(a.qq)}`:''}
           · 最近登录 ${a.last_login?time(a.last_login):'从未'}${a.disabled?' · <b class="down">已停用</b>':''}</p></div>
-        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.profile?`<button data-profile="${i}">资料</button>`:''}${c.link?`<button data-id="${i}"${a.role==='guest'?' class="primary"':''}>${a.role==='guest'?'审核':c.role?'管理':'成员关联'}</button>`:''}
-        ${!c.status&&!c.link&&!c.profile?'<small class="muted">只读</small>':''}</div></div>`
+        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.status&&a.disabled?`<button data-remove="${i}">删除</button>`:''}${c.profile?`<button data-profile="${i}">资料</button>`:''}${c.role?`<button data-id="${i}"${a.role==='guest'?' class="primary"':''}>${a.role==='guest'?'审核':'管理'}</button>`:''}
+        ${!c.status&&!c.role&&!c.profile?'<small class="muted">只读</small>':''}</div></div>`
     }).join('') || empty('未找到账号')
   }
   $('#filter').oninput=render
@@ -158,6 +153,14 @@ async function accounts(show) {
         navigate('accounts')
         notify(s.disabled?'账号已恢复。':'账号已停用。')
       }))
+    const r=data.accounts[event.target.dataset.remove]
+    if(r&&can(r).status&&r.disabled)return modal('删除账号 · '+r.username,`<form><p>删除后「${esc(r.username)}」从账号管理中移除，不能再恢复或登录。操作记录、任务和反馈里仍显示原游戏名称；用户名和成员编号不会再分配给别人。</p>
+      ${passwordField('你本人的登录密码')}${foot('确认删除')}</form>`,reread(async({current_password})=>{
+        await api('/auth/accounts/'+encodeURIComponent(r.username),'DELETE',{current_password})
+        dialog.close()
+        navigate('accounts')
+        notify('账号已删除。')
+      }))
     const p=data.accounts[event.target.dataset.profile]
     if(p&&can(p).profile)return modal('修改资料 · '+p.username,`<form>${profileFields(p,{gameName:false})}
       <p class="sub">游戏名称由本人修改。</p>${foot('保存')}</form>`,reread(async values=>{
@@ -169,47 +172,28 @@ async function accounts(show) {
         notify(Object.keys(body).length?'资料已更新。':'没有改动。')
       }))
     const a=data.accounts[event.target.dataset.id]
-    if(!a||!can(a).link)return
-    const c=can(a)
+    if(!a||!can(a).role)return
     // 管理员只能在访客和普通成员之间调整；超级管理员可设任意角色，但不能改自己的角色。
     const choices=Object.entries(roles).filter(([key])=>sup||key==='guest'||key==='member')
-    const free=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
     const start=a.role==='guest'?'member':a.role
-    modal((a.role==='guest'?'审核访客 · ':c.role?'管理账号 · ':'成员关联 · ')+a.username,`<form>
-      ${c.role?`<label>角色<select name="role">${options(choices,start)}</select></label>`:`<p class="sub">角色：${roleName(a.role)}</p>`}
-      <label id="member-pick">关联成员<select name="member_id">${options([['__new',`新建编号（名称：${a.game_name}）`],['','不关联'],...free],a.member_id||'__new')}</select></label>
-      <p class="sub" id="member-hint"></p>
-      <p class="sub">请先核实身份。${c.role?'降级或改为管理员会让该账号的登录和同步设备授权立即失效；访客改为成员不用重新登录。':''}</p>
+    modal((a.role==='guest'?'审核访客 · ':'管理账号 · ')+a.username,`<form>
+      <label>角色<select name="role">${options(choices,start)}</select></label>
+      <p class="sub">${a.member_id?`成员编号 ${esc(a.member_id)}，改角色不变。`:'改为成员或管理员时自动分配下一个成员编号。'}</p>
+      <p class="sub">请先核实身份。降级或改为管理员会让该账号的登录和同步设备授权立即失效；访客改为成员不用重新登录。</p>
       ${passwordField('你本人的登录密码')}${foot('确认变更')}</form>`,reread(async values=>{
-        const role=c.role?values.role:a.role
-        const create=role==='member'&&values.member_id==='__new'
-        const member_id=role==='guest'||values.member_id==='__new'?null:values.member_id||null
-        if(role==='member'&&!create&&!member_id)throw Error('普通成员必须关联成员编号。')
-        await api('/auth/accounts/'+encodeURIComponent(a.username),'PUT',{
-          role,member_id,create_member:create,current_password:values.current_password,
-          previous_role:a.role,previous_member_id:a.member_id
+        if(values.role===a.role){dialog.close();return notify('没有改动。')}
+        const saved=await api('/auth/accounts/'+encodeURIComponent(a.username),'PUT',{
+          role:values.role,current_password:values.current_password,previous_role:a.role
         })
         dialog.close()
         state.user=await api('/auth/me')
         navigate('accounts')
-        notify(role!==a.role?`已改为${roleName(role)}。`:'成员关联已更新。')
+        notify(`已改为${roleName(values.role)}${saved.member_id&&!a.member_id?`，编号 ${saved.member_id}`:''}。`)
       }))
-    // 访客不关联成员；普通成员必须关联；管理员可以不关联。
-    const sync=()=>{
-      const role=dialog.querySelector('[name=role]')?.value||a.role
-      $('#member-pick').hidden=role==='guest'
-      const select=dialog.querySelector('[name=member_id]')
-      select.querySelector('option[value=""]').disabled=role==='member'
-      if(role==='member'&&!select.value)select.value='__new'
-      $('#member-hint').textContent=role==='guest'?'改为访客会解除成员关联，编号保留给以后使用。'
-        :select.value==='__new'?'将按本站编号顺序新建一个成员，名称以后可由本人修改。':''
-    }
-    dialog.querySelector('form').addEventListener('change',sync)
-    sync()
   }
 }
 
-const accountLabels={profile:'修改资料',enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备','bot:create':'新建机器人令牌','bot:revoke':'撤销机器人令牌'}
+const accountLabels={profile:'修改资料',enable:'恢复账号',disable:'停用账号',delete:'删除账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备','bot:create':'新建机器人令牌','bot:revoke':'撤销机器人令牌'}
 /** 账号事件的说明。access 前后角色相同是保存关联，不同是改权；旧记录没有角色时不按当前角色倒推。 */
 function accountLabel(e){
   if(!e.action.startsWith('access:'))return accountLabels[e.action]||e.action

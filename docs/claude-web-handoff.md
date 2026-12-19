@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 日常库存查询和上传、接单 | 沿用现有规则 | 是 | 是 |
 | 仓库增删改、地点分类、公告、模板和手动任务维护 | 否 | 是 | 是 |
-| 账号管理 | 仅个人设置 | 普通成员的关联、停用和恢复 | 全部账号及角色 |
+| 账号管理 | 仅个人设置 | 访客审核、普通成员的停用和恢复 | 全部账号及角色 |
 | 管理操作记录 | 否 | 库存、仓库、地点及普通成员账号事件 | 全部 |
 
 - 顶部「管理」收纳仓库管理、操作记录、账号管理。个人页移除这三个入口，保留个人设置和本人设备。普通成员保留日常仓库列表及详情入口，禁止通过直链进入管理页。仓库管理复用原列表时勿把日常列表一起设为管理员专用。
@@ -21,8 +21,8 @@
 
 | 方法与路径 | 页面行为 |
 | --- | --- |
-| GET /auth/accounts | 返回 accounts、members。管理员的 accounts 只有本人及普通成员。成员名册不能用于推断未显示账号的绑定情况。 |
-| PUT /auth/accounts/{username} | 提交 role、member_id、previous_role、previous_member_id、current_password。管理员更新成员关联时两个角色值都传 member。只给超级管理员显示三档角色选择。 |
+| GET /auth/accounts | 返回 accounts。管理员的 accounts 只有本人、访客及普通成员。 |
+| PUT /auth/accounts/{username} | 提交 role、previous_role、current_password。成员编号由服务器自动分配，不再手动关联。只给超级管理员显示三档角色选择。 |
 | PUT /auth/accounts/{username}/status | 传 disabled、current_password，成功返回 204。密码为操作者本人密码。 |
 | GET /devices?all=true | 管理员只见本人和普通成员设备。超级管理员可见全部。撤销设备遵循同一范围。 |
 | GET /inventory/export | accounts 对管理员仅含普通成员，超级管理员可导出全部账号。不要标作可恢复的完整数据库备份。 |
@@ -37,7 +37,7 @@
 
 action 可为 enable、disable、rename、password、device:create、device:revoke 或 access:角色。access 事件两个角色相同表示保存关联设置，角色不同表示改权。旧事件角色字段可能为 null，仅超级管理员可见，不按当前角色倒推。管理员只会收到变更前后目标均为 member 的记录。
 
-401 要求重新登录。403 admin_required 或 super_admin_required 表示权限不足，incorrect_password 提示核对本人密码。409 own_role 表示不能对自己执行该操作，account_conflict 或 version_conflict 要重新读取并核对，member_taken 提示关联已占用。不要自动重放写操作或保存密码。
+401 要求重新登录。403 admin_required 或 super_admin_required 表示权限不足，incorrect_password 提示核对本人密码。409 own_role 表示不能对自己执行该操作，account_conflict 或 version_conflict 要重新读取并核对。不要自动重放写操作或保存密码。
 
 ## 3. 库存、装车及需求总览
 

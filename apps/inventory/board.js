@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize} from './board-data.js'
+  loading,CAPACITY,TRUCK,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
@@ -358,11 +358,24 @@ function forgeCalc(){
   return {rows,mats,orders,save:full>paid?Math.round((1-paid/full)*100):0}
 }
 /** 顶部一行总计，滚到哪里都看得见。 */
+/** 箱数换成运量：集装箱 60 箱、卡车 15 箱，如 137 箱 = 2 集装箱 + 1 车 + 2 箱。 */
+function loadText(n){
+  const box=Math.floor(n/CAPACITY), car=Math.floor(n%CAPACITY/TRUCK), rest=n%TRUCK
+  return [box&&`${box} 集装箱`,car&&`${car} 车`,rest&&`${rest} 箱`].filter(Boolean).join(' + ')||'0 箱'
+}
+/** 运量格：一格一卡车（15 箱），四格一集装箱（60 箱）；最后一格按零头填一部分。格数多少直接看出几种材料的配比。 */
+const LOAD_CELLS=16
+function loadCells(n){
+  const full=Math.floor(n/TRUCK), part=n%TRUCK, cells=Math.min(LOAD_CELLS,full+(part?1:0))
+  const cell=k=>`<i class="cell-${k%4===3?'end':'mid'}"><i data-w="${k<full?100:part/TRUCK*100}"></i></i>`
+  return `<span class="loads" aria-hidden="true">${Array.from({length:cells},(_,k)=>cell(k)).join('')}${full+(part?1:0)>LOAD_CELLS?'<em>…</em>':''}</span>`
+}
 function forgeTotal(c=forgeCalc()){
   if(!forge.plan.length)return '<span class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</span>'
+  const total=sum(c.mats,m=>m.n)
   const chip=m=>{const gap=Math.max(0,m.n-m.i.total)
-    return `<span class="forge-chip ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个，现有 ${num(m.i.total)} 箱">${icon(m.i)}<span><b>${num(m.n)}</b> 箱<small>${esc(m.i.name)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
-  return `${c.mats.map(chip).join('')}<span class="forge-count"><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列${c.save?`<small class="ok">比原价省 ${c.save}%</small>`:''}</span><button class="quiet" data-forge-clear>清空</button>`
+    return `<span class="forge-chip ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个，现有 ${num(m.i.total)} 箱。一格 = 一卡车 15 箱，四格 = 一集装箱 60 箱">${icon(m.i)}<span class="chip-body"><span class="chip-top"><b>${num(m.n)}</b> 箱<small>${esc(m.i.name)}</small></span>${loadCells(m.n)}<small class="chip-load">${loadText(m.n)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
+  return `<div class="forge-chips">${c.mats.map(chip).join('')}</div><div class="forge-count"><p><b>${num(total)}</b> 箱材料 · ${loadText(total)}</p><p><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列${c.save?` · <span class="ok">比原价省 ${c.save}%</span>`:''}<button class="quiet" data-forge-clear>清空</button></p></div>`
 }
 function forgeSum(c=forgeCalc()){
   if(!c.rows.length)return ''
@@ -378,7 +391,7 @@ function forgePane(){
   const can=items.filter(i=>canMake(i,forge.place)), lines=factoryLines().map(l=>({...l,list:can.filter(i=>lineOfItem(i)===l.tag).sort(forgeRank)})).filter(l=>l.list.length)
   const c=forgeCalc()
   const head=`<div class="forge-head"><h2 class="forge-bar">后勤计算器<div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
-    <p class="forge-total">${forgeTotal(c)}</p></div>`
+    <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
     return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(forgeGap(x))} 箱`:`，现有 ${num(x.total)}`}${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列">${icon(x)}${x.make?`<b>${short(forgeGap(x))}</b>`:''}${k?`<em>${k}</em>`:''}</button>`}
@@ -393,6 +406,7 @@ function forgeRedraw(id){
   const at=input?.selectionStart, c=forgeCalc()
   box.innerHTML=forgeSum(c)
   $('.forge-total').innerHTML=forgeTotal(c)
+  paint()
   const again=box.querySelector(`[data-forge-n="${CSS.escape(id)}"]`)
   if(again&&input){again.focus();try{again.setSelectionRange(at,at)}catch{}}
   const tile=page.querySelector(`[data-forge-pick="${CSS.escape(id)}"]`), n=inPlan(id)?.n

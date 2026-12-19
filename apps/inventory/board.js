@@ -500,7 +500,7 @@ function forgePane(){
     <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
-    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(facility()?x.make:forgeGap(x))}${facility()?'':' 箱'}`:`，现有 ${num(x.total)}`}${facility()?`\n${esc(routeText(facilityRoutes(x.id)[0]))}${n?`\n已排 ${n} 次`:''}\n点击加一次，Shift+点击按缺口补齐，右键减一次`:`${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列`}">${x.icon?icon(x):`<span class="tile-name">${x.label?`${esc(x.label[0])}<small>${esc(x.label[1])}</small>`:esc(x.name.split(' ').pop())}</span>`}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
+    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" aria-label="${esc(x.name)}">${x.icon?icon(x):`<span class="tile-name">${x.label?`${esc(x.label[0])}<small>${esc(x.label[1])}</small>`:esc(x.name.split(' ').pop())}</span>`}${x.make?`<b>${short(facility()?x.make:forgeGap(x))}</b>`:''}${k?`<em>×${facility()?n:k}</em>`:''}</button>`}
   const card=l=>{const k=l.list.filter(x=>x.make).length
     return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${grouped(l,tile)}</div></section>`}
   return `<aside class="forge" aria-label="后勤计算器">${head}<div class="forge-cards" data-cols="${forgeCols()}">${stack(lines,forgeCols()).map(col=>`<div class="forge-col">${col.map(card).join('')}</div>`).join('')}</div><div class="forge-sum">${forgeSum(c)}</div></aside>`
@@ -1136,6 +1136,42 @@ function showStuff(good){
   const list=JSON.parse(good.dataset.need).map(([id,n,exact])=>({i:byId.get(id),n,exact}))
   el.innerHTML=`<h3>只做 ${esc(good.dataset.for)}<b>${num(sum(list,x=>x.n))} 箱</b></h3><ul>${list.map(({i,n,exact})=>`<li><div class="preview">${thing(i,'')}<b>${num(n)} 箱</b></div><p class="exact"><span class="${i.total<n?'warn':''}">现有 ${num(i.total)} 箱</span><span>${num(exact)}</span></p></li>`).join('')}</ul>`
 }
+/** 计算器图标的悬浮说明：比浏览器自带的提示出得快，名字单独一行放大。内容在显示时按当前计划现算。 */
+const tip=Object.assign(document.createElement('div'),{className:'forge-tip',hidden:true})
+document.body.append(tip)
+let tipId=null, tipTimer=0
+function tipHtml(id){
+  const x=forgeItem(id)
+  if(!x)return ''
+  const n=inPlan(id)?.n, k=n&&queues(x,n), gap=facility()?x.make:forgeGap(x)
+  const state=x.make?`<span class="low">缺 ${num(gap)}${facility()?'':' 箱'}</span>`:`现有 ${num(x.total)}`
+  const plan=n?(facility()?`已排 ${n} 次`:`已排 ${k} 个队列（${n} 箱）`):''
+  const route=facility()?esc(routeText(facilityRoutes(id)[0])):''
+  const how=facility()?'点击加一次 · Shift+点击按缺口补齐 · 右键减一次':'点击排满一个队列 · Shift+点击补齐缺口 · 右键减一个队列'
+  return `<b>${esc(x.name)}</b><p>${[state,plan].filter(Boolean).join(' · ')}</p>${route?`<p>${route}</p>`:''}<small>${how}</small>`
+}
+function placeTip(el){
+  tip.innerHTML=tipHtml(el.dataset.forgePick);tip.hidden=false
+  const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight
+  const below=r.bottom+6+h<=innerHeight
+  tip.style.left=Math.max(6,Math.min(r.left,innerWidth-w-6))+'px'
+  tip.style.top=(below?r.bottom+6:Math.max(6,r.top-6-h))+'px'
+}
+function hideTip(){clearTimeout(tipTimer);tipId=null;tip.hidden=true}
+page.addEventListener('pointerover',e=>{
+  const el=e.target.closest?.('[data-forge-pick]')
+  if(!el){if(tipId)hideTip();return}
+  if(el.dataset.forgePick===tipId&&!tip.hidden)return
+  clearTimeout(tipTimer);tipId=el.dataset.forgePick
+  // 已经在显示就立刻换；第一次停留稍等一下，免得划过时闪烁。
+  if(!tip.hidden)placeTip(el);else tipTimer=setTimeout(()=>placeTip(el),90)
+})
+page.addEventListener('pointerleave',hideTip)
+addEventListener('scroll',hideTip,true)
+// 点击或右键后图标会重画，提示跟着刷新数字。
+const retip=()=>setTimeout(()=>{if(!tipId)return;const el=page.querySelector(`[data-forge-pick="${CSS.escape(tipId)}"]`);el&&el.matches(':hover')?placeTip(el):hideTip()})
+page.addEventListener('click',retip)
+page.addEventListener('contextmenu',retip)
 const point=e=>{
   const el=e.target.closest?.('[data-need]'), good=el&&!el.matches('.mine')?el:null
   if(good!==stuffOf)showStuff(good)

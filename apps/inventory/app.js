@@ -122,27 +122,50 @@ const reread=fn=>async values=>{
 async function accounts(show) {
   const data=await api('/auth/accounts')
   const me=state.user.username, sup=superAdmin()
-  const waiting=data.accounts.filter(a=>a.role==='guest').length
-  if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人、访客及普通成员'} · ${data.accounts.length} 个账号${waiting?` · ${waiting} 个访客待审核`:''}`)+
+  // 分组：待审核的访客、成员、管理员、已停用。停用的账号只出现在「已停用」里。
+  const kinds=[['guest','待审核',a=>!a.disabled&&a.role==='guest'],['member','普通成员',a=>!a.disabled&&a.role==='member'],
+    ['admin','管理员',a=>!a.disabled&&isAdminRole(a.role)],['off','已停用',a=>a.disabled]]
+  const count=Object.fromEntries(kinds.map(([k,,f])=>[k,data.accounts.filter(f).length]))
+  if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人、访客及普通成员'} · ${data.accounts.length} 个账号`)+
     `<p class="info">新注册的账号是访客，看不到站内数据。核实身份后点「审核」改为成员，系统自动分配成员编号。${sup?'':'改为管理员请联系超级管理员。'}</p>
-    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称、编号${sup?'或 QQ':''}"></div><div class="panel" id="people"></div>`))return
+    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称、编号${sup?'或 QQ':''}">
+    <div class="segmented acct-kinds" role="group" aria-label="按类别筛选">${[['','全部',data.accounts.length],...kinds.map(([k,n])=>[k,n,count[k]])].map(([k,n,c])=>
+      `<button data-kind="${k}" aria-pressed="${!k}"${k==='guest'&&c?' class="acct-due"':''}>${n}<b>${c}</b></button>`).join('')}</div></div><div id="people"></div>`))return
   // 本人：管理员只读，超级管理员可改自己的资料。他人：超级管理员全部可管，管理员只管访客和普通成员。
   const managed=a=>a.role==='guest'||a.role==='member'
   const can=a=>a.username===me?{status:false,role:false,profile:sup}:sup?{status:true,role:true,profile:true}
     :managed(a)?{status:true,role:true,profile:false}:{status:false,role:false,profile:false}
+  let kind=''
+  const row=a=>{
+    const i=data.accounts.indexOf(a), c=can(a), mine=a.username===me
+    const side=[c.status?`<button class="acct-act" data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:'',
+      c.status&&a.disabled?`<button class="acct-act danger" data-remove="${i}">删除</button>`:'',
+      c.profile?`<button class="acct-act" data-profile="${i}">资料</button>`:''].join('')
+    const main=c.role&&!a.disabled?`<button data-id="${i}" class="acct-main${a.role==='guest'?' primary':''}">${a.role==='guest'?'审核':'管理'}</button>`:''
+    return `<div class="acct${a.disabled?' acct-off':''}">
+      <div class="acct-who"><strong>${esc(a.game_name)}</strong>${mine?'<span class="acct-me">本人</span>':''}<small>${esc(a.username)}</small></div>
+      <span class="acct-no${a.member_id?'':' acct-none'}">${esc(memberLabel(a))}</span>
+      <span class="badge acct-role acct-${a.role}">${a.role==='guest'?'待审核':roleName(a.role)}</span>
+      <small class="acct-meta">${a.last_login?'最近登录 '+time(a.last_login):'从未登录'}${a.qq?`<br>QQ ${esc(a.qq)}`:''}</small>
+      <div class="acct-acts">${side}${main}${!side&&!main?'<small class="muted">只读</small>':''}</div></div>`
+  }
   const render=()=>{
-    const term=$('#filter').value.toLowerCase()
-    $('#people').innerHTML=data.accounts.map((a,i)=>{
-      if(![a.username,a.game_name,a.member_id,a.qq].join(' ').toLowerCase().includes(term))return ''
-      const c=can(a)
-      return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}${a.username===me?' <small class="muted">本人</small>':''}
-        <p class="muted">${a.role==='guest'?'<b class="down">访客 · 待审核</b>':roleName(a.role)} · ${esc(memberLabel(a))}${a.qq?` · QQ ${esc(a.qq)}`:''}
-          · 最近登录 ${a.last_login?time(a.last_login):'从未'}${a.disabled?' · <b class="down">已停用</b>':''}</p></div>
-        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.status&&a.disabled?`<button data-remove="${i}">删除</button>`:''}${c.profile?`<button data-profile="${i}">资料</button>`:''}${c.role?`<button data-id="${i}"${a.role==='guest'?' class="primary"':''}>${a.role==='guest'?'审核':'管理'}</button>`:''}
-        ${!c.status&&!c.role&&!c.profile?'<small class="muted">只读</small>':''}</div></div>`
-    }).join('') || empty('未找到账号')
+    const term=$('#filter').value.trim().toLowerCase()
+    const hit=a=>[a.username,a.game_name,a.member_id,a.qq].join(' ').toLowerCase().includes(term)
+    const html=kinds.filter(([k])=>!kind||k===kind).map(([k,name,f])=>{
+      const list=data.accounts.filter(a=>f(a)&&hit(a))
+      return list.length?`<section class="panel acct-group"><h2 class="acct-head">${name}<small>${list.length}</small></h2>${list.map(row).join('')}</section>`:''
+    }).join('')
+    $('#people').innerHTML=html||empty('未找到账号')
   }
   $('#filter').oninput=render
+  $('.acct-kinds').onclick=e=>{
+    const b=e.target.closest('[data-kind]')
+    if(!b)return
+    kind=b.dataset.kind
+    document.querySelectorAll('.acct-kinds button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+    render()
+  }
   render()
   $('#people').onclick=event=>{
     const s=data.accounts[event.target.dataset.status]

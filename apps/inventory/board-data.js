@@ -311,9 +311,11 @@ function workload(list,kind){
 }
 
 /** 计算器的「改装/设施」：工厂和大工厂以外的生产路线（改装站、装配站、车库、造船厂等），去掉守军专属的。 */
+/** 不算生产设施的地点：急救车厢 BMS Bloodtender 和医院类建筑只是把伤员换成士兵补给，不在计算器里单列。 */
+const notFacility=new Set(['Factory','BMS Bloodtender','Field Hospital','Hospital','Medical Room','Home Base'])
 export function facilityRoutes(id){
   const routes=production.routes[id]
-  return Array.isArray(routes)?routes.filter(r=>r.site!=='Factory'&&r.faction!=='WARDENS'):[]
+  return Array.isArray(routes)?routes.filter(r=>!notFacility.has(r.site)&&r.faction!=='WARDENS'):[]
 }
 /** 物品表还没收录、只在设施计算器里出现的载具（战斗坦克、火车、大船）：没有库存，图标取自 wiki。 */
 export const facilityProducts=()=>Object.entries(production.products||{}).map(([id,p])=>({id,cat:p.category,name:`${p.en} ${p.zh}`,label:[p.en.match(/“(.+?)”/)?.[1]||p.en.replace(/^BMS -? ?| by VAC$/g,'').replace(/^(\S+ \S+) \S*\d\S*$/,'$1'),p.zh],icon:p.icon?'/game/'+p.icon:'',source:'其他来源',total:0,make:0,qty:{},catalogless:true}))

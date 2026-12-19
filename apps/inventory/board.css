@@ -211,18 +211,21 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .cars-input{display:flex;align-items:center;gap:8px;padding:10px 24px;color:var(--soft);white-space:nowrap}
 .cars-input input{width:48px;height:28px;padding:0 8px;text-align:right;background:var(--raise);color:var(--ink)}
 
-/* 详情 */
-#drawer{position:fixed;inset:56px 0 0 auto;width:min(380px,100vw);padding:0 24px 24px;background:#232a28;box-shadow:-16px 0 40px #0007;overflow:auto;z-index:4}
-#drawer header{display:flex;justify-content:space-between;align-items:center;gap:12px;height:64px}
-#drawer h2{font-size:17px;min-width:0}#drawer h2 .ico{width:32px;height:32px}
-.nick{color:var(--soft);margin:-8px 0 12px}.acquire{color:var(--soft);margin:10px 0 0}.mix{padding-top:6px;color:var(--soft)}
-.figure strong{display:block;font-size:40px;line-height:1.15;font-weight:600}.figure span{color:var(--soft)}
-#drawer ul{list-style:none;padding:12px 0 0;font-weight:600}
-#drawer header>div{display:flex;gap:18px}#drawer section{margin-top:22px}#drawer .nil{margin-top:14px}#drawer .nil h3{border:0;font-weight:400;color:var(--faint)}
-#drawer h3{display:flex;justify-content:space-between;font-size:14px;padding-bottom:5px;border-bottom:1px solid var(--edge)}
+/* 物品详情：点一行就在它下面展开，再点一次或按 Esc 收起 */
+.opened{break-inside:avoid}.single .opened{display:block}
+.peek{padding:10px 14px 16px 49px;background:var(--raise);border-bottom:1px solid var(--line);box-shadow:inset 3px 0 var(--ink);font-size:13.5px}
+.peek-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.peek-tools{display:flex;gap:16px;flex:none;padding-top:4px;font-size:13px}
+.figure strong{display:block;font-size:26px;line-height:1.2;font-weight:600}.figure span{font-size:13px;color:var(--soft)}
+.peek :is(.nick,.mix,.acquire,.nil){margin-top:6px;font-size:13px;color:var(--soft)}.peek .nil{color:var(--faint)}
+.todo{list-style:none;margin:10px 0 0;padding:0;font-weight:600}.todo li{padding:2px 0 2px 10px;border-left:2px solid var(--wip)}
+.spreads{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 24px;margin-top:12px}
+.spread h3{display:flex;align-items:baseline;gap:6px;padding-bottom:4px;font-size:13px;font-weight:650;border-bottom:1px solid var(--edge)}.spread h3 small{font-weight:400;color:var(--faint)}.spread h3 b{margin-left:auto;font-weight:600}
+.peek details{margin-top:12px;font-size:13px}.peek summary{cursor:pointer;color:var(--soft)}.peek summary:hover{color:var(--ink)}
+.peek details section{padding:6px 0;border-bottom:1px solid var(--line)}.peek details p{color:var(--soft)}.peek details>small{display:block;padding-top:6px;color:var(--faint)}.peek details a{color:inherit;text-decoration:underline}
 .hold:hover{background:var(--on)}.hub .sel{background:var(--on);box-shadow:inset 3px 0 var(--ink)}
-.hold{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 72px 84px;gap:12px;align-items:center;padding:7px 0}
-.hold span small{display:block}.hold>b{text-align:right;font-weight:600;white-space:nowrap}.hold>b small{margin-left:3px;color:var(--faint);font-weight:400}
+.hold{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;gap:12px;align-items:center;padding:5px 0;text-align:left}
+.hold span small{display:block;color:var(--soft)}.hold>b{text-align:right;font-weight:600;white-space:nowrap}.hold>b small{margin-left:3px;color:var(--faint);font-weight:400}
 .hold .meter.overcap i{background:var(--low)}
 
 @media(min-width:761px) and (max-width:1560px){.tools{gap:10px;padding:8px 16px 8px 4px}.tools .seg.mode{grid-template-columns:repeat(2,80px)}.cats{padding:0 6px}.cats button{min-width:46px;padding-inline:6px;font-size:12px}}
@@ -254,7 +257,7 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
   .need.deal .goods-name{grid-column:1/4;grid-row:1;height:34px}.need.deal>:is(select,.p0,.p1,.p2,.p3){height:34px;grid-column:4;grid-row:1}.order button,.order input{height:40px}
   .need.deal .order:nth-of-type(n){grid-column:1/-1;grid-row:2}.need.deal .order:nth-of-type(2){grid-row:3}
   .need.deal>:is(strong,.stock-now,.gap,.quiet){grid-row:4;grid-column:auto}.need.deal>.gap{text-align:left}.need.deal>.quiet{text-align:right}
-  #drawer{inset:0;width:100vw}.lanes>.lane{columns:1}
+  .peek{padding-left:14px}.lanes>.lane{columns:1}
   .tasks{padding:16px 16px 32px}.task{grid-template-columns:24px minmax(0,1fr);gap:8px 12px;padding:14px 12px}.task.posted{grid-template-columns:24px minmax(0,1fr) auto auto}
   .goods{grid-column:1/-1}.good{grid-template-columns:minmax(0,1fr)}.claim{height:38px;min-width:46px}
   .board{grid-template-columns:minmax(0,1fr)}.board>div+div{margin-top:18px}.single .rows{columns:1}

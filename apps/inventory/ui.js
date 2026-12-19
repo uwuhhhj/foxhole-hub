@@ -89,8 +89,6 @@ export function signedOut(reason='') {
   sessionStorage.removeItem('hub-session')
   dialog.close()
   page.replaceChildren()
-  $('#drawer').replaceChildren()
-  $('#drawer').hidden=true
   $('#online').hidden=true
   $('#profile').textContent=''
   $('#workspace').hidden = true

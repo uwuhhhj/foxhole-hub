@@ -12,7 +12,7 @@ const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
 // [名称, 最多几节, 默认挂几节平板]
 const trains={large:['大火车',14,11],small:['小火车',4,4]}
-const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
+const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',recipes:false,layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
 // 后勤储备列默认收起，是否展开记在本机。
 let showRear=localStorage.getItem('needs-rear')==='1'
 // 下单表的排序：[列, 方向]，方向 1 为从大到小。
@@ -263,12 +263,12 @@ function stockView(){
   const p=view.place, w=warehouses.find(x=>x.id===p), front=p==='front'||w?.zone==='front'
   // 库存数量模式下，大件只数未打包的，打包的在「打包载具」「打包建筑」里按箱数；对比需求时合并折算成件。
   const have=i=>countIn(i,!view.gap&&bulky.has(i.cat)?'units':'qty',p), need=i=>!view.gap?0:!p?i.need:front?i.frontNeed:w?i.need:0
-  const packRow=i=>`<button class="cell t-plain" data-item="${esc(i.id)}" title="每箱 ${perCrate(i.id)} 件，拆箱后成为${category(i.cat).zh}">${thing(i)}<strong>${num(countIn(i,'crates',p))} 箱</strong></button>`
+  const packRow=i=>opened(i,'pack',`<button class="cell t-plain" data-item="${esc(i.id)}" data-spot="pack" ${expanded(i,'pack')} title="每箱 ${perCrate(i.id)} 件，拆箱后成为${category(i.cat).zh}">${thing(i)}<strong>${num(countIn(i,'crates',p))} 箱</strong></button>`)
   const row=i=>{
     const packs=bulky.has(i.cat)?countIn(i,'crates',p):0
     const h=have(i), n=need(i), tone=!n?(h?'plain':'empty'):p?(front&&h<n?'make':'plain'):i.state
     const value=p&&view.gap?`<strong>${num(h)}</strong><span class="of">${n?'/ '+num(n):''}</span>`:`<strong>${n?signed(h-n):num(h)}</strong>`
-    return `<button class="cell ${p&&view.gap?'at':''} t-${tone} ${view.state&&!inState(i,view.state)?'dim':''}" data-item="${esc(i.id)}" title="现有 ${num(i.total)}${view.gap&&i.need?`，需求 ${num(i.need)}`:''}${packs?`，${view.gap?'含':'另有'}打包 ${num(packs)} 箱`:''}">${thing(i,view.gap&&packs?`含打包 ${num(packs)} 箱`:i.nick)}${value}</button>`
+    return opened(i,'',`<button class="cell ${p&&view.gap?'at':''} t-${tone} ${view.state&&!inState(i,view.state)?'dim':''}" data-item="${esc(i.id)}" ${expanded(i)} title="现有 ${num(i.total)}${view.gap&&i.need?`，需求 ${num(i.need)}`:''}${packs?`，${view.gap?'含':'另有'}打包 ${num(packs)} 箱`:''}">${thing(i,view.gap&&packs?`含打包 ${num(packs)} 箱`:i.nick)}${value}</button>`)
   }
   const part=c=>{
     if(isPacked(c)){
@@ -351,11 +351,11 @@ function needsView(){
   /** 下单行：数量、优先级都在行内直接改，不用展开。 */
   const deal=(i,kind='',cut=false)=>{
     const v=target(i), changed=draft(t).has(i.id)
-    return `<div class="need deal ${changed?'edited':''} ${v.need?'':'unset'} ${cut?'cut':''}"><button class="goods-name" data-item="${esc(i.id)}">${thing(i)}${kind?`<em class="kind">${kind}</em>`:''}</button>
+    return `<div class="need deal ${changed?'edited':''} ${v.need?'':'unset'} ${cut?'cut':''}"><button class="goods-name" data-item="${esc(i.id)}" ${expanded(i)} title="查看库存分布">${thing(i)}${kind?`<em class="kind">${kind}</em>`:''}</button>
       <select class="p${v.prio}" data-rank="${esc(i.id)}" aria-label="${esc(i.name)} 优先级">${[1,2,3,0].map(p=>`<option value="${p}" ${v.prio===p?'selected':''}>${prios[p]}</option>`).join('')}</select>
       ${field(i,'front','前线',v.front)}${field(i,'rear','后勤',v.need-v.front)}
       <strong data-show="need" title="${sumText(v)}">${amount(v,'0')}</strong><span class="stock-now" title="其中前线 ${num(i.front)}${i.packs?`；${makeupOf(i.packs,i.singles)}，每箱 ${perCrate(i.id)} 件`:''}">${num(i.total)}</span><span class="gap" data-show="gap">${lackText(i)}</span>
-      <button class="quiet" data-revert="${esc(i.id)}" ${changed?'':'hidden'}>还原</button></div>`
+      <button class="quiet" data-revert="${esc(i.id)}" ${changed?'':'hidden'}>还原</button></div>${shown(i)?detail(i):''}`
   }
   const [by,dir]=sortBy, list0=edit&&t?ordered():items
   const head=(key,label=sorts[key])=>`<small><button data-sort="${key}" aria-pressed="${by===key}" title="按${label}排序">${label}<i>${by===key?(+dir===1?'↓':'↑'):''}</i></button></small>`
@@ -404,7 +404,7 @@ function makeView(){
   if(!items.some(i=>i.need))return `<div class="tasks">${unset('需求')}</div>`
   const make=items.filter(i=>i.make).sort((a,b)=>byPrio(a,b)||a.total/a.need-b.total/b.need)
   const note=i=>{const b=byId.get(i.base);return b?`底车 ${b.name}，有 ${b.total}`:i.nick}
-  const row=i=>`<button class="job ${i.base?'mod':''}" data-item="${esc(i.id)}">${thing(i,note(i))}${rank(i.prio)||'<em></em>'}${i.base?'':meter(i.total,i.need)}<strong>${num(i.make)}</strong></button>`
+  const row=i=>opened(i,'',`<button class="job ${i.base?'mod':''}" data-item="${esc(i.id)}" ${expanded(i)}>${thing(i,note(i))}${rank(i.prio)||'<em></em>'}${i.base?'':meter(i.total,i.need)}<strong>${num(i.make)}</strong></button>`)
   const lane=(source,hint)=>{
     const list=make.filter(i=>i.source===source)
     return !list.length?'':`<section class="lane"><header><h2>${source}</h2><span>${hint}</span></header>${cats.map(c=>{
@@ -468,33 +468,55 @@ function shipView(){
   return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','中转和后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
 }
 
+/** 点开的物品在它那一行下面展开详情，像需求页一样；同一物品在打包分类里另算一处。 */
+const shown=(i,spot='')=>view.item===i.id&&view.spot===spot
+const expanded=(i,spot='')=>`aria-expanded="${shown(i,spot)}"`
+const opened=(i,spot,row)=>shown(i,spot)?`<div class="opened">${row}${detail(i)}</div>`:row
+function detail(i){
+  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
+  const hold=w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}" title="打开仓库详情"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`，${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${usage(i,w)}<b>${num(i.qty[w.id])}<small>/ ${num(capOf(i.raw,w.access))}</small></b></button>`
+  const parts=Object.entries(zones).map(([z,l])=>[z,l,warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])])
+  const zone=([z,l,ws])=>`<section class="spread"><h3>${l}${z==='other'?'<small>不计入</small>':''}<b>${num(i[z])}</b></h3>${ws.map(hold).join('')}</section>`
+  const nil=parts.filter(([,,ws])=>!ws.length).map(([,l])=>l)
+  return `<div class="peek" role="region" aria-label="${esc(i.name)} 详情">
+    <div class="peek-top"><p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}${i.other?`；其他仓库另有 ${num(i.other)}，不计入`:''}</span></p>
+    <span class="peek-tools"><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>收起</button></span></div>
+    ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
+    ${todo.length?`<ul class="todo">${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
+    <div class="spreads">${parts.filter(([,,ws])=>ws.length).map(zone).join('')}</div>${nil.length?`<p class="nil">${nil.join('、')}没有库存</p>`:''}${routeDetails(i)}</div>`
+}
 function routeDetails(i){
   const routes=productionFor(i.id)
   if(!routes.length)return `<p class="acquire">${esc(acquisitionFor(i.id)||'暂无已核实的生产配方。')}</p>`
-  return `<details><summary>生产配方（${routes.length}）</summary>${routes.map(r=>
+  return `<details data-recipes ${view.recipes?'open':''}><summary>生产配方（${routes.length}）</summary>${routes.map(r=>
     `<section><b>${esc(r.site)}</b><p>${esc(r.inputs)} → ${esc(r.output)}</p>
     ${r.meta?`<small>${esc(r.meta)}</small>`:''}</section>`).join('')}
     <small>资料来源 · <a href="https://foxhole.wiki.gg/wiki/Production" target="_blank" rel="noopener">Foxhole Wiki</a> · CC BY-NC-SA 4.0</small></details>`
 }
-
-function openItem(i){
-  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
-  const zone=([z,l])=>{
-    const ws=warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])
-    return `<section class="${ws.length?'':'nil'}"><h3>${l}${z==='other'?'（不计入）':''}<b>${num(i[z])}</b></h3>${ws.map(w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`<br>${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${usage(i,w)}<b>${num(i.qty[w.id])}<small>/ ${num(capOf(i.raw,w.access))}</small></b></button>`).join('')}</section>`
-  }
-  $('#drawer').innerHTML=`<header><h2>${thing(i,'')}</h2><div><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>关闭</button></div></header>
-    ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}
-    <p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}${i.other?`；其他仓库另有 ${num(i.other)}，不计入`:''}</span></p>${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
-    ${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${routeDetails(i)}${Object.entries(zones).map(zone).join('')}`
-  $('#drawer').hidden=false
-  view.item=i.id
-  paint()
+// 库存、制造、需求页就地展开；任务和运输页跳到库存页对应分类再展开。
+const inline=['stock','make','needs']
+let jump=null
+function openItem(i,spot=''){
+  if(!i)return
+  if(!inline.includes(state.page)){jump={id:i.id,cat:i.cat};return go('stock')}
+  const same=shown(i,spot)
+  Object.assign(view,{item:same?'':i.id,spot:same?'':spot})
+  render()
+  rowOf(i.id,spot)?.focus({preventScroll:true})
+  if(!same)reveal()
+}
+const rowOf=(id,spot)=>page.querySelector(`[data-item="${CSS.escape(id)}"]${spot?'[data-spot=pack]':':not([data-spot])'}`)
+/** 展开后让整块详情尽量出现在屏幕里，不超过原来那一行的位置。 */
+function reveal(){
+  const box=page.querySelector('.peek'), row=box?.previousElementSibling||box
+  if(!box)return
+  const r=box.getBoundingClientRect(), top=row.getBoundingClientRect().top, room=innerHeight-r.bottom
+  if(room<0)scrollBy({top:Math.min(-room+16,top-72),behavior:'smooth'})
 }
 
 const pages={tasks:['任务',tasksView],stock:['库存',stockView],needs:['需求',needsView],make:['制造',makeView],ship:['运输',shipView]}
 function paint(){
-  page.querySelectorAll('[data-item]').forEach(e=>e.classList.toggle('sel',e.dataset.item===view.item))
+  page.querySelectorAll('[data-item]').forEach(e=>e.classList.toggle('sel',e.dataset.item===view.item&&(e.dataset.spot||'')===view.spot&&inline.includes(state.page)))
   document.querySelectorAll('[data-w]').forEach(e=>{e.style.width=e.dataset.w+'%'})
   document.querySelectorAll('[data-hue]').forEach(e=>e.style.setProperty('--h',e.dataset.hue))
   document.querySelectorAll('[data-color]').forEach(e=>e.style.setProperty('--c',e.dataset.color))
@@ -511,7 +533,8 @@ const writing=()=>view.writing||document.activeElement?.closest?.('#page input:n
 /** 打开一个看板页。有缓存时先显示，再读取最新数据。 */
 export async function openBoard(show){
   // 每次进入需求页都先打开只读的「总览」，未保存的模板草稿仍保留在各自模板上。
-  if(view.key!==state.page)Object.assign(view,{key:state.page,panel:'',state:'',cat:'',open:'',writing:''},state.page==='needs'?{layer:'all'}:{})
+  if(view.key!==state.page)Object.assign(view,{key:state.page,panel:'',state:'',cat:'',open:'',item:'',spot:'',writing:''},state.page==='needs'?{layer:'all'}:{})
+  if(jump&&state.page==='stock'){Object.assign(view,{cat:jump.cat,place:'',item:jump.id,spot:''});jump=null}
   const cached=ready
   if(cached)render()
   const changed=await load()
@@ -520,6 +543,7 @@ export async function openBoard(show){
   if(!cached&&!show(''))return
   if(!cached||changed)view.loaded.clear()
   if(!cached||!writing())render()
+  if(view.item&&!cached)reveal()
   if(state.page==='tasks'&&!dialog.open&&!localStorage.getItem('tour-seen'))tour()
 }
 /** 心跳后的静默刷新。正在输入时不重绘；任务页每次都重绘以更新剩余分钟。 */
@@ -540,11 +564,11 @@ export function resetBoard(navigate){
   closeMini()
   closeItem()
 }
-export function closeItem(){
-  $('#drawer').hidden=true
-  $('#drawer').replaceChildren()
-  view.item=''
-  paint()
+/** 换页时收起；在当前页点「收起」或按 Esc 时重绘。 */
+export function closeItem(redraw=false){
+  const had=view.item
+  view.item=view.spot=''
+  if(redraw&&had)render()
 }
 export const isBoard=name=>Object.hasOwn(pages,name)
 
@@ -665,8 +689,8 @@ function editRule(t){
 function click(e){
   const b=e.target.closest('button,.car'), d=b?.dataset
   if(!d||!pages[state.page])return
-  if(d.item)return openItem(byId.get(d.item))
-  if('close' in d)return closeItem()
+  if(d.item)return openItem(byId.get(d.item),d.spot||'')
+  if('close' in d){const {item,spot}=view;closeItem(true);return rowOf(item,spot)?.focus({preventScroll:true})}
   if(d.trend)return showTrend(d.trend)
   if(d.step){
     const i=byId.get(d.id), v=target(i), now=d.key==='front'?v.front:v.need-v.front
@@ -743,7 +767,7 @@ function click(e){
   if(d.write||d.redo)$('.compose [name=text]').focus()
 }
 page.addEventListener('click',click)
-$('#drawer').addEventListener('click',click)
+page.addEventListener('toggle',e=>{if(e.target.matches?.('[data-recipes]'))view.recipes=e.target.open},true)
 const sortable=()=>layers.filter(x=>!x.base)
 function moveLayer(id,index){
   const list=sortable(), from=list.findIndex(x=>x.id===id)
@@ -912,5 +936,5 @@ page.addEventListener('submit',e=>{
   const send='guide' in d?api('/guides/'+d.guide,'PUT',{text,marks:view.draft.marks,version:view.draft.version}):sendOrder()
   send.then(async()=>{view.writing='';await load();render()}).catch(err=>{button.disabled=false;notify(err.message)})
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)closeItem()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&view.item&&pages[state.page])closeItem(true)})
 window.addEventListener('beforeunload',e=>{if(view.drafts.size){e.preventDefault();e.returnValue=true}})

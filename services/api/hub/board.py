@@ -274,10 +274,20 @@ def delete_layer(lid: UUID, version: int, user: User):
 
 
 class Mark(Input):
-    """地图标记：一张地区图和若干个点，次序就是显示的编号。"""
+    """地图标记：一张地区图和若干个点，次序就是显示的编号。label 为可选的简短说明。"""
 
     hex: str = Field(pattern=r"^[A-Za-z]{3,40}$")
+    label: str = Field("", max_length=30)
     points: list[Position] = Field(min_length=1, max_length=20)
+
+
+MAX_MARKS = 10
+Marks = Field(default_factory=list, max_length=MAX_MARKS)
+
+
+def marks_json(marks):
+    """并列的多个地图标记，按提交次序保存；说明去掉首尾空白。"""
+    return Jsonb([{**m.model_dump(), "label": m.label.strip()} for m in marks])
 
 
 class TaskInput(Input):
@@ -286,7 +296,7 @@ class TaskInput(Input):
     text: str = Field(min_length=1, max_length=120)
     body: str = Field("", max_length=2000)
     level: int = Field(ge=1, le=3)
-    mark: Mark | None = None
+    marks: list[Mark] = Marks
 
 
 class TaskChange(TaskInput):
@@ -298,13 +308,13 @@ class Task(BaseModel):
     text: str
     body: str
     level: int
-    mark: Mark | None
+    marks: list[Mark]
     version: int
     author: str
     at: AwareDatetime
 
 
-TASKS = """SELECT t.id,t.text,t.body,t.level,t.mark,t.version,a.game_name AS author,t.at
+TASKS = """SELECT t.id,t.text,t.body,t.level,t.marks,t.version,a.game_name AS author,t.at
  FROM board_tasks t JOIN accounts a ON a.id=t.author WHERE NOT t.deleted"""
 
 
@@ -318,7 +328,7 @@ def task_values(body):
     text = body.text.strip()
     if not text:
         raise HTTPException(422, "blank_task")
-    return text, body.body.strip(), body.level, body.mark and Jsonb(body.mark.model_dump())
+    return text, body.body.strip(), body.level, marks_json(body.marks)
 
 
 @router.post("/tasks", response_model=Task, status_code=201)
@@ -327,7 +337,7 @@ def post_task(body: TaskInput, user: User):
     values = task_values(body)
     with connect() as db:
         tid = db.execute(
-            """INSERT INTO board_tasks(text,body,level,mark,author)
+            """INSERT INTO board_tasks(text,body,level,marks,author)
                VALUES(%s,%s,%s,%s,%s) RETURNING id""",
             (*values, user["id"]),
         ).fetchone()["id"]
@@ -346,7 +356,7 @@ def edit_task(tid: int, body: TaskChange, user: User):
         if row["version"] != body.version:
             raise HTTPException(409, "version_conflict")
         db.execute(
-            "UPDATE board_tasks SET text=%s,body=%s,level=%s,mark=%s,version=version+1 WHERE id=%s",
+            "UPDATE board_tasks SET text=%s,body=%s,level=%s,marks=%s,version=version+1 WHERE id=%s",
             (*values, tid),
         )
         return db.execute(TASKS + " AND t.id=%s", (tid,)).fetchone()

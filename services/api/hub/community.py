@@ -3,11 +3,10 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
 from .auth import User, admin
-from .board import Mark
+from .board import Mark, Marks, marks_json
 from .db import connect
 from .inventory import Input
 
@@ -60,19 +59,19 @@ def set_notice(body: NoticeChange, user: User):
         return db.execute(NOTICE).fetchone()
 
 
-# 任务页上的固定说明：frontline 为改装厂，source 为没有配方的物资从哪里来。可附地图标记。
+# 任务页上的固定说明：frontline 为改装厂，source 为没有配方的物资从哪里来。可附多个地图标记。
 Guide = Literal["frontline", "source"]
 
 
 class GuideNote(Notice):
-    mark: Mark | None
+    marks: list[Mark]
 
 
 class GuideChange(NoticeChange):
-    mark: Mark | None = None
+    marks: list[Mark] = Marks
 
 
-GUIDE = """SELECT g.text,g.mark,g.version,g.at,a.game_name AS author
+GUIDE = """SELECT g.text,g.marks,g.version,g.at,a.game_name AS author
  FROM site_guides g JOIN accounts a ON a.id=g.actor WHERE g.key=%s"""
 
 
@@ -91,14 +90,14 @@ def set_guide(key: Guide, body: GuideChange, user: User):
         row = db.execute("SELECT version FROM site_guides WHERE key=%s", (key,)).fetchone()
         if (row["version"] if row else 0) != body.version:
             raise HTTPException(409, "version_conflict")
-        if not body.text.strip() and not body.mark:
+        if not body.text.strip() and not body.marks:
             db.execute("DELETE FROM site_guides WHERE key=%s", (key,))
             return None
         db.execute(
-            """INSERT INTO site_guides(key,text,mark,actor) VALUES(%s,%s,%s,%s)
-               ON CONFLICT(key) DO UPDATE SET text=excluded.text,mark=excluded.mark,
+            """INSERT INTO site_guides(key,text,marks,actor) VALUES(%s,%s,%s,%s)
+               ON CONFLICT(key) DO UPDATE SET text=excluded.text,marks=excluded.marks,
                actor=excluded.actor,at=now(),version=site_guides.version+1""",
-            (key, body.text.strip(), body.mark and Jsonb(body.mark.model_dump()), user["id"]),
+            (key, body.text.strip(), marks_json(body.marks), user["id"]),
         )
         return db.execute(GUIDE, (key,)).fetchone()
 

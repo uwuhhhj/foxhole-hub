@@ -210,11 +210,11 @@ def export(user: User) -> dict:
         "demand": """SELECT id::text,name,items,base,enabled,version,updated_at,
                      expires_at,after_day,before_day,sort_index
                      FROM demand_layers WHERE NOT deleted""",
-        "tasks": """SELECT t.id,t.text,t.body,t.level,t.mark,t.at,
+        "tasks": """SELECT t.id,t.text,t.body,t.level,t.marks,t.at,
             a.game_name AS author FROM board_tasks t
                     JOIN accounts a ON a.id=t.author WHERE NOT t.deleted""",
         "notice": "SELECT text,version,at FROM site_notice",
-        "guides": "SELECT key,text,mark,version,at FROM site_guides",
+        "guides": "SELECT key,text,marks,version,at FROM site_guides",
         "feedback": """SELECT f.id,f.kind,f.text,f.status,f.at,a.game_name AS author FROM feedback f
                        JOIN accounts a ON a.id=f.author WHERE NOT f.deleted""",
         "members": "SELECT id,name FROM members",

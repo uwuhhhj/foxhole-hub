@@ -768,34 +768,56 @@ def test_tasks_and_claims(admin):
     assert admin.post(c, json={"key": key, "claimed": True}).status_code == 404
 
 
-def test_task_detail_and_mark(admin):
+def test_task_detail_and_marks(admin):
     t = "/api/v1/tasks"
-    mark = {"hex": "TerminusHex", "points": [{"x": 0.5, "y": 0.25}, {"x": 0.1, "y": 0.9}]}
+    mark = {
+        "hex": "TerminusHex",
+        "label": "",
+        "points": [{"x": 0.5, "y": 0.25}, {"x": 0.1, "y": 0.9}],
+    }
+    other = {"hex": "DeadLandsHex", "label": "送货点", "points": [{"x": 0.3, "y": 0.3}]}
     task = admin.post(
-        t, json={"text": "填料", "body": " 带基础材料\n到 1 号点 ", "level": 1, "mark": mark}
+        t,
+        json={
+            "text": "填料",
+            "body": " 带基础材料\n到 1 号点 ",
+            "level": 1,
+            "marks": [mark, {**other, "label": " 送货点 "}],
+        },
     ).json()
-    assert (task["body"], task["mark"], task["version"]) == ("带基础材料\n到 1 号点", mark, 1)
+    assert (task["body"], task["marks"], task["version"]) == (
+        "带基础材料\n到 1 号点",
+        [mark, other],
+        1,
+    )
     plain = admin.post(t, json={"text": "只有标题", "level": 2}).json()
-    assert plain["body"] == "" and plain["mark"] is None
+    assert plain["body"] == "" and plain["marks"] == []
     for bad in [
-        {**mark, "points": []},
-        {**mark, "hex": "../x"},
-        {**mark, "points": [{"x": 2, "y": 0}]},
+        [{**mark, "points": []}],
+        [{**mark, "hex": "../x"}],
+        [{**mark, "points": [{"x": 2, "y": 0}]}],
+        [{**mark, "label": "x" * 31}],
+        [mark] * 11,
     ]:
-        assert admin.post(t, json={"text": "x", "level": 1, "mark": bad}).status_code == 422
+        assert admin.post(t, json={"text": "x", "level": 1, "marks": bad}).status_code == 422
+    assert admin.post(t, json={"text": "x", "level": 1, "mark": mark}).status_code == 422
     url = f"{t}/{task['id']}"
-    new = {"text": "填料改", "level": 3, "version": 1}
+    new = {"text": "填料改", "level": 3, "version": 1, "marks": [other]}
     done = admin.put(url, json=new).json()
-    assert (done["text"], done["body"], done["level"], done["mark"], done["version"]) == (
+    assert (done["text"], done["body"], done["level"], done["marks"], done["version"]) == (
         "填料改",
         "",
         3,
-        None,
+        [other],
         2,
     )
     assert admin.put(url, json=new).status_code == 409
     assert admin.put(f"{t}/999999", json=new).status_code == 404
-    assert admin.get(I + "/export").json()["tasks"][0]["text"] == "填料改"
+    assert next(x for x in admin.get(t).json() if x["id"] == task["id"])["marks"] == [other]
+    exported = admin.get(I + "/export").json()["tasks"][0]
+    assert (exported["text"], exported["marks"]) == ("填料改", [other])
+    cleared = admin.put(url, json={"text": "填料改", "level": 3, "version": 2}).json()
+    assert cleared["marks"] == []
 
 
 def test_claim_done(admin):
@@ -865,16 +887,17 @@ def test_frontline_guide(admin):
     assert admin.get("/api/v1/guides/other").status_code == 422
 
 
-def test_guide_mark(admin):
+def test_guide_marks(admin):
     g = "/api/v1/guides/source"
-    mark = {"hex": "TerminusHex", "points": [{"x": 0.5, "y": 0.25}]}
-    made = admin.put(g, json={"text": "", "version": 0, "mark": mark}).json()
-    assert (made["text"], made["mark"], made["version"]) == ("", mark, 1)
-    assert admin.get(g).json()["mark"] == mark
+    mark = {"hex": "TerminusHex", "label": "", "points": [{"x": 0.5, "y": 0.25}]}
+    two = [mark, {**mark, "hex": "DeadLandsHex", "label": "后门"}]
+    made = admin.put(g, json={"text": "", "version": 0, "marks": two}).json()
+    assert (made["text"], made["marks"], made["version"]) == ("", two, 1)
+    assert admin.get(g).json()["marks"] == two
     assert admin.get("/api/v1/guides/frontline").json() is None
-    bad = {"text": "x", "version": 1, "mark": {"hex": "TerminusHex", "points": []}}
+    bad = {"text": "x", "version": 1, "marks": [{"hex": "TerminusHex", "points": []}]}
     assert admin.put(g, json=bad).status_code == 422
-    assert admin.put(g, json={"text": "x", "version": 1}).json()["mark"] is None
+    assert admin.put(g, json={"text": "x", "version": 1}).json()["marks"] == []
     assert admin.put(g, json={"text": "", "version": 2}).json() is None
 
 

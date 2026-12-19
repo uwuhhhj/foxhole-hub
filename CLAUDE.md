@@ -36,9 +36,9 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 新建需求模板默认 schedule.kind 为 temporary，创建或从其他类型切入时起算 42 天。expires_at 为到期时间，expired 为真时仍保留模板。长期模板（含原手动模板）为 permanent，基础模板的 schedule 为 null。临时模板可同时提交 schedule 和带时区的 expires_at 指定未来到期时间。更新时省略 schedule 保留原规则。
 - 战局模板传 `{"schedule":{"kind":"war","after_day":2,"before_day":5}}`，上下限至少提供一项，均不含边界。war_day 从开战第 1 天起每 24 小时递增。短暂断网时沿用最近 15 分钟内取得的开战时间，战争结束或无有效缓存且请求失败时返回 null。enabled 为服务端计算的生效状态，战局模板和已过期模板禁用手动勾选。
 - 管理员 PUT /inventory/demand/order 按目标顺序传全部非基础模板的 [{id,version}]。成功返回 204，重新获取列表和版本。
-- GET /tasks 返回管理员任务，POST 提交标题 text、内容 body、level 1 至 3 和可选地图标记 mark（hex 与 points，坐标 0 到 1，次序即编号，最多 20 个），PUT /tasks/{id} 带 version 修改，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
+- GET /tasks 返回管理员任务，POST 提交标题 text、内容 body、level 1 至 3 和可选的并列地图标记 marks（数组，最多 10 个；每个含 hex、points 和可选说明 label（≤30 字），坐标 0 到 1，次序即编号，每个最多 20 个点；旧的单个 mark 已迁移为一项），PUT /tasks/{id} 带 version 修改，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
 - GET /notice 返回公告或 null（网页已不再使用，接口保留），管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
-- GET /guides/{key} 返回固定说明或 null，key 为 frontline（改装厂）或 source（没有配方的物资从哪里来）。管理员 PUT 提交 text、version 和可选 mark（格式同任务），内容和标记都为空即撤下。显示在任务页对应任务上，领取后也出现在「怎么做」。
+- GET /guides/{key} 返回固定说明或 null，key 为 frontline（改装厂）或 source（没有配方的物资从哪里来）。管理员 PUT 提交 text、version 和可选 marks（格式同任务），内容和标记都为空即撤下。显示在任务页对应任务上，领取后也出现在「怎么做」。
 - GET /maps/{hex}/structures 返回地区图上的海港、仓库、工厂、大规模生产工厂和精炼厂，hex 为官方代号（如 TerminusHex），坐标 0 到 1，原点在左上角。数据由服务器从官方 War API 的 Live-1 读取（HUB_WAR_API 可改），缓存 10 分钟，读取失败返回旧数据并标记 stale。底图和图标由 scripts/import_maps.py 写入 packages/game-data/maps，许可 CC BY-NC 4.0，弹窗须保留来源说明。
 - 表头坐标经 /inventory/parse 的 header.position 返回，创建、快照和重新同步可带 position（x、y）更新地点位置；仅在表头与目标是同一地点时传。地点改名后坐标清空。
 - GET /aims 返回 12 小时内各成员写的炮击距离（米）和方位角（度，正北为 0），含 id、mine、version 和服务器算出的 age 秒数。PUT /aims/me 提交 distance、azimuth、note，每人一条，重写即覆盖；DELETE /aims/me 撤下。网页在「炮击」页和置顶小窗里约 2 秒读取一次。

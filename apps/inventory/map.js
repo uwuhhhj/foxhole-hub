@@ -48,7 +48,7 @@ function whereabouts(map,p){
   return !t?'':gap(t,p)<60?`${t.name}`:`${t.name} ${way(t,p)}边约 ${about(gap(t,p))}`
 }
 
-/** 查看地图标记。mark 是 {hex, points:[{x,y}]}。 */
+/** 查看地图标记。mark 是 {hex, label, points:[{x,y}]}。 */
 export async function showMark(mark,title){
   const map=await regionByHex(mark.hex), found=await structures(mark.hex), [W,H]=map.size, pts=mark.points
   const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y), box=k=>[Math.min(...k),Math.max(...k)], [l,r]=box(xs), [t,b]=box(ys)
@@ -66,14 +66,14 @@ export async function showMark(mark,title){
   draw()
 }
 
-/** 选地图标记：先选地区，再点图加红圈，点红圈删除。返回新标记；清空后确定返回 null，直接关闭返回 undefined。 */
+/** 选一个地图标记：先选地区，再点图加红圈，点红圈删除，可写一句简短说明。返回新标记；清空后确定返回 null，直接关闭返回 undefined。 */
 export async function pickMark(mark,start){
   const {regions}=await loadJson('maps/index.json'), names=Object.keys(regions).sort(), LIMIT=20
   const from=mark?await regionByHex(mark.hex):await regionOf(start||'')
   let map=from||{...regions[names[0]],name:names[0]}, found=null
   // 换地区再换回来时，之前点的圈还在。
   const placed=new Map(mark?[[mark.hex,[...mark.points]]]:[]), pts=()=>placed.get(map.hex)||placed.set(map.hex,[]).get(map.hex)
-  modal(mark?'修改地图标记':'加地图标记',`<div class="hub atlas"><div class="picks"><select aria-label="地区">${names.map(n=>`<option ${n===map.name?'selected':''}>${esc(n)}</option>`).join('')}</select><span></span><button class="quiet" data-clear>清空</button><button class="solid" data-done>确定</button></div><div data-sheet></div><small>点地图加红圈，点红圈删掉，最多 ${LIMIT} 个。${CREDIT}</small></div>`,null,true)
+  modal(mark?'修改地图标记':'加地图标记',`<div class="hub atlas"><div class="picks"><select aria-label="地区">${names.map(n=>`<option ${n===map.name?'selected':''}>${esc(n)}</option>`).join('')}</select><span></span><button class="quiet" data-clear>清空</button><button class="solid" data-done>确定</button></div><input data-label maxlength="30" aria-label="标记说明" placeholder="说明，可以不填，例如：取货点" value="${esc(mark?.label||'')}"><div data-sheet></div><small>点地图加红圈，点红圈删掉，最多 ${LIMIT} 个。${CREDIT}</small></div>`,null,true)
   const $=s=>dialog.querySelector(s)
   const draw=()=>{
     const [W,H]=map.size, px=unit(W)
@@ -102,7 +102,7 @@ export async function pickMark(mark,start){
   open()
   return new Promise(resolve=>{
     dialog.addEventListener('close',()=>resolve(undefined),{once:true})
-    $('[data-done]').onclick=()=>{resolve(pts().length?{hex:map.hex,points:pts()}:null);dialog.close()}
+    $('[data-done]').onclick=()=>{resolve(pts().length?{hex:map.hex,label:$('[data-label]').value.trim(),points:pts()}:null);dialog.close()}
   })
 }
 

@@ -1308,15 +1308,13 @@
       "GuideChange": {
         "additionalProperties": false,
         "properties": {
-          "mark": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Mark"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "maxItems": 10,
+            "title": "Marks",
+            "type": "array"
           },
           "text": {
             "maxLength": 4000,
@@ -1354,15 +1352,12 @@
             ],
             "title": "Author"
           },
-          "mark": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Mark"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "title": "Marks",
+            "type": "array"
           },
           "text": {
             "title": "Text",
@@ -1378,7 +1373,7 @@
           "version",
           "at",
           "author",
-          "mark"
+          "marks"
         ],
         "title": "GuideNote",
         "type": "object"
@@ -2063,11 +2058,17 @@
       },
       "Mark": {
         "additionalProperties": false,
-        "description": "地图标记：一张地区图和若干个点，次序就是显示的编号。",
+        "description": "地图标记：一张地区图和若干个点，次序就是显示的编号。label 为可选的简短说明。",
         "properties": {
           "hex": {
             "pattern": "^[A-Za-z]{3,40}$",
             "title": "Hex",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 30,
+            "title": "Label",
             "type": "string"
           },
           "points": {
@@ -3100,15 +3101,12 @@
             "title": "Level",
             "type": "integer"
           },
-          "mark": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Mark"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "title": "Marks",
+            "type": "array"
           },
           "text": {
             "title": "Text",
@@ -3124,7 +3122,7 @@
           "text",
           "body",
           "level",
-          "mark",
+          "marks",
           "version",
           "author",
           "at"
@@ -3147,15 +3145,13 @@
             "title": "Level",
             "type": "integer"
           },
-          "mark": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Mark"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "maxItems": 10,
+            "title": "Marks",
+            "type": "array"
           },
           "text": {
             "maxLength": 120,
@@ -3193,15 +3189,13 @@
             "title": "Level",
             "type": "integer"
           },
-          "mark": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Mark"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "maxItems": 10,
+            "title": "Marks",
+            "type": "array"
           },
           "text": {
             "maxLength": 120,

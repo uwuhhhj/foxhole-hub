@@ -112,8 +112,11 @@ function press(key){
   })
 }
 const folded=()=>localStorage.getItem('guide-folded')==='1'
-/** 地图标记的链接，像超链接一样放在文字里；target 说明点开的是哪个标记。 */
-const markLink=(mark,target)=>`<button type="button" class="term" data-mark="${esc(target)}">${esc(regionName(mark.hex))}，${mark.points.length} 处标记</button>`
+/** 地图标记的链接，像超链接一样放在文字里；target 说明点开的是哪条任务或说明，@ 后是第几个标记。 */
+const markLink=(mark,target,n)=>`<button type="button" class="term" data-mark="${esc(target)}@${n}">${mark.label?esc(mark.label)+'：':''}${esc(regionName(mark.hex))}，${mark.points.length} 处标记</button>`
+/** 一条任务或说明可以有几个并列的地图标记，用顿号隔开。 */
+const markLinks=(marks,target)=>marks.map((m,n)=>markLink(m,target,n)).join('、')
+const MAX_MARKS=10
 /** 我的任务：把自己领取的任务排成照着做的步骤，领取或取消后马上更新。 */
 function myCard(){
   const {rows,mats,crowded}=plan(), of=k=>rows.filter(r=>r.kind===k), home=hub()
@@ -210,11 +213,12 @@ function tour(at=0){
 }
 /** 管理员填写的固定说明：改装厂在哪、没有配方的物资从哪里来。显示在对应任务上，领取后也出现在「怎么做」。 */
 const guideOf={改装:['frontline','改装厂','改装厂在哪、怎么进、要带什么'],其他来源:['source','来源','从哪里拿、找谁、怎么运回来']}
-const guideBody=g=>(g.text?esc(g.text):'')+(g.mark?`${g.text?'\n':''}${markLink(g.mark,'guide:'+Object.keys(guides).find(k=>guides[k]===g))}`:'')
+const guideBody=g=>(g.text?esc(g.text):'')+(g.marks.length?`${g.text?'\n':''}${markLinks(g.marks,'guide:'+Object.keys(guides).find(k=>guides[k]===g))}`:'')
 const guideText=key=>`<p class="briefing">${guides[key]?guideBody(guides[key]):'管理员还没有填写说明，请先问一下。'}</p>`
-const markRow=mark=>mark?`<span>${markLink(mark,'draft')}<button type="button" class="quiet" data-pin>修改</button><button type="button" class="quiet" data-unpin>去掉</button></span>`:'<button type="button" class="add-mark" data-pin>加地图标记</button>'
+const markRow=marks=>`<div class="mark-list">${marks.map((m,n)=>`<span>${markLink(m,'draft',n)}<button type="button" class="quiet" data-pin="${n}">修改</button><button type="button" class="quiet" data-unpin="${n}">去掉</button></span>`).join('')}${
+  marks.length<MAX_MARKS?`<button type="button" class="add-mark" data-pin="">${marks.length?'再加一个地图标记':'加地图标记'}</button>`:''}</div>`
 const guideForm=([key,name,hint])=>`<form class="compose" data-guide="${key}"><textarea name="text" rows="3" maxlength="4000" aria-label="${name}说明" placeholder="${hint}。可以只加地图标记，全部留空就是撤下。">${esc(view.draft.text)}</textarea>
-    <div class="compose-row">${markRow(view.draft.mark)}<span><button type="button" class="quiet" data-write="">取消</button><button class="solid">保存</button></span></div></form>`
+    <div class="compose-row">${markRow(view.draft.marks)}<span><button type="button" class="quiet" data-write="">取消</button><button class="solid">保存</button></span></div></form>`
 const unset=what=>`<div class="none"><p>还没有设定${what}，暂时算不出缺口。${admin()?'':'请管理员到「需求」页设定。'}</p>${admin()?'<button class="solid" data-go="needs">去设定需求</button>':''}</div>`
 function tasksView(){
   const top=admin()&&view.writing!=='order'?'<div class="post-bar"><button class="add-mark" data-write="order">发布任务</button></div>':''
@@ -222,7 +226,7 @@ function tasksView(){
   const compose=view.writing!=='order'?'':`<form class="compose" data-order><input name="text" maxlength="120" required aria-label="任务标题" placeholder="标题，例如：去前线厂填料" value="${esc(dr.text)}">
     <textarea name="body" rows="3" maxlength="2000" aria-label="任务内容" placeholder="内容，可以不填：要带什么、送到哪里。加了地图标记，可以写“送到 1 号圈”。">${esc(dr.body)}</textarea>
     <div class="compose-row"><div class="seg" role="group" aria-label="优先级">${[1,2,3].map(p=>`<button type="button" data-level="${p}" aria-pressed="${dr.level===p}">${prios[p]}</button>`).join('')}</div>
-    ${markRow(dr.mark)}
+    ${markRow(dr.marks)}
     <span><button type="button" class="quiet" data-write="">取消</button><button class="solid">${dr.id?'保存修改':'发布任务'}</button></span></div></form>`
   const needAttr=(name,need)=>need?.length?`data-for="${esc(name)}" data-need="${esc(JSON.stringify(need.map(x=>[x.i.id,x.n,x.exact])))}"`:''
   const good=(t,{i,n,need})=>{
@@ -240,7 +244,7 @@ function tasksView(){
     return `<li class="task"><b class="no">${n}</b><div class="brief"><h3>${esc(t.title)}</h3><p>${linked(t.guide)}</p>${g&&admin()&&!edit?`<button class="quiet" data-write="${g[0]}">${own?'编辑'+g[1]:'填写'+g[1]}</button>`:''}</div>
     ${edit?guideForm(g):own?`<p class="words">${guideBody(own)}</p>`:''}<div class="goods ${lots.length>1?'many':''}">${lots.map(g=>lot(t,g)).join('')}</div></li>`
   }
-  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3>${o.body?`<p class="words">${esc(o.body)}</p>`:''}<p>${o.mark?`${markLink(o.mark,o.id)} · `:''}${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'':'领取',o.text)}${admin()?`<span class="acts"><button class="quiet" data-redo="${o.id}">编辑</button><button class="quiet" data-drop="${o.id}">撤下</button></span>`:''}</li>`
+  const order=(o,n)=>`<li class="task posted"><b class="no">${n}</b><div><h3>${esc(o.text)}</h3>${o.body?`<p class="words">${esc(o.body)}</p>`:''}<p>${o.marks.length?`${markLinks(o.marks,o.id)} · `:''}${esc(o.author)} 发布</p></div>${claim('order:'+o.id,claimsOf('order:'+o.id).length?'':'领取',o.text)}${admin()?`<span class="acts"><button class="quiet" data-redo="${o.id}">编辑</button><button class="quiet" data-drop="${o.id}">撤下</button></span>`:''}</li>`
   let n=0
   const list=tasks().filter(b=>b.orders.length||b.list.length).map(b=>`<section class="band b${b.level}"><h2>${bands[b.level]}<small>${b.level===3?'三级和普通':prios[b.level]+'优先'}</small></h2>
     <ol>${b.orders.map(o=>order(o,++n)).join('')}${b.list.map(t=>task(t,++n)).join('')}</ol></section>`).join('')
@@ -662,15 +666,22 @@ function click(e){
   if('tour' in d)return tour()
   if('mini' in d)return openMini(claimName,()=>{if(state.page==='tasks'&&!dialog.open&&!writing())render()})
   if(d.mark){
-    const key=d.mark.split(':')[1], name=key&&Object.values(guideOf).find(g=>g[0]===key)[1]
-    const o=d.mark==='draft'?view.draft:key?guides[key]:orders.find(o=>o.id===+d.mark)
-    return showMark(o.mark,name||(view.writing&&d.mark==='draft'&&view.writing!=='order'?'地图标记':o.text)).catch(e=>notify(e.message))
+    const [target,n]=d.mark.split('@'), key=target.split(':')[1], name=key&&Object.values(guideOf).find(g=>g[0]===key)[1]
+    const o=target==='draft'?view.draft:key?guides[key]:orders.find(o=>o.id===+target), mark=o?.marks[+n]
+    if(!mark)return
+    const title=name||(view.writing&&target==='draft'&&view.writing!=='order'?'地图标记':o.text)
+    return showMark(mark,mark.label?`${title} · ${mark.label}`:title).catch(e=>notify(e.message))
   }
-  if('pin' in d)return pickMark(view.draft.mark,hub().w?.region).then(mark=>{
-    if(mark===undefined||!view.draft)return
-    view.draft.mark=mark
-    render()
-  }).catch(e=>notify(e.message))
+  if('pin' in d){
+    const marks=view.draft.marks, at=d.pin===''?-1:+d.pin, old=marks[at]
+    return pickMark(old,hub().w?.region).then(mark=>{
+      if(mark===undefined||view.draft?.marks!==marks)return
+      if(at<0){if(mark)marks.push(mark)}
+      else if(mark)marks[at]=mark
+      else marks.splice(at,1)
+      render()
+    }).catch(e=>notify(e.message))
+  }
   if('fold' in d){localStorage.setItem('guide-folded',folded()?'0':'1');return render()}
   if(d.spot){
     const w=warehouses.find(x=>x.id===d.spot)
@@ -695,9 +706,9 @@ function click(e){
   else if('cat' in d){view.cat=d.cat;view.open='';if(isPacked(d.cat)){view.gap=false;view.state=''}}
   else if(d.open)view.open=view.open===d.open?'':d.open
   else if(d.tpl){view.layer=d.tpl;view.open=d.keep||''}
-  else if('write' in d){view.writing=d.write;if(d.write)view.draft=d.write==='order'?{text:'',body:'',level:1,mark:null}:{text:'',mark:null,version:0,...guides[d.write]}}
-  else if(d.redo){view.writing='order';view.draft={...orders.find(o=>o.id===+d.redo)};scrollTo(0,0)}
-  else if('unpin' in d)view.draft.mark=null
+  else if('write' in d){view.writing=d.write;if(d.write)view.draft=d.write==='order'?{text:'',body:'',level:1,marks:[]}:{text:'',version:0,...guides[d.write],marks:[...guides[d.write]?.marks||[]]}}
+  else if(d.redo){view.writing='order';const o=orders.find(o=>o.id===+d.redo);view.draft={...o,marks:[...o.marks]};scrollTo(0,0)}
+  else if(d.unpin)view.draft.marks.splice(+d.unpin,1)
   else if(d.level)view.draft.level=+d.level
   else if(d.revert){
     const {map}=view.drafts.get(view.layer)
@@ -873,8 +884,8 @@ page.addEventListener('change',e=>{
   render()
 })
 function sendOrder(){
-  const {id,version,text,body,level,mark}=view.draft
-  return id?api('/tasks/'+id,'PUT',{text,body,level,mark,version}):api('/tasks','POST',{text,body,level,mark})
+  const {id,version,text,body,level,marks}=view.draft
+  return id?api('/tasks/'+id,'PUT',{text,body,level,marks,version}):api('/tasks','POST',{text,body,level,marks})
 }
 page.addEventListener('submit',e=>{
   const d=e.target.dataset
@@ -884,7 +895,7 @@ page.addEventListener('submit',e=>{
   if('order' in d&&!text)return
   const button=e.target.querySelector('.solid')
   button.disabled=true
-  const send='guide' in d?api('/guides/'+d.guide,'PUT',{text,mark:view.draft.mark,version:view.draft.version}):sendOrder()
+  const send='guide' in d?api('/guides/'+d.guide,'PUT',{text,marks:view.draft.marks,version:view.draft.version}):sendOrder()
   send.then(async()=>{view.writing='';await load();render()}).catch(err=>{button.disabled=false;notify(err.message)})
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)closeItem()})

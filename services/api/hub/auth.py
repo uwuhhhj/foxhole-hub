@@ -250,7 +250,9 @@ def register(body: Registration):
                    VALUES(%s,%s,%s,%s,'guest')""",
                 (body.username.lower(), hashed, name, body.qq),
             )
-            return db.execute(PROFILE + "WHERE a.username=%s", (body.username.lower(),)).fetchone()
+            return db.execute(
+                PROFILE + "WHERE a.username=%s AND a.deleted_at IS NULL", (body.username.lower(),)
+            ).fetchone()
     except UniqueViolation:
         raise HTTPException(409, "username_taken") from None
 
@@ -260,7 +262,7 @@ def login(body: Credentials, response: Response):
     with connect() as db:
         row = db.execute(
             """SELECT *,locked_until>now() AS locked FROM accounts
-   WHERE username=%s FOR UPDATE""",
+   WHERE username=%s AND deleted_at IS NULL FOR UPDATE""",
             (body.username.lower(),),
         ).fetchone()
         if row and not row["locked"]:
@@ -376,7 +378,7 @@ def lock_accounts(db, user, username, password):
     # 按相同顺序锁定操作人和目标，避免并发互相降权。
     rows = db.execute(
         """SELECT id,username,game_name,role,member_id,pwd_hash,disabled_at,deleted_at FROM accounts
-           WHERE id=%s OR username=%s ORDER BY id FOR UPDATE""",
+           WHERE id=%s OR (username=%s AND deleted_at IS NULL) ORDER BY id FOR UPDATE""",
         (user["id"], username),
     ).fetchall()
     actor = next(r for r in rows if r["id"] == user["id"])
@@ -428,7 +430,7 @@ class AccountDelete(BaseModel):
 @router.delete("/accounts/{username}", status_code=204, dependencies=[Depends(throttle)])
 def delete_account(username: str, body: AccountDelete, user: User):
     """删除已停用的账号：从账号管理中移除，不能再恢复或登录。操作记录、任务等仍按原游戏名显示，
-    用户名和成员编号不再分配给别人。管理范围同停用，不能删除自己。"""
+    成员编号不再分配给别人，用户名释放后可重新注册。管理范围同停用，不能删除自己。"""
     admin(user)
     with connect() as db:
         _, target = lock_accounts(db, user, username, body.current_password)
@@ -506,7 +508,8 @@ def edit_profile(username: str, body: ProfileEdit, user: User):
     fields = body.model_fields_set - {"game_name"}
     with connect() as db:
         target = db.execute(
-            "SELECT id,member_id FROM accounts WHERE username=%s FOR UPDATE", (username,)
+            "SELECT id,member_id FROM accounts WHERE username=%s AND deleted_at IS NULL FOR UPDATE",
+            (username,),
         ).fetchone()
         if not target:
             raise HTTPException(404, "account_missing")

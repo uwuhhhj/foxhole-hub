@@ -3802,7 +3802,7 @@
     },
     "/api/v1/auth/accounts/{username}": {
       "delete": {
-        "description": "删除已停用的账号：从账号管理中移除，不能再恢复或登录。操作记录、任务等仍按原游戏名显示，\n用户名和成员编号不再分配给别人。管理范围同停用，不能删除自己。",
+        "description": "删除已停用的账号：从账号管理中移除，不能再恢复或登录。操作记录、任务等仍按原游戏名显示，\n成员编号不再分配给别人，用户名释放后可重新注册。管理范围同停用，不能删除自己。",
         "operationId": "delete_account_api_v1_auth_accounts__username__delete",
         "parameters": [
           {

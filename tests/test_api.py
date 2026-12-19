@@ -1486,6 +1486,16 @@ def test_qq_masked_and_delete_disabled(admin):
     assert row() is None
     assert admin.request("DELETE", url, json=password).status_code == 404
     assert admin.put(url + "/status", json={**status, "disabled": False}).status_code == 404
-    assert g.post(A + "/login", json=guest).status_code == 403
+    assert g.post(A + "/login", json=guest).status_code == 401
     assert "visitor" not in {a["username"] for a in admin.get(I + "/export").json()["accounts"]}
+    # 删除后释放用户名：可重新注册为新的访客，旧账号的编号不随之转移。
+    again = {"username": "Visitor", "password": "another-password", "game_name": "Visitor2"}
+    reborn = admin.post(A + "/register", json=again)
+    assert reborn.status_code == 201 and reborn.json()["role"] == "guest"
+    assert reborn.json()["member_id"] is None
+    assert admin.post(A + "/register", json=again).json()["detail"] == "username_taken"
+    assert g.post(A + "/login", json=guest).status_code == 401
+    fresh = {"username": "visitor", "password": "another-password"}
+    assert g.post(A + "/login", json=fresh).json()["profile"]["game_name"] == "Visitor2"
+    assert row()["game_name"] == "Visitor2"
     assert admin.get(A + "/account-events").json()[0]["action"] == "delete"

@@ -55,7 +55,7 @@ export function batchImport(navigate,text=''){
           const saved=item.warehouse_id
             ?await api(warehouse(item.warehouse_id)+(item.status==='paused'?'/resync':'/snapshot'),item.status==='paused'?'POST':'PUT',{...body,version:item.version})
             :await api(path,'POST',{...body,region:h.region,town:h.town,structure:h.structure,name:h.name,
-              access:item.access,tier:values['tier-'+i]||'临时'})
+              access:item.access,tier:values['tier-'+i]||'其他'})
           ok++
           box.checked=false
           box.disabled=true

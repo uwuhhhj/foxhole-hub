@@ -1,9 +1,11 @@
-import {api, dialog, modal, notify, foot, esc, options, tiers, types, warehouse, admin} from './ui.js'
+import {api, dialog, modal, notify, foot, esc, options, types, warehouse, admin} from './ui.js'
 
-const tierList=`<datalist id="tier-list">${tiers.map(t=>`<option value="${t}">`).join('')}</datalist>`
-export const tierField=(value='临时')=>`<label>地点标签
-  <input name="tier" list="tier-list" required maxlength="20" value="${esc(value)}"
-    placeholder="后勤、中转、前线、临时或自定义">${tierList}</label>`
+/** 地点标签四选一，决定仓库归哪一类：前线、中转、后勤计入总库存，其他只供明细查询。旧的「临时」等标签都按其他处理。 */
+export const TIERS=['后勤','中转','前线','其他']
+export const tierField=(value='其他')=>{
+  const now=TIERS.includes(value)?value:'其他'
+  return `<label>地点标签<select name="tier" required>${TIERS.map(t=>`<option value="${t}" ${t===now?'selected':''}>${t}</option>`).join('')}</select></label>`
+}
 
 export function editLocation(loc,done){
   modal('编辑地点',`<form><div class="grid">

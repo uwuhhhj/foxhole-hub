@@ -7,6 +7,7 @@ AstrBot 官方 Docker 镜像自带 Pillow 和 fonts-noto-cjk。找不到中文�
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -58,12 +59,46 @@ def _face(path: str) -> int:
     return 0
 
 
-def find_fonts(custom: str = "") -> tuple[tuple[str, int], tuple[str, int]] | None:
-    """返回 (常规, 粗体) 的 (路径, ttc 序号)。粗体缺失时用常规字体。"""
-    regular = next((p for p in [custom, *REGULAR] if p and Path(p).is_file()), None)
+# 列表里没有时，在这些目录里按文件名找中文字体。
+FONT_DIRS = ["data/fonts", "data", "/usr/share/fonts", "/usr/local/share/fonts", "~/.fonts",
+             "~/.local/share/fonts", "C:/Windows/Fonts", "/System/Library/Fonts", "/Library/Fonts"]  # fmt: skip
+CJK = re.compile(
+    r"notosanscjk|notosanssc|notosans-?sc|sourcehansans|wqy|droidsansfallback|msyh|simhei|pingfang",
+    re.IGNORECASE,
+)
+
+
+def _scan() -> list[Path]:
+    found = []
+    for root in FONT_DIRS:
+        base = Path(root).expanduser()
+        if not base.is_dir():
+            continue
+        try:
+            found += [
+                p
+                for p in base.rglob("*")
+                if p.suffix.lower() in (".ttf", ".ttc", ".otf") and CJK.search(p.name)
+            ]
+        except OSError:
+            continue
+    return sorted(
+        found, key=lambda p: (not re.search("regular", p.name, re.IGNORECASE), len(p.name))
+    )
+
+
+def find_fonts(custom: str = "", extra: str = "") -> tuple[tuple[str, int], tuple[str, int]] | None:
+    """返回 (常规, 粗体) 的 (路径, ttc 序号)。粗体缺失时用常规字体。extra 为插件下载的字体。"""
+    listed = [p for p in [custom, *REGULAR, extra] if p and Path(p).is_file()]
+    scanned = [] if listed else _scan()
+    regular = str(listed[0]) if listed else str(scanned[0]) if scanned else None
     if not regular:
         return None
-    bold = next((p for p in BOLD if Path(p).is_file()), regular) if not custom else regular
+    bold = regular
+    if not custom and regular in REGULAR:
+        bold = next((p for p in BOLD if Path(p).is_file()), regular)
+    elif scanned:
+        bold = next((str(p) for p in scanned if re.search("bold", p.name, re.IGNORECASE)), regular)
     return (regular, _face(regular)), (bold, _face(bold))
 
 

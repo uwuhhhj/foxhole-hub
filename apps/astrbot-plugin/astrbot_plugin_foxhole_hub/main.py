@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import platform
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import aiohttp
 from astrbot.api import AstrBotConfig, logger
@@ -15,8 +17,12 @@ from .report import Pusher, render
 
 try:
     from .card import find_fonts, render_png
-except ImportError:  # 没有 Pillow 时只发文字。
+except ImportError as e:  # 没有 Pillow 时只发文字。
     find_fonts = render_png = None
+    CARD_ERROR = f"无法加载出图模块：{e}"
+else:
+    CARD_ERROR = ""
+FONT_FILE = Path("data/plugin_data/astrbot_plugin_foxhole_hub/font")
 
 KINDS = {
     "缺货": "make",
@@ -102,13 +108,39 @@ class FoxholeHub(Star):
 
             await asyncio.gather(*(one(p) for p in missing))
 
+    async def fonts(self) -> tuple[tuple | None, str]:
+        """返回字体和找不到时的原因。配置了下载地址时，第一次找不到会下载到插件数据目录。"""
+        if not render_png:
+            return None, CARD_ERROR
+        if not self.config.get("send_image", True):
+            return None, "配置里关闭了「以图片发送」"
+        custom = str(self.config.get("font_path") or "").strip()
+        if custom and not Path(custom).is_file():
+            return None, f"找不到配置的字体文件 {custom}"
+        found = await asyncio.to_thread(find_fonts, custom, str(FONT_FILE))
+        url = str(self.config.get("font_url") or "").strip()
+        if not found and url:
+            try:
+                timeout = aiohttp.ClientTimeout(total=120)
+                async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url) as r:
+                    if r.status != 200:
+                        return None, f"下载字体返回 {r.status}"
+                    body = await r.read()
+                FONT_FILE.parent.mkdir(parents=True, exist_ok=True)
+                FONT_FILE.write_bytes(body)
+                logger.info(f"Foxhole Hub 已下载字体 {len(body)} 字节")
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                return None, f"下载字体失败：{e}"
+            found = await asyncio.to_thread(find_fonts, custom, str(FONT_FILE))
+        return found, "" if found else "找不到中文字体，请填写「中文字体文件」或「字体下载地址」"
+
     async def compose(
         self, data: dict, *, kind="", min_prio=0, title="后勤需求"
     ) -> list[MessageChain]:
         """先发图片（失败时发文字），再单独发一条网页提示，链接被平台拒绝也不影响前一条。"""
-        fonts = None
-        if render_png and self.config.get("send_image", True):
-            fonts = await asyncio.to_thread(find_fonts, str(self.config.get("font_path") or ""))
+        fonts, why = await self.fonts()
+        if why and self.config.get("send_image", True):
+            logger.warning(f"Foxhole Hub 改发文字：{why}")
         first = None
         if fonts:
             limit = max(1, int(self.config.get("image_max_items") or 20))
@@ -116,7 +148,9 @@ class FoxholeHub(Star):
             base = str(self.config.get("hub_url") or "").strip().rstrip("/")
             try:
                 await self.load_icons(base, {r.get("icon") for r in rows})
-                at = datetime.fromisoformat(data["generated_at"]).astimezone(self.zone())
+                # Python 3.10 的 fromisoformat 不认 Z 后缀。
+                at = datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00"))
+                at = at.astimezone(self.zone())
                 png = await asyncio.to_thread(
                     render_png, data, fonts, icons=self.icons, kind=kind, limit=limit,
                     min_prio=min_prio, title=title, stamp=at.strftime("%m-%d %H:%M 更新"),
@@ -153,6 +187,26 @@ class FoxholeHub(Star):
             return
         for chain in await self.compose(data, kind=KINDS.get(kind.strip(), "")):
             yield event.chain_result(chain.chain)
+
+    @filter.command("后勤诊断")
+    async def diagnose(self, event: AstrMessageEvent):
+        """检查出图环境和 Hub 连接。"""
+        fonts, why = await self.fonts()
+        lines = [f"Python {platform.python_version()}"]
+        try:
+            import PIL
+
+            lines.append(f"Pillow {PIL.__version__}")
+        except ImportError:
+            lines.append("Pillow 未安装")
+        lines.append(f"字体：{fonts[0][0]}（粗体 {fonts[1][0]}）" if fonts else f"不能出图：{why}")
+        try:
+            data = await self.fetch()
+            lines.append(f"Hub 正常：缺货 {len(data['make'])} 项，待运 {len(data['ship'])} 项")
+        except HubError as e:
+            lines.append(f"Hub：{e}")
+        lines.append(f"已订阅会话 {len(self.subscribers())} 个，已缓存图标 {len(self.icons)} 个")
+        yield event.plain_result("\n".join(lines))
 
     @filter.command("后勤订阅")
     async def subscribe(self, event: AstrMessageEvent):

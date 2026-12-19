@@ -26,7 +26,13 @@
   "font_path": {
     "type": "string",
     "description": "中文字体文件（可选）",
-    "hint": "留空时自动查找 Noto Sans CJK、微软雅黑等系统字体。",
+    "hint": "留空时自动查找 Noto Sans CJK、文泉驿、思源黑体、微软雅黑等系统字体。可以把字体放到 AstrBot 的 data/fonts/ 目录。",
+    "default": ""
+  },
+  "font_url": {
+    "type": "string",
+    "description": "字体下载地址（可选）",
+    "hint": "本机找不到中文字体时，从这个地址下载一次 .ttf/.otf/.ttc 字体，保存到 data/plugin_data/astrbot_plugin_foxhole_hub/。",
     "default": ""
   },
   "link_text": {

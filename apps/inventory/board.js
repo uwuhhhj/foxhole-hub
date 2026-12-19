@@ -10,8 +10,10 @@ import {capOf} from './validate.js'
 
 const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
-// [名称, 最多几节, 默认挂几节平板]
-const trains={large:['大火车',14,11],small:['小火车',4,4]}
+// [名称, 最多几节, 默认挂几节, 一趟的量词, 一节的叫法, 装上去的说法]。货轮一个货位放一个集装箱，和平板一样算。
+const trains={large:['大火车',14,11,'列','节平板','装车'],ship:['货轮',5,5,'艘','个货位','装船']}
+const T=()=>trains[view.train]||trains.large
+const slotName=()=>T()[4].replace(/^[节个]/,'')
 const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
 // 后勤储备列默认收起，是否展开记在本机。
 let showRear=localStorage.getItem('needs-rear')==='1'
@@ -562,7 +564,7 @@ function moveCar(rid,box,t,at){
   view.plan.routes[rid]=list.filter(l=>l.length)
   view.plan.moved=true
 }
-/* 运输：60 箱一个集装箱，一节平板放一个集装箱或一箱打包的大件，按火车分组。 */
+/* 运输：60 箱一个集装箱，一节平板（货轮是一个货位）放一个集装箱或一箱打包的大件，按火车或货轮分组。 */
 function shipView(){
   if(!items.some(i=>i.frontNeed))return `<div class="tasks">${unset('前线需求')}</div>`
   const {routes,loose}=loading(), boxes=sum(routes,r=>r.boxes.length), bigs=sum(routes,r=>r.boxes.filter(b=>b.big).length), lack=items.filter(i=>i.frontGap>i.ship).sort(byPrio)
@@ -571,7 +573,7 @@ function shipView(){
   const car=(r,box,n)=>{
     const b=r.boxes[box], id=`${r.id}-${box}`, done=view.loaded.has(id), big=b.big
     const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件']]:b.load.map(l=>[l.i,l.n])
-    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已装车，拖动可以换位置或换一列火车。只在你自己的页面有效"><span class="car-head"><b>${n} 号平板</b><span>${done?'已装车':big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
+    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已${T()[5]}，拖动可以换位置或换到另一${T()[3]}。只在你自己的页面有效"><span class="car-head"><b>${n} 号${slotName()}</b><span>${done?'已'+T()[5]:big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
       <span class="fill">${fill.map(([w,i])=>`<i data-w="${w}" data-color="${category(i.cat).color}"></i>`).join('')}</span>
       ${rows.map(([i,amount])=>`<span class="load">${icon(i)}<span>${esc(i.name)}</span>${rank(i.prio)}<b>${amount}</b></span>`).join('')}</div>`
   }
@@ -579,14 +581,14 @@ function shipView(){
   let total=0
   const runs=routes.map(r=>{
     let n=0
-    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} 列</h2><span>${tierName[r.zone]} ${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} 节：${cargo(part.map(k=>r.boxes[k]))}</span></header>
-        <div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>`).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一列</p></section>`
+    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${tierName[r.zone]} ${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(part.map(k=>r.boxes[k]))}</span></header>
+        <div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>`).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一${T()[3]}</p></section>`
   }).join('')
-  const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} 节货</small></button>`).join('')}
-    <label class="cars-input">每列挂 <input type="number" min="1" max="${trains[view.train][1]}" value="${view.cars}" data-cars> 节平板</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
+  const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} ${trains[k][4]}</small></button>`).join('')}
+    <label class="cars-input">每${T()[3]}${view.train==='ship'?'装':'挂'} <input type="number" min="1" max="${T()[1]}" value="${view.cars}" data-cars> ${T()[4]}</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
   const short=lack.map(i=>`<button class="pick" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small class="low">差 ${num(i.frontGap-i.ship)}</small></button>`).join('')
-  const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进火车，要单独运</span></header><div class="loose">${loose.map(({i,n,zone})=>`<button data-item="${esc(i.id)}">${thing(i,tierName[zone])}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
-  return frame([['train','火车',`${trains[view.train][0]}，挂 ${view.cars} 节`,left],...(short?[['lack','中转和后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,'列火车','ship'],[boxes,'节平板'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,'节已装车','ok']]),(runs+big)||none('前线不缺货'))
+  const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进${T()[0]}，要单独运</span></header><div class="loose">${loose.map(({i,n,zone})=>`<button data-item="${esc(i.id)}">${thing(i,tierName[zone])}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
+  return frame([['train','运输工具',`${T()[0]}，${view.train==='ship'?'装':'挂'} ${view.cars} ${T()[4].slice(0,1)}`,left],...(short?[['lack','中转和后勤不够，要先造',`${lack.length} 种`,short]]:[])],facts([[total,T()[3]+T()[0].replace('大',''),'ship'],[boxes,T()[4]],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,T()[4].slice(0,1)+'已'+T()[5],'ok']]),(runs+big)||none('前线不缺货'))
 }
 
 /** 点开的物品在它那一行下面展开详情，像需求页一样；同一物品在打包分类里另算一处。 */

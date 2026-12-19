@@ -322,12 +322,17 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-rail:hover{color:var(--ink);background:var(--raise)}
 .forge{position:sticky;top:0;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;background:var(--deep);border-left:1px solid var(--line);padding:0 16px 24px}
 .forge-head{position:sticky;top:0;z-index:2;margin:0 -16px;background:var(--deep);border-bottom:1px solid var(--line)}
-.forge-head h2{display:flex;align-items:center;gap:20px;padding:8px 16px;font-size:18px;font-weight:650;background:var(--on)}.forge-head h2>span{display:flex;gap:16px;margin-left:auto}.forge-head h2 .quiet{font-size:14px;font-weight:400}
+/* 两边的标题栏同高同样式，右端是铺满和收起。 */
+.forge-bar{display:flex;align-items:center;gap:20px;height:54px;padding:0 16px 0 20px;font-size:18px;font-weight:650;background:var(--on)}
+.forge-bar>span{display:flex;gap:18px;margin-left:auto}.forge-bar .quiet{font-size:14px;font-weight:400}
+.forge-left{min-width:0}.forge-left>.forge-bar{position:sticky;top:0;z-index:2}
+.forged .strip{flex-wrap:wrap;gap:4px 24px;min-height:0;padding:14px 24px 10px}.forged .strip .push{margin-left:0}.forged .strip .using{white-space:nowrap}
+.forged .lanes{padding-top:6px}
 .forge-where{grid-template-columns:repeat(2,120px);background:var(--deep)}.forge-where button{height:38px;font-size:16px}
 .forge-total{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;min-height:50px;padding:8px 16px;font-size:15px;color:var(--soft)}
 .forge-total span{display:flex;align-items:center;gap:6px}.forge-total b{font-size:18px;font-weight:650;color:var(--ink)}.forge-total .ico{width:28px;height:28px}
 .forge-total .low b{color:var(--low)}.forge-total .quiet{margin-left:auto;font-size:14px}.forge-hint{color:var(--faint)}
-.forge-cards{columns:3 300px;column-gap:10px;margin-top:12px}
+.forge-cards{columns:3 260px;column-gap:10px;margin-top:12px}
 .forge-card{break-inside:avoid;margin:0 0 10px;background:var(--panel);--c:#8a948f}
 .forge-card h3{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;font-size:15px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,white);background:color-mix(in srgb,var(--c) 26%,var(--bg))}
 .forge-card h3 small{margin-left:10px;font-size:13px;font-weight:400;color:var(--low)}.forge-card h3 .quiet{font-size:13px;color:inherit}.forge-card h3 .quiet:hover{color:var(--ink)}
@@ -350,5 +355,4 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-n input{width:64px;height:38px;padding:0 4px;font-size:17px;text-align:center;color:var(--ink);background:var(--raise)}
 .forge .low{color:var(--low)}.forge .ok{color:var(--ok)}
 @media(max-width:1180px){.forge-split{grid-template-columns:minmax(0,1fr)}.forged,.forged.fold-left,.forged.fold-right{grid-template-columns:minmax(0,1fr)}.forge,.forge-rail{position:static;max-height:none;height:auto;writing-mode:horizontal-tb;width:100%;padding:10px 16px}.forge{border-left:0;border-top:1px solid var(--line)}}
-.strip [data-forge-fold]{margin-left:16px;font-size:13px}
-.forged .strip{flex-wrap:wrap;row-gap:6px}.forged .strip .using{white-space:nowrap}
+@media(max-width:1180px){.forge-bar>span>:first-child{display:none}.forge-head{position:static}}

@@ -374,7 +374,7 @@ function forgeSum(c=forgeCalc()){
 function forgePane(){
   const can=items.filter(i=>canMake(i,forge.place)), lines=factoryLines().map(l=>({...l,list:can.filter(i=>lineOfItem(i)===l.tag).sort(forgeRank)})).filter(l=>l.list.length)
   const c=forgeCalc()
-  const head=`<div class="forge-head"><h2>后勤计算器<div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
+  const head=`<div class="forge-head"><h2 class="forge-bar">后勤计算器<div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
     <p class="forge-total">${forgeTotal(c)}</p></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
@@ -398,7 +398,7 @@ function forgeRedraw(id){
 /** 左右各半；收起的一边变成窄条，点它展开。 */
 const forged=main=>{
   const f=forge.fold
-  return `<div class="forged ${f?'fold-'+f:''}">${f==='left'?'<button class="forge-rail" data-forge-fold="" title="展开缺口列表">缺口列表 ›</button>':`<div>${main}</div>`}${f==='right'?'<button class="forge-rail" data-forge-fold="" title="展开后勤计算器">‹ 后勤计算器</button>':forgePane()}</div>`
+  return `<div class="forged ${f?'fold-'+f:''}">${f==='left'?'<button class="forge-rail" data-forge-fold="" title="展开制造缺口">制造缺口 ›</button>':`<div class="forge-left"><h2 class="forge-bar">制造缺口<span><button class="quiet" data-forge-fold="${f==='right'?'':'right'}">${f==='right'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="left">‹ 收起</button></span></h2>${main}</div>`}${f==='right'?'<button class="forge-rail" data-forge-fold="" title="展开后勤计算器">‹ 后勤计算器</button>':forgePane()}</div>`
 }
 
 /* 需求：基础加上勾选的叠加模板。「总览」固定在第一项，只读，看结果和构成；点进某一套才按权限编辑它自己的量。 */
@@ -517,7 +517,7 @@ function makeView(){
   }
   const big=lane('大工厂','每单 9 箱，大件 5 箱'), rest=lane('精炼厂','材料')+lane('普通工厂','大工厂做不了的')+lane('改装','玩家设施，需要先有底车')+lane('其他来源','设施生产或其他获取方式')
   return forged(`<div class="strip">${facts([[make.length,'种要造','low'],[sum(make.filter(i=>!bulky.has(i.cat)),i=>i.make),'箱物资'],[sum(make.filter(i=>bulky.has(i.cat)),i=>i.make),'件大件']])}
-    <span class="push using">需求按「${esc(names())}」计算</span><button class="quiet" data-forge-fold="${forge.fold==='right'?'':'right'}">${forge.fold==='right'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="left">‹ 收起</button></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`)
+    <span class="push using">需求按「${esc(names())}」计算</span></div>${make.length?`<div class="lanes ${big&&rest?'':'one'}">${big}${rest&&`<div>${rest}</div>`}</div>`:none('需求都已满足，没有要造的')}`)
 }
 
 /** 各地点的平板怎样分到每列火车，内容是箱子的原始序号。默认按顺序排，拖动后用自己排的；物资或节数变了就恢复默认。 */

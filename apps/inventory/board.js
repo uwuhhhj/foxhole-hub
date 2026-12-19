@@ -353,13 +353,16 @@ function forgeCalc(){
     for(const m of q.mats){const u=use.get(m.i)||{i:m.i,exact:0};u.exact+=m.exact;use.set(m.i,u);full+=m.full;paid+=m.exact}
     return {p,i,q}
   })
-  const mats=[...use.values()].map(u=>({...u,n:Math.ceil(u.exact/crateSize(u.i.id))}))
+  const order=['Cloth','Wood','Explosive','HeavyExplosive'], rank=id=>(order.indexOf(id)+5)%5
+  const mats=[...use.values()].map(u=>({...u,n:Math.ceil(u.exact/crateSize(u.i.id))})).sort((a,b)=>rank(a.i.id)-rank(b.i.id))
   return {rows,mats,orders,save:full>paid?Math.round((1-paid/full)*100):0}
 }
 /** 顶部一行总计，滚到哪里都看得见。 */
 function forgeTotal(c=forgeCalc()){
   if(!forge.plan.length)return '<span class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</span>'
-  return `<span><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列</span>${c.mats.map(m=>`<span class="${m.n>m.i.total?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个，现有 ${num(m.i.total)} 箱">${icon(m.i)}<b>${num(m.n)}</b> 箱</span>`).join('')}${c.save?`<span class="ok">省 ${c.save}%</span>`:''}<button class="quiet" data-forge-clear>清空</button>`
+  const chip=m=>{const gap=Math.max(0,m.n-m.i.total)
+    return `<span class="forge-chip ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个，现有 ${num(m.i.total)} 箱">${icon(m.i)}<span><b>${num(m.n)}</b> 箱<small>${esc(m.i.name)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
+  return `${c.mats.map(chip).join('')}<span class="forge-count"><b>${forge.plan.length}</b> 种 · <b>${c.orders}</b> 个队列${c.save?`<small class="ok">比原价省 ${c.save}%</small>`:''}</span><button class="quiet" data-forge-clear>清空</button>`
 }
 function forgeSum(c=forgeCalc()){
   if(!c.rows.length)return ''

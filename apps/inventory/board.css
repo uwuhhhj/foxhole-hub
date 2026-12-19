@@ -320,7 +320,7 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forged:not(.fold-right) .lanes{grid-template-columns:minmax(0,1fr)}.forged:not(.fold-right) .lanes>.lane{columns:1}
 .forge-rail{position:sticky;top:0;align-self:start;height:calc(100vh - 56px);width:40px;padding:16px 0;writing-mode:vertical-rl;letter-spacing:4px;font-size:14px;color:var(--soft);background:var(--deep);border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:start}
 .forge-rail:hover{color:var(--ink);background:var(--raise)}
-.forge{position:sticky;top:0;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;background:var(--deep);border-left:1px solid var(--line);padding:0 16px 24px}
+.forge{position:sticky;top:0;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;scrollbar-gutter:stable;background:var(--deep);border-left:1px solid var(--line);padding:0 16px 24px}
 .forge-head{position:sticky;top:0;z-index:2;margin:0 -16px;background:var(--deep);border-bottom:1px solid var(--line)}
 /* 两边的标题栏同高同样式，右端是铺满和收起。 */
 .forge-bar{display:flex;align-items:center;gap:20px;height:54px;padding:0 16px 0 20px;font-size:18px;font-weight:650;background:var(--on)}
@@ -329,14 +329,16 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forged .strip{flex-wrap:wrap;gap:4px 24px;min-height:0;padding:14px 24px 10px}.forged .strip .push{margin-left:0}.forged .strip .using{white-space:nowrap}
 .forged .lanes{padding-top:6px}
 .forge-where{grid-template-columns:repeat(2,120px);background:var(--deep)}.forge-where button{height:38px;font-size:16px}
-.forge-total{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;min-height:50px;padding:8px 16px;font-size:15px;color:var(--soft)}
-.forge-total span{display:flex;align-items:center;gap:6px}.forge-total b{font-size:18px;font-weight:650;color:var(--ink)}.forge-total .ico{width:28px;height:28px}
-.forge-total .low b{color:var(--low)}.forge-total .quiet{margin-left:auto;font-size:14px}.forge-hint{color:var(--faint)}
+.forge-total{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:86px;padding:10px 16px;font-size:15px;color:var(--soft)}
+.forge-chip{display:flex;align-items:center;gap:10px;min-width:150px;padding:6px 14px 6px 8px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--edge)}.forge-chip .ico{width:42px;height:42px}.forge-chip b{font-size:26px;font-weight:700;line-height:1.1;color:var(--ink)}.forge-chip small{display:block;font-size:13px;color:var(--soft)}
+.forge-chip.low{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--low) 60%,transparent);background:color-mix(in srgb,var(--low) 8%,var(--panel))}.forge-chip.low b,.forge-chip.low small{color:var(--low)}
+.forge-count{margin-left:12px;font-size:15px}.forge-count b{font-size:18px;font-weight:650;color:var(--ink)}.forge-count small{margin-left:12px;font-size:14px}
+.forge-total .quiet{margin-left:auto;font-size:14px}.forge-hint{color:var(--faint)}
 .forge-cards{columns:3 260px;column-gap:10px;margin-top:12px}
 .forge-card{break-inside:avoid;margin:0 0 10px;background:var(--panel);--c:#8a948f}
 .forge-card h3{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;font-size:15px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,white);background:color-mix(in srgb,var(--c) 26%,var(--bg))}
 .forge-card h3 small{margin-left:10px;font-size:13px;font-weight:400;color:var(--low)}.forge-card h3 .quiet{font-size:13px;color:inherit}.forge-card h3 .quiet:hover{color:var(--ink)}
-.forge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:3px;padding:4px}
+.forge-grid{display:grid;grid-template-columns:repeat(auto-fill,62px);gap:3px;padding:4px}
 .forge-tile{position:relative;display:grid;place-items:center;aspect-ratio:1;background:var(--bg);user-select:none}
 .forge-tile .ico{width:46px;height:46px;opacity:.5}
 .forge-tile.short .ico,.forge-tile.in .ico,.forge-tile:hover .ico{opacity:1}

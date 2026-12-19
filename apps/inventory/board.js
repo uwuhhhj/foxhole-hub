@@ -397,10 +397,11 @@ function facilityMat(m){
   const have=m.i?`现有 ${num(m.i.total)} ${unitOf(m.i)}`:'原料'
   return `<span class="mat ${short?'low':''}">${m.i?icon(m.i):'<span class="ico"></span>'}<b>${num(m.n)}</b><span>${esc(m.name)}<small>${m.base?'底车 · ':''}${short?`缺 ${num(m.n-m.i.total)}`:have}</small></span></span>`
 }
+/** 顶部只列改装和建造要用的材料，底车放在下方原料合计里。 */
 function facilityTotal(c){
   if(!forge.fplan.length)return '<p class="forge-hint">点图标加一次生产 · Shift+点击按缺口补齐 · 右键减一次。改装车要先备好底车</p>'
   return `<div class="load-head"><p><b class="big">${num(c.runs)}</b> 次生产<span>· ${forge.fplan.length} 种 · 单台合计 ${clock(c.secs)}${c.power?` · 最高 ${c.power} MW`:''}</span></p><p class="load-meta"><button class="quiet" data-forge-clear>清空</button></p></div>
-    <div class="load-legend facility">${c.mats.map(facilityMat).join('')}</div>`
+    <div class="load-legend facility">${c.mats.filter(m=>!m.base).map(facilityMat).join('')||'<small class="load-key">不需要额外材料</small>'}</div>`
 }
 function facilitySum(c){
   if(!c.rows.length)return ''

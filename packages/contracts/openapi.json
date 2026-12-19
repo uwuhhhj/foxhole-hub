@@ -2,7 +2,13 @@
   "components": {
     "schemas": {
       "AccessChange": {
+        "description": "普通成员必须关联成员：member_id 为空时须 create_member 为真，按递增编号新建，名称取游戏名。\n改为访客时解除关联。",
         "properties": {
+          "create_member": {
+            "default": false,
+            "title": "Create Member",
+            "type": "boolean"
+          },
           "current_password": {
             "format": "password",
             "maxLength": 72,
@@ -35,6 +41,7 @@
           },
           "previous_role": {
             "enum": [
+              "guest",
               "member",
               "admin",
               "super_admin"
@@ -44,6 +51,7 @@
           },
           "role": {
             "enum": [
+              "guest",
               "member",
               "admin",
               "super_admin"
@@ -85,6 +93,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "guest",
                   "member",
                   "admin",
                   "super_admin"
@@ -105,6 +114,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "guest",
                   "member",
                   "admin",
                   "super_admin"
@@ -163,8 +173,31 @@
             ],
             "title": "Member Id"
           },
+          "member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Name"
+          },
+          "qq": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qq"
+          },
           "role": {
             "enum": [
+              "guest",
               "member",
               "admin",
               "super_admin"
@@ -182,6 +215,8 @@
           "role",
           "game_name",
           "member_id",
+          "member_name",
+          "qq",
           "last_login",
           "disabled"
         ],
@@ -2106,21 +2141,6 @@
         "title": "Member",
         "type": "object"
       },
-      "NameChange": {
-        "properties": {
-          "game_name": {
-            "maxLength": 20,
-            "minLength": 2,
-            "title": "Game Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "game_name"
-        ],
-        "title": "NameChange",
-        "type": "object"
-      },
       "Need": {
         "additionalProperties": false,
         "properties": {
@@ -2567,6 +2587,7 @@
         "type": "object"
       },
       "Profile": {
+        "description": "访客（guest）未关联成员，只能管理本人账号；member_name 为所关联成员的名称。",
         "properties": {
           "game_name": {
             "title": "Game Name",
@@ -2583,8 +2604,31 @@
             ],
             "title": "Member Id"
           },
+          "member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Name"
+          },
+          "qq": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qq"
+          },
           "role": {
             "enum": [
+              "guest",
               "member",
               "admin",
               "super_admin"
@@ -2601,9 +2645,92 @@
           "username",
           "role",
           "game_name",
-          "member_id"
+          "member_id",
+          "member_name",
+          "qq"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "ProfileChange": {
+        "description": "只提交要改的字段。qq 为 null 时清除；member_name 只能在已关联成员时修改。",
+        "properties": {
+          "game_name": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Name"
+          },
+          "member_name": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Name"
+          },
+          "qq": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{4,11}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qq"
+          }
+        },
+        "title": "ProfileChange",
+        "type": "object"
+      },
+      "ProfileEdit": {
+        "description": "超级管理员修改他人的 QQ 和关联成员名称，游戏名称由本人修改。",
+        "properties": {
+          "game_name": {
+            "title": "Game Name",
+            "type": "null"
+          },
+          "member_name": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Name"
+          },
+          "qq": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{4,11}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qq"
+          }
+        },
+        "title": "ProfileEdit",
         "type": "object"
       },
       "Registration": {
@@ -2621,6 +2748,18 @@
             "title": "Password",
             "type": "string",
             "writeOnly": true
+          },
+          "qq": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{4,11}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qq"
           },
           "username": {
             "pattern": "^[A-Za-z0-9_]{3,20}$",
@@ -3806,6 +3945,63 @@
         ]
       }
     },
+    "/api/v1/auth/accounts/{username}/profile": {
+      "put": {
+        "operationId": "edit_profile_api_v1_auth_accounts__username__profile_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Profile",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/accounts/{username}/status": {
       "put": {
         "description": "停用或启用账号。停用立即撤销其会话和同步设备；不能停用自己。",
@@ -3919,6 +4115,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
+        "description": "访客和设备令牌也可读取，用于恢复身份和显示等待审核。",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -3943,13 +4140,13 @@
         ]
       },
       "patch": {
-        "description": "修改自己的游戏名称。成员绑定不变，管理员核实后另行调整。",
-        "operationId": "rename_api_v1_auth_me_patch",
+        "description": "修改自己的游戏名称、QQ 和所关联成员的名称。成员编号和关联不变。",
+        "operationId": "update_me_api_v1_auth_me_patch",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NameChange"
+                "$ref": "#/components/schemas/ProfileChange"
               }
             }
           },
@@ -3982,7 +4179,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Rename",
+        "summary": "Update Me",
         "tags": [
           "auth"
         ]
@@ -4029,6 +4226,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
+        "description": "新账号是访客，管理员核实后改为成员。",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
           "content": {

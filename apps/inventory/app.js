@@ -1,5 +1,5 @@
 import {$, page, state, api, admin, superAdmin, dialog, modal, notify, signedOut, title, foot,
-  mayLeave, passwordField, esc, options, roles, roleName, isAdminRole, time, empty} from './ui.js'
+  mayLeave, passwordField, esc, options, roles, roleName, isAdminRole, time, empty, guest, memberLabel, QQ_PATTERN} from './ui.js'
 import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
 import {miniOpen} from './mini.js'
@@ -17,8 +17,8 @@ let registering=false
 const form=$('#login'), fields=form.elements
 function toggle(register) {
   registering=register
-  $('#game').hidden=!register
-  fields.game_name.disabled=!register
+  $('#game').hidden=$('#qq-field').hidden=!register
+  fields.game_name.disabled=fields.qq.disabled=!register
   fields.game_name.required=register
   fields.username.placeholder=register?'3 至 20 位字母、数字或下划线':'输入用户名'
   fields.password.autocomplete=register?'new-password':'current-password'
@@ -27,7 +27,7 @@ function toggle(register) {
   fields.password.type='password'
   $('#reveal').setAttribute('aria-pressed','false')
   $('#welcome').textContent=register?'注册账号':'登录账号'
-  $('#intro').textContent=register?'注册后以普通成员身份加入':'使用原有账号和密码登录'
+  $('#intro').textContent=register?'注册后为访客，管理员核实身份后改为成员':'使用原有账号和密码登录'
   $('#submit-label').textContent=register?'注册并登录':'登录'
   $('#toggle').textContent=register?'返回登录':'注册账号'
   $('#hint').textContent=register?'已有账号？':'还没有账号？'
@@ -42,12 +42,12 @@ $('#reveal').onclick=event=>{
 }
 form.onsubmit=async event=>{
   event.preventDefault()
-  const {username,password,game_name}=Object.fromEntries(new FormData(form))
+  const {username,password,game_name,qq}=Object.fromEntries(new FormData(form))
   $('#auth-error').textContent=''
   $('.submit').disabled=$('#toggle').disabled=true
   try{
     if(registering){
-      await api('/auth/register','POST',{username,password,game_name})
+      await api('/auth/register','POST',{username,password,game_name,qq:qq||null})
       toggle(false)
     }
     const result=await api('/auth/login','POST',{username,password})
@@ -63,22 +63,40 @@ form.onsubmit=async event=>{
   }
 }
 
+/** 资料表单：游戏名称、QQ 和所关联成员的名称。只提交改过的字段。 */
+function profileFields(u,{gameName=true}={}){
+  return `${gameName?`<label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(u.game_name)}"></label>`:''}
+    <label>QQ 号<input name="qq" inputmode="numeric" pattern="${QQ_PATTERN}" title="5 至 12 位数字" placeholder="选填" value="${esc(u.qq||'')}"></label>
+    ${u.member_id?`<label>成员名称 <small class="muted">编号 ${esc(u.member_id)}</small><input name="member_name" required maxlength="30" value="${esc(u.member_name||'')}"></label>`
+      :'<p class="sub">还没有关联成员编号，管理员审核后会分配。</p>'}`
+}
+function profileChanges(u,values){
+  const body={}
+  if('game_name' in values&&values.game_name.trim()!==u.game_name)body.game_name=values.game_name.trim()
+  if((values.qq||null)!==(u.qq||null))body.qq=values.qq||null
+  if('member_name' in values&&values.member_name.trim()!==(u.member_name||''))body.member_name=values.member_name.trim()
+  return body
+}
+const showProfile=user=>$('#profile').textContent=user.game_name+' · '+roleName(user.role)
+
 function profile() {
   if(!mayLeave())return
   const me=state.user
-  modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(me.member_id||'未绑定')}</div>
-    <div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>
-    <div class="footer"><button id="rename">修改游戏名</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
-  dialog.querySelector('.menu').onclick=e=>{
+  modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>关联成员　${esc(memberLabel(me))}<br>QQ 号　　${esc(me.qq||'未填写')}</div>
+    ${guest()?'<p class="sub">账号等待管理员审核。审核通过后可以使用站内功能。</p>':`<div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>`}
+    <div class="footer"><button id="rename">修改资料</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
+  dialog.querySelector('.menu')?.addEventListener('click',e=>{
     const to=e.target.dataset.to
     if(to){dialog.close();navigate(to)}
-  }
-  $('#rename').onclick=()=>modal('修改游戏名',`<form><label>游戏名称<input name="game_name" required minlength="2" maxlength="20" value="${esc(me.game_name)}"></label>
-    <p class="sub">名称会显示在操作记录和在线成员中。成员绑定不变。</p>${foot('保存')}</form>`,async({game_name})=>{
-      state.user=await api('/auth/me','PATCH',{game_name})
-      $('#profile').textContent=state.user.game_name+' · '+roleName(state.user.role)
+  })
+  $('#rename').onclick=()=>modal('修改资料',`<form>${profileFields(me)}
+    <p class="sub">游戏名称显示在操作记录和在线成员中；成员名称显示在账号管理中，编号不变。</p>${foot('保存')}</form>`,async values=>{
+      const body=profileChanges(me,values)
+      if(Object.keys(body).length)state.user=await api('/auth/me','PATCH',body)
+      showProfile(state.user)
+      if(guest())renderWaiting()
       dialog.close()
-      notify('游戏名已更新。')
+      notify(Object.keys(body).length?'资料已更新。':'没有改动。')
     })
   $('#logout').onclick=async()=>{
     try{await api('/auth/logout','POST')}catch(e){notify(e.message)}finally{signedOut()}
@@ -107,25 +125,26 @@ const reread=fn=>async values=>{
 async function accounts(show) {
   const data=await api('/auth/accounts')
   const me=state.user.username, sup=superAdmin()
-  const linked=new Map(data.members.map(m=>[m.id,m.name]))
   // 管理员看不到其他管理员的账号行，成员名册不代表其余成员都未关联，由服务器判断占用。
   const assigned=new Set(data.accounts.map(a=>a.member_id))
-  if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人及普通成员'} · ${data.accounts.length} 个账号`)+
-    `${sup?'':'<p class="info">管理员可以关联、停用和恢复普通成员账号。改变角色请联系超级管理员。</p>'}
-    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称或编号"></div><div class="panel" id="people"></div>`))return
-  // 本人：管理员只读，超级管理员只能改自己的成员关联。他人：超级管理员全部可管，管理员只管普通成员。
-  const can=a=>a.username===me?{link:sup,status:false,role:false}:sup?{link:true,status:true,role:true}
-    :a.role==='member'?{link:true,status:true,role:false}:{link:false,status:false,role:false}
+  const waiting=data.accounts.filter(a=>a.role==='guest').length
+  if(!show(title('DIRECTORY','账号管理',`${sup?'全部账号':'本人、访客及普通成员'} · ${data.accounts.length} 个账号${waiting?` · ${waiting} 个访客待审核`:''}`)+
+    `<p class="info">新注册的账号是访客，看不到站内数据。核实身份后点「审核」改为成员，同时关联已有编号或新建编号。${sup?'':'改为管理员请联系超级管理员。'}</p>
+    <div class="tools"><input type="search" id="filter" aria-label="搜索账号" placeholder="搜索用户名、游戏名称、成员或 QQ"></div><div class="panel" id="people"></div>`))return
+  // 本人：管理员只读，超级管理员可改自己的成员关联和资料。他人：超级管理员全部可管，管理员只管访客和普通成员。
+  const managed=a=>a.role==='guest'||a.role==='member'
+  const can=a=>a.username===me?{link:sup,status:false,role:false,profile:sup}:sup?{link:true,status:true,role:true,profile:true}
+    :managed(a)?{link:true,status:true,role:true,profile:false}:{link:false,status:false,role:false,profile:false}
   const render=()=>{
     const term=$('#filter').value.toLowerCase()
     $('#people').innerHTML=data.accounts.map((a,i)=>{
-      if(![a.username,a.game_name,a.member_id].join(' ').toLowerCase().includes(term))return ''
+      if(![a.username,a.game_name,a.member_id,a.member_name,a.qq].join(' ').toLowerCase().includes(term))return ''
       const c=can(a)
       return `<div class="row"><div><b>${esc(a.username)}</b>　${esc(a.game_name)}${a.username===me?' <small class="muted">本人</small>':''}
-        <p class="muted">${roleName(a.role)} · ${a.member_id ? esc((linked.get(a.member_id)||'未知成员')+' / '+a.member_id) : '未关联成员'}
+        <p class="muted">${a.role==='guest'?'<b class="down">访客 · 待审核</b>':roleName(a.role)} · ${esc(memberLabel(a))}${a.qq?` · QQ ${esc(a.qq)}`:''}
           · 最近登录 ${a.last_login?time(a.last_login):'从未'}${a.disabled?' · <b class="down">已停用</b>':''}</p></div>
-        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.link?`<button data-id="${i}">${c.role?'管理':'成员关联'}</button>`:''}
-        ${!c.status&&!c.link?'<small class="muted">只读</small>':''}</div></div>`
+        <div class="group">${c.status?`<button data-status="${i}">${a.disabled?'恢复':'停用'}</button>`:''}${c.profile?`<button data-profile="${i}">资料</button>`:''}${c.link?`<button data-id="${i}"${a.role==='guest'?' class="primary"':''}>${a.role==='guest'?'审核':c.role?'管理':'成员关联'}</button>`:''}
+        ${!c.status&&!c.link&&!c.profile?'<small class="muted">只读</small>':''}</div></div>`
     }).join('') || empty('未找到账号')
   }
   $('#filter').oninput=render
@@ -139,29 +158,58 @@ async function accounts(show) {
         navigate('accounts')
         notify(s.disabled?'账号已恢复。':'账号已停用。')
       }))
+    const p=data.accounts[event.target.dataset.profile]
+    if(p&&can(p).profile)return modal('修改资料 · '+p.username,`<form>${profileFields(p,{gameName:false})}
+      <p class="sub">游戏名称由本人修改。</p>${foot('保存')}</form>`,reread(async values=>{
+        const body=profileChanges(p,values)
+        if(Object.keys(body).length)await api('/auth/accounts/'+encodeURIComponent(p.username)+'/profile','PUT',body)
+        dialog.close()
+        if(p.username===me)state.user=await api('/auth/me')
+        navigate('accounts')
+        notify(Object.keys(body).length?'资料已更新。':'没有改动。')
+      }))
     const a=data.accounts[event.target.dataset.id]
     if(!a||!can(a).link)return
     const c=can(a)
-    const choices=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
-    modal((c.role?'管理账号 · ':'成员关联 · ')+a.username,`<form>
-      ${c.role?`<label>角色<select name="role">${options(Object.entries(roles),a.role)}</select></label>`:`<p class="sub">角色：${roleName(a.role)}</p>`}
-      <label>关联游戏成员<select name="member_id">${options([['','不关联'],...choices],a.member_id||'')}</select></label>
-      <p class="sub">请先核实身份。${c.role?'改变角色会让该账号的登录和同步设备授权立即失效。':''}</p>
+    // 管理员只能在访客和普通成员之间调整；超级管理员可设任意角色，但不能改自己的角色。
+    const choices=Object.entries(roles).filter(([key])=>sup||key==='guest'||key==='member')
+    const free=data.members.filter(m=>m.id===a.member_id||!assigned.has(m.id)).map(m=>[m.id,m.name+' / '+m.id])
+    const start=a.role==='guest'?'member':a.role
+    modal((a.role==='guest'?'审核访客 · ':c.role?'管理账号 · ':'成员关联 · ')+a.username,`<form>
+      ${c.role?`<label>角色<select name="role">${options(choices,start)}</select></label>`:`<p class="sub">角色：${roleName(a.role)}</p>`}
+      <label id="member-pick">关联成员<select name="member_id">${options([['__new',`新建编号（名称：${a.game_name}）`],['','不关联'],...free],a.member_id||'__new')}</select></label>
+      <p class="sub" id="member-hint"></p>
+      <p class="sub">请先核实身份。${c.role?'降级或改为管理员会让该账号的登录和同步设备授权立即失效；访客改为成员不用重新登录。':''}</p>
       ${passwordField('你本人的登录密码')}${foot('确认变更')}</form>`,reread(async values=>{
         const role=c.role?values.role:a.role
+        const create=role==='member'&&values.member_id==='__new'
+        const member_id=role==='guest'||values.member_id==='__new'?null:values.member_id||null
+        if(role==='member'&&!create&&!member_id)throw Error('普通成员必须关联成员编号。')
         await api('/auth/accounts/'+encodeURIComponent(a.username),'PUT',{
-          role,member_id:values.member_id||null,current_password:values.current_password,
+          role,member_id,create_member:create,current_password:values.current_password,
           previous_role:a.role,previous_member_id:a.member_id
         })
         dialog.close()
         state.user=await api('/auth/me')
         navigate('accounts')
-        notify(role!==a.role?`已改为${roleName(role)}，对方需要重新登录。`:'成员关联已更新。')
+        notify(role!==a.role?`已改为${roleName(role)}。`:'成员关联已更新。')
       }))
+    // 访客不关联成员；普通成员必须关联；管理员可以不关联。
+    const sync=()=>{
+      const role=dialog.querySelector('[name=role]')?.value||a.role
+      $('#member-pick').hidden=role==='guest'
+      const select=dialog.querySelector('[name=member_id]')
+      select.querySelector('option[value=""]').disabled=role==='member'
+      if(role==='member'&&!select.value)select.value='__new'
+      $('#member-hint').textContent=role==='guest'?'改为访客会解除成员关联，编号保留给以后使用。'
+        :select.value==='__new'?'将按本站编号顺序新建一个成员，名称以后可由本人修改。':''
+    }
+    dialog.querySelector('form').addEventListener('change',sync)
+    sync()
   }
 }
 
-const accountLabels={enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备','bot:create':'新建机器人令牌','bot:revoke':'撤销机器人令牌'}
+const accountLabels={profile:'修改资料',enable:'恢复账号',disable:'停用账号',rename:'修改游戏名',password:'修改密码','device:create':'新建同步设备','device:revoke':'撤销同步设备','bot:create':'新建机器人令牌','bot:revoke':'撤销机器人令牌'}
 /** 账号事件的说明。access 前后角色相同是保存关联，不同是改权；旧记录没有角色时不按当前角色倒推。 */
 function accountLabel(e){
   if(!e.action.startsWith('access:'))return accountLabels[e.action]||e.action
@@ -296,15 +344,45 @@ function open(record=true){
   if(known)navigate(name,target,{record})
   else navigate('tasks')
 }
-window.addEventListener('popstate',()=>{if(state.user)open(false)})
+window.addEventListener('popstate',()=>{if(state.user&&!guest())open(false)})
+
+/** 访客只看到等待页和个人账号；约每 30 秒确认一次，审核通过后直接进入。 */
+let waiting=null
+function renderWaiting(){
+  const me=state.user
+  page.className='wrap'
+  page.innerHTML=title('WAITING','等待审核','账号已注册，管理员核实身份后会改为成员。')+
+    `<section class="panel guide"><div class="row"><p>你现在是<b>访客</b>，还看不到任务、库存和需求。请在军团群里联系管理员，告诉他你的用户名 <b>${esc(me.username)}</b>。审核通过后这个页面会自动进入，不用重新登录。</p>
+      <p class="muted">游戏名称 ${esc(me.game_name)} · QQ 号 ${esc(me.qq||'未填写')}。可以在右上角「个人账号」里补充 QQ 号，方便管理员联系你。</p></div></section>`
+}
+async function wait(){
+  clearTimeout(waiting)
+  if(!guest())return
+  if(!document.hidden){
+    try{
+      const user=await api('/auth/me')
+      if(user.role!=='guest')return enter(user)
+      state.user=user
+    }catch{}
+  }
+  waiting=setTimeout(wait,30000)
+}
 
 function enter(user){
   state.user=user
-  resetBoard(navigate)
   $('#gate').hidden=true
   $('#workspace').hidden=false
-  $('#profile').textContent=user.game_name+' · '+roleName(user.role)
+  showProfile(user)
+  const visitor=guest()
+  $('nav').hidden=visitor
   document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=!admin())
+  if(visitor){
+    $('#online').hidden=true
+    renderWaiting()
+    waiting=setTimeout(wait,30000)
+    return
+  }
+  resetBoard(navigate)
   // 物品自定义影响所有页面的显示名和图标，先载入再进入首页；失败时照常使用默认名称。
   api('/inventory/item-custom').then(setCustom).catch(()=>{}).finally(()=>open())
   beat()

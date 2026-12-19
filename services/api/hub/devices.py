@@ -69,7 +69,9 @@ def devices(user: User, everyone: Annotated[bool, Query(alias="all")] = False):
         if everyone:
             admin(user)
             return db.execute(
-                QUERY + "AND (%s OR a.role='member' OR a.id=%s) ORDER BY a.username,d.created_at",
+                QUERY
+                + "AND (%s OR a.role IN ('guest','member') OR a.id=%s)"
+                + " ORDER BY a.username,d.created_at",
                 (user["role"] == "super_admin", user["id"]),
             ).fetchall()
         return db.execute(
@@ -89,7 +91,7 @@ def revoke(device_id: str, user: User):
             raise HTTPException(404, "device_missing")
         if row["account_id"] != user["id"]:
             admin(user)
-            if user["role"] != "super_admin" and row["role"] != "member":
+            if user["role"] != "super_admin" and row["role"] not in ("guest", "member"):
                 raise HTTPException(403, "super_admin_required")
         if not db.execute(
             "UPDATE devices SET revoked_at=now() WHERE id::text=%s AND revoked_at IS NULL",

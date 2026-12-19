@@ -218,12 +218,12 @@ def export(user: User) -> dict:
         "feedback": """SELECT f.id,f.kind,f.text,f.status,f.at,a.game_name AS author FROM feedback f
                        JOIN accounts a ON a.id=f.author WHERE NOT f.deleted""",
         "members": "SELECT id,name FROM members",
-        "accounts": "SELECT username,game_name,role,member_id,created_at,last_login FROM accounts",
+        "accounts": "SELECT username,game_name,role,member_id,qq,created_at,last_login FROM accounts",
     }
     with connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         if user["role"] != "super_admin":
-            queries["accounts"] += " WHERE role='member'"
+            queries["accounts"] += " WHERE role IN ('guest','member')"
         data = {key: db.execute(sql + " ORDER BY 1").fetchall() for key, sql in queries.items()}
         data["exported_at"] = db.execute("SELECT now() AS t").fetchone()["t"]
     return data

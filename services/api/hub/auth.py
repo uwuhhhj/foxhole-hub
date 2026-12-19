@@ -1,4 +1,5 @@
 import hashlib
+import os
 import secrets
 from collections import OrderedDict
 from datetime import datetime
@@ -35,7 +36,10 @@ def throttle(request: Request):
             raise HTTPException(429, "try_later", headers={"Retry-After": "60"})
 
 
-Role = Literal["member", "admin", "super_admin"]
+Role = Literal["guest", "member", "admin", "super_admin"]
+# 管理员能管理的角色：访客和普通成员。其余角色只有超级管理员能管理。
+MANAGED = ("guest", "member")
+QQ = r"^[1-9][0-9]{4,11}$"
 
 
 def admin(user):
@@ -56,6 +60,7 @@ class Credentials(BaseModel):
 class Registration(Credentials):
     password: SecretStr = Field(min_length=8, max_length=72)
     game_name: str = Field(min_length=2, max_length=20)
+    qq: str | None = Field(None, pattern=QQ)
 
 
 class PasswordChange(BaseModel):
@@ -64,10 +69,18 @@ class PasswordChange(BaseModel):
 
 
 class Profile(BaseModel):
+    """访客（guest）未关联成员，只能管理本人账号；member_name 为所关联成员的名称。"""
+
     username: str
     role: Role
     game_name: str
     member_id: str | None
+    member_name: str | None
+    qq: str | None
+
+
+PROFILE = """SELECT a.username,a.role,a.game_name,a.member_id,m.name AS member_name,a.qq
+ FROM accounts a LEFT JOIN members m ON m.id=a.member_id """
 
 
 class LoginResult(BaseModel):
@@ -91,8 +104,12 @@ class Directory(BaseModel):
 
 
 class AccessChange(BaseModel):
+    """普通成员必须关联成员：member_id 为空时须 create_member 为真，按递增编号新建，名称取游戏名。
+    改为访客时解除关联。"""
+
     role: Role
     member_id: str | None
+    create_member: bool = False
     current_password: SecretStr = Field(min_length=1, max_length=72)
     previous_role: Role
     previous_member_id: str | None
@@ -115,12 +132,13 @@ DEVICE_PREFIX = "fhd_"
 def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
     """会话令牌或桌面设备令牌。每次请求读取账号当前角色，撤销和改权立即生效。"""
     token = auth.credentials
+    fields = "a.id,a.username,a.game_name,a.role,a.member_id,m.name AS member_name,a.qq"
     with connect() as db:
         if token.startswith(DEVICE_PREFIX):
             user = db.execute(
-                """SELECT a.id,username,game_name,role,member_id,d.id AS device_id FROM devices d
-   JOIN accounts a ON a.id=d.account_id WHERE d.digest=%s AND d.revoked_at IS NULL
-   AND a.disabled_at IS NULL""",
+                f"""SELECT {fields},d.id AS device_id FROM devices d
+   JOIN accounts a ON a.id=d.account_id LEFT JOIN members m ON m.id=a.member_id
+   WHERE d.digest=%s AND d.revoked_at IS NULL AND a.disabled_at IS NULL""",
                 (digest(token),),
             ).fetchone()
             if not user:
@@ -132,9 +150,9 @@ def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer()
             )
             return {**user, "digest": None, "via_device": True}
         user = db.execute(
-            """SELECT a.id,username,game_name,role,member_id,s.digest FROM sessions s
-   JOIN accounts a ON a.id=s.account_id WHERE digest=%s AND expires>now()
-   AND a.disabled_at IS NULL""",
+            f"""SELECT {fields},s.digest FROM sessions s
+   JOIN accounts a ON a.id=s.account_id LEFT JOIN members m ON m.id=a.member_id
+   WHERE digest=%s AND expires>now() AND a.disabled_at IS NULL""",
             (digest(token),),
         ).fetchone()
         if not user:
@@ -142,45 +160,91 @@ def principal(auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer()
         return {**user, "device_id": None, "via_device": False}
 
 
-def current(user: Annotated[dict, Depends(principal)]):
-    # 默认只接受网页会话。设备令牌仅用于显式声明 DeviceUser 的库存接口。
+def no_guest(user):
+    # 访客等待管理员审核，只能查看和修改本人账号。
+    if user["role"] == "guest":
+        raise HTTPException(403, "guest_pending")
+    return user
+
+
+def own(user: Annotated[dict, Depends(principal)]):
+    """本人账号操作：只接受网页会话，访客也可以。"""
     if user["via_device"]:
         raise HTTPException(403, "device_not_allowed")
     return user
 
 
+def current(user: Annotated[dict, Depends(principal)]):
+    # 默认只接受网页会话且不是访客。设备令牌仅用于显式声明 DeviceUser 的库存接口。
+    return no_guest(own(user))
+
+
+def device_user(user: Annotated[dict, Depends(principal)]):
+    return no_guest(user)
+
+
 User = Annotated[dict, Depends(current)]
-DeviceUser = Annotated[dict, Depends(principal)]
+Own = Annotated[dict, Depends(own)]
+DeviceUser = Annotated[dict, Depends(device_user)]
 
 
 @router.get("/me", response_model=Profile)
-def me(user: DeviceUser):
+def me(user: Annotated[dict, Depends(principal)]):
+    """访客和设备令牌也可读取，用于恢复身份和显示等待审核。"""
     return user
 
 
-class NameChange(BaseModel):
-    game_name: str = Field(min_length=2, max_length=20)
+class ProfileChange(BaseModel):
+    """只提交要改的字段。qq 为 null 时清除；member_name 只能在已关联成员时修改。"""
+
+    game_name: str | None = Field(None, min_length=2, max_length=20)
+    qq: str | None = Field(None, pattern=QQ)
+    member_name: str | None = Field(None, min_length=1, max_length=30)
+
+
+def apply_profile(db, body: ProfileChange, target: dict, fields: set[str]):
+    """写入资料并返回是否有变化。game_name 由调用方决定是否允许。"""
+    changed = False
+    if "game_name" in fields and body.game_name is not None:
+        name = body.game_name.strip()
+        if len(name) < 2:
+            raise HTTPException(422, "invalid_registration")
+        db.execute("UPDATE accounts SET game_name=%s WHERE id=%s", (name, target["id"]))
+        changed = True
+    if "qq" in fields:
+        db.execute("UPDATE accounts SET qq=%s WHERE id=%s", (body.qq, target["id"]))
+        changed = True
+    if "member_name" in fields:
+        name = (body.member_name or "").strip()
+        if not name:
+            raise HTTPException(422, "invalid_member_name")
+        if not target["member_id"]:
+            raise HTTPException(409, "member_unlinked")
+        db.execute("UPDATE members SET name=%s WHERE id=%s", (name, target["member_id"]))
+        changed = True
+    return changed
 
 
 @router.patch("/me", response_model=Profile)
-def rename(body: NameChange, user: User):
-    """修改自己的游戏名称。成员绑定不变，管理员核实后另行调整。"""
-    name = body.game_name.strip()
-    if len(name) < 2:
-        raise HTTPException(422, "invalid_registration")
+def update_me(body: ProfileChange, user: Own):
+    """修改自己的游戏名称、QQ 和所关联成员的名称。成员编号和关联不变。"""
+    fields = body.model_fields_set
     with connect() as db:
-        db.execute("UPDATE accounts SET game_name=%s WHERE id=%s", (name, user["id"]))
-        db.execute(
-            "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,'rename')",
-            (user["id"], user["id"]),
-        )
-        return db.execute(
-            "SELECT username,role,game_name,member_id FROM accounts WHERE id=%s", (user["id"],)
+        target = db.execute(
+            "SELECT id,member_id FROM accounts WHERE id=%s FOR UPDATE", (user["id"],)
         ).fetchone()
+        if apply_profile(db, body, target, fields):
+            action = "rename" if fields == {"game_name"} else "profile"
+            db.execute(
+                "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
+                (user["id"], user["id"], action),
+            )
+        return db.execute(PROFILE + "WHERE a.id=%s", (user["id"],)).fetchone()
 
 
 @router.post("/register", status_code=201, response_model=Profile, dependencies=[Depends(throttle)])
 def register(body: Registration):
+    """新账号是访客，管理员核实后改为成员。"""
     password = body.password.get_secret_value().encode()
     name = body.game_name.strip()
     if len(password) > 72 or len(name) < 2:
@@ -188,11 +252,12 @@ def register(body: Registration):
     hashed = bcrypt.hashpw(password, bcrypt.gensalt()).decode()
     try:
         with connect() as db:
-            return db.execute(
-                """INSERT INTO accounts(username,pwd_hash,game_name) VALUES(%s,%s,%s)
-    RETURNING username,role,game_name,member_id""",
-                (body.username.lower(), hashed, name),
-            ).fetchone()
+            db.execute(
+                """INSERT INTO accounts(username,pwd_hash,game_name,qq,role)
+                   VALUES(%s,%s,%s,%s,'guest')""",
+                (body.username.lower(), hashed, name, body.qq),
+            )
+            return db.execute(PROFILE + "WHERE a.username=%s", (body.username.lower(),)).fetchone()
     except UniqueViolation:
         raise HTTPException(409, "username_taken") from None
 
@@ -220,7 +285,8 @@ def login(body: Credentials, response: Response):
                     (digest(token), row["id"]),
                 )
                 response.headers["Cache-Control"] = "no-store"
-                return {"profile": row, "token": token}
+                profile = db.execute(PROFILE + "WHERE a.id=%s", (row["id"],)).fetchone()
+                return {"profile": profile, "token": token}
             db.execute(
                 """UPDATE accounts SET failed_attempts=CASE WHEN failed_attempts>=4 THEN 0
                 ELSE failed_attempts+1 END,
@@ -231,13 +297,13 @@ def login(body: Credentials, response: Response):
 
 
 @router.post("/logout", status_code=204)
-def logout(user: User):
+def logout(user: Own):
     with connect() as db:
         db.execute("DELETE FROM sessions WHERE digest=%s", (user["digest"],))
 
 
 @router.post("/password", status_code=204, dependencies=[Depends(throttle)])
-def password(body: PasswordChange, user: User):
+def password(body: PasswordChange, user: Own):
     raw = body.new_password.get_secret_value().encode()
     if len(raw) > 72:
         raise HTTPException(422, "password_too_long")
@@ -266,9 +332,11 @@ def directory(user: User):
     with connect() as db:
         return {
             "accounts": db.execute(
-                """SELECT username,game_name,role,member_id,last_login,
-                   disabled_at IS NOT NULL AS disabled FROM accounts
-                   WHERE %s OR role='member' OR id=%s ORDER BY username""",
+                """SELECT a.username,a.game_name,a.role,a.member_id,m.name AS member_name,a.qq,
+                   a.last_login,a.disabled_at IS NOT NULL AS disabled
+                   FROM accounts a LEFT JOIN members m ON m.id=a.member_id
+                   WHERE %s OR a.role IN ('guest','member') OR a.id=%s
+                   ORDER BY a.role='guest' DESC,a.username""",
                 (user["role"] == "super_admin", user["id"]),
             ).fetchall(),
             "members": db.execute("SELECT id,name FROM members ORDER BY name,id").fetchall(),
@@ -299,7 +367,8 @@ def account_events(
                       e.previous_role,e.target_role
                FROM account_events e JOIN accounts a ON a.id=e.actor
                JOIN accounts t ON t.id=e.target
-               WHERE (%s OR (e.previous_role='member' AND e.target_role='member'))
+               WHERE (%s OR (e.previous_role IN ('guest','member')
+                             AND e.target_role IN ('guest','member')))
                AND (%s::bigint IS NULL OR e.id < %s)
                ORDER BY e.id DESC LIMIT %s""",
             (user["role"] == "super_admin", before_id, before_id, limit),
@@ -315,7 +384,7 @@ def lock_accounts(db, user, username, password):
     db.execute("SELECT pg_advisory_xact_lock(4207018)")
     # 按相同顺序锁定操作人和目标，避免并发互相降权。
     rows = db.execute(
-        """SELECT id,username,role,member_id,pwd_hash,disabled_at FROM accounts
+        """SELECT id,username,game_name,role,member_id,pwd_hash,disabled_at FROM accounts
            WHERE id=%s OR username=%s ORDER BY id FOR UPDATE""",
         (user["id"], username),
     ).fetchall()
@@ -335,7 +404,7 @@ def lock_accounts(db, user, username, password):
     if not target:
         raise HTTPException(404, "account_missing")
     # 唯一可管理超级管理员的是另一名已锁定、启用中的超级管理员。
-    if actor["role"] != "super_admin" and target["role"] != "member" and actor != target:
+    if actor["role"] != "super_admin" and target["role"] not in MANAGED and actor != target:
         raise HTTPException(403, "super_admin_required")
     return actor, target
 
@@ -368,28 +437,77 @@ def access(username: str, body: AccessChange, user: User):
         actor, target = lock_accounts(db, user, username, body.current_password)
         if actor == target and body.role != actor["role"]:
             raise HTTPException(409, "own_role")
-        if actor["role"] != "super_admin" and (actor == target or body.role != "member"):
+        if actor["role"] != "super_admin" and (actor == target or body.role not in MANAGED):
             raise HTTPException(403, "super_admin_required")
         if (target["role"], target["member_id"]) != (body.previous_role, body.previous_member_id):
             raise HTTPException(409, "account_conflict")
+        member_id = None if body.role == "guest" else body.member_id
         if (
-            body.member_id is not None
-            and not db.execute("SELECT 1 FROM members WHERE id=%s", (body.member_id,)).fetchone()
+            member_id is not None
+            and not db.execute("SELECT 1 FROM members WHERE id=%s", (member_id,)).fetchone()
         ):
             raise HTTPException(422, "member_missing")
+        if body.role == "member" and member_id is None:
+            # 普通成员必须关联成员，否则就是访客。没有可选的旧编号时按递增编号新建。
+            if not body.create_member:
+                raise HTTPException(422, "member_required")
+            member_id = new_member(db, target["game_name"])
         try:
             result = db.execute(
-                """UPDATE accounts SET role=%s,member_id=%s WHERE id=%s
-                   RETURNING username,game_name,role,member_id""",
-                (body.role, body.member_id, target["id"]),
+                "UPDATE accounts SET role=%s,member_id=%s WHERE id=%s RETURNING id",
+                (body.role, member_id, target["id"]),
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(409, "member_taken") from None
-        if body.role != target["role"]:
+        # 访客转为成员是提权，保留登录，等待页可直接进入；其余改权都要重新登录。
+        if body.role != target["role"] and (target["role"], body.role) != ("guest", "member"):
             db.execute("DELETE FROM sessions WHERE account_id=%s", (target["id"],))
             revoke_devices(db, target["id"])
         db.execute(
             "INSERT INTO account_events(actor,target,action,previous_role) VALUES(%s,%s,%s,%s)",
             (user["id"], target["id"], "access:" + body.role, target["role"]),
         )
-        return result
+        return db.execute(PROFILE + "WHERE a.id=%s", (result["id"],)).fetchone()
+
+
+def new_member(db, name: str) -> str:
+    """按已有编号的前缀和最大序号新建成员，例如 CIA-037 之后是 CIA-038。"""
+    db.execute("SELECT pg_advisory_xact_lock(4207021)")
+    rows = db.execute(
+        """SELECT substring(id FROM '^(.*?)[0-9]+$') AS prefix,
+                  length(substring(id FROM '[0-9]+$')) AS width,
+                  substring(id FROM '[0-9]+$')::bigint AS n
+           FROM members WHERE id ~ '[0-9]+$' ORDER BY n DESC, id LIMIT 1"""
+    ).fetchone()
+    if rows:
+        prefix, width, n = rows["prefix"], rows["width"], rows["n"] + 1
+    else:
+        prefix, width, n = os.getenv("HUB_REGIMENT", "HQ") + "-", 3, 1
+    member_id = f"{prefix}{n:0{width}d}"
+    db.execute("INSERT INTO members(id,name) VALUES(%s,%s)", (member_id, name[:30]))
+    return member_id
+
+
+class ProfileEdit(ProfileChange):
+    """超级管理员修改他人的 QQ 和关联成员名称，游戏名称由本人修改。"""
+
+    game_name: None = None
+
+
+@router.put("/accounts/{username}/profile", response_model=Profile)
+def edit_profile(username: str, body: ProfileEdit, user: User):
+    if user["role"] != "super_admin":
+        raise HTTPException(403, "super_admin_required")
+    fields = body.model_fields_set - {"game_name"}
+    with connect() as db:
+        target = db.execute(
+            "SELECT id,member_id FROM accounts WHERE username=%s FOR UPDATE", (username,)
+        ).fetchone()
+        if not target:
+            raise HTTPException(404, "account_missing")
+        if apply_profile(db, body, target, fields):
+            db.execute(
+                "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,'profile')",
+                (user["id"], target["id"]),
+            )
+        return db.execute(PROFILE + "WHERE a.id=%s", (target["id"],)).fetchone()

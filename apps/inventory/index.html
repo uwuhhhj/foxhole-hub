@@ -30,6 +30,9 @@
         <label id="game" hidden>游戏名称
           <input name="game_name" autocomplete="nickname" minlength="2" maxlength="20" placeholder="输入游戏中的名称" disabled>
         </label>
+        <label id="qq-field" hidden>QQ 号（选填）
+          <input name="qq" inputmode="numeric" pattern="[1-9][0-9]{4,11}" title="5 至 12 位数字" placeholder="方便管理员联系你" disabled>
+        </label>
         <label>密码
           <span class="secret">
             <input name="password" type="password" maxlength="72" required autocomplete="current-password" placeholder="输入密码">

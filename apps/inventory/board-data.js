@@ -309,6 +309,8 @@ function workload(list,kind){
   return toCrates(need)
 }
 
+/** 一种物品剩下的缺口全部做完要用的材料，只有工厂有配方数据。 */
+export const materialsFor=(kind,i)=>factory(kind)?workload([i],kind):[]
 /** 把一种物品的量拆成一个人能接的小份。
  *  大工厂按整单：物品 9 箱、大件 5 箱，末尾不足一单也按一整单。小工厂 8 箱一份，末尾按实际数量。
  *  工厂的份数都按箱，大件先折算成箱。其余大件按件，普通物资按 60、10 箱。 */

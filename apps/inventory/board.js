@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply} from './board-data.js'
+  loading,CAPACITY,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
@@ -12,7 +12,7 @@ const num=n=>n.toLocaleString(), signed=n=>n>0?'+'+num(n):n<0?'−'+num(-n):'0'
 const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
 // [名称, 最多几节, 默认挂几节平板]
 const trains={large:['大火车',14,11],small:['小火车',4,4]}
-const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',recipes:false,layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
+const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
 // 后勤储备列默认收起，是否展开记在本机。
 let showRear=localStorage.getItem('needs-rear')==='1'
 // 下单表的排序：[列, 方向]，方向 1 为从大到小。
@@ -472,26 +472,40 @@ function shipView(){
 const shown=(i,spot='')=>view.item===i.id&&view.spot===spot
 const expanded=(i,spot='')=>`aria-expanded="${shown(i,spot)}"`
 const opened=(i,spot,row)=>shown(i,spot)?`<div class="opened">${row}${detail(i)}</div>`:row
-function detail(i){
-  const todo=[i.make&&`${i.source}再造 ${num(i.make)}`,i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
-  const hold=w=>`<button class="hold" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}" title="打开仓库详情"><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?'，未计入汇总':''}${i.crates[w.id]?`，${makeupOf(i.crates[w.id],i.units[w.id])}`:''}</small></span>${usage(i,w)}<b>${num(i.qty[w.id])}<small>/ ${num(capOf(i.raw,w.access))}</small></b></button>`
-  const parts=Object.entries(zones).map(([z,l])=>[z,l,warehouses.filter(w=>w.zone===z&&i.qty[w.id]).sort((a,b)=>i.qty[b.id]-i.qty[a.id])])
-  const zone=([z,l,ws])=>`<section class="spread"><h3>${l}${z==='other'?'<small>不计入</small>':''}<b>${num(i[z])}</b></h3>${ws.map(hold).join('')}</section>`
-  const nil=parts.filter(([,,ws])=>!ws.length).map(([,l])=>l)
-  return `<div class="peek" role="region" aria-label="${esc(i.name)} 详情">
-    <div class="peek-top"><p class="figure t-${i.state}"><strong>${i.need?signed(i.net):num(i.total)}</strong><span>${i.need?`现有 ${num(i.total)}，需求 ${num(i.need)}`:'现有，未设需求'}${i.loose?`，另有散装 ${num(i.loose)} 件`:''}${i.other?`；其他仓库另有 ${num(i.other)}，不计入`:''}</span></p>
-    <span class="peek-tools"><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>收起</button></span></div>
-    ${i.nick?`<p class="nick">常用叫法：${esc(i.nick)}</p>`:''}${i.packs?`<p class="mix">${makeupOf(i.packs,i.singles)}（每箱 ${perCrate(i.id)} 件，合计 ${num(i.total)} 件）</p>`:''}
-    ${todo.length?`<ul class="todo">${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
-    <div class="spreads">${parts.filter(([,,ws])=>ws.length).map(zone).join('')}</div>${nil.length?`<p class="nil">${nil.join('、')}没有库存</p>`:''}${routeDetails(i)}</div>`
+const tools=i=>`<span class="peek-tools"><button class="quiet" data-trend="${esc(i.raw)}">趋势</button><button class="quiet" data-close>收起</button></span>`
+const head=(i,figure,note,tone)=>`<div class="peek-top"><p class="figure t-${tone}"><strong>${figure}</strong><span>${note}</span></p>${tools(i)}</div>`
+/** 制造页看缺口、去哪造、要备什么料；库存和需求页看放在哪些仓库、单仓占用。 */
+const detail=i=>`<div class="peek ${state.page==='make'?'peek-make':'peek-stock'}" role="region" aria-label="${esc(i.name)} 详情">${state.page==='make'?makePeek(i):stockPeek(i)}</div>`
+const zoneTone={front:'low',transit:'wip',rear:'ship',other:'faint'}
+function stockPeek(i){
+  const list=warehouses.filter(w=>i.qty[w.id]).sort((a,b)=>Object.keys(zones).indexOf(a.zone)-Object.keys(zones).indexOf(b.zone)||i.qty[b.id]-i.qty[a.id])
+  const all=i.total+i.other, over=list.filter(w=>i.qty[w.id]>capOf(i.raw,w.access)).length
+  const bar=all?`<div class="spread-bar">${Object.keys(zones).filter(z=>i[z]).map(z=>`<i class="z-${zoneTone[z]}" data-w="${i[z]/all*100}" title="${zones[z]} ${num(i[z])}"></i>`).join('')}</div>
+    <p class="legend">${Object.entries(zones).map(([z,l])=>`<span class="${i[z]?'':'none-here'}"><i class="z-${zoneTone[z]}"></i>${l.replace('仓库','')} <b>${num(i[z])}</b>${z==='other'?'<small>不计入</small>':''}</span>`).join('')}</p>`:''
+  const row=w=>{
+    const cap=capOf(i.raw,w.access), qty=i.qty[w.id], [ago,tone]=age(w.observed_at&&new Date(w.observed_at))
+    return `<button class="hold ${qty>cap?'over':''}" data-detail="${esc(w.id)}" data-focus="${esc(i.raw)}" title="打开仓库详情"><i class="z-${zoneTone[w.zone]}"></i><span>${esc(w.name)}<small>${esc(w.place)}${skipped.has(w.id)?' · 未计入汇总':''}${i.crates[w.id]?' · '+makeupOf(i.crates[w.id],i.units[w.id]):''}</small></span><small class="${tone}">${ago}</small>${usage(i,w)}<b>${num(qty)}<small>/ ${num(cap)}</small></b></button>`
+  }
+  const note=[i.need?`需求 ${num(i.need)}，${i.net<0?`还缺 ${num(-i.net)}`:`多出 ${num(i.net)}`}`:'未设需求',i.packs&&`${makeupOf(i.packs,i.singles)}，每箱 ${perCrate(i.id)} 件`,i.loose&&`另有散装 ${num(i.loose)} 件`].filter(Boolean).join('；')
+  return `${head(i,num(i.total),`${note}${i.nick?`<br>常用叫法：${esc(i.nick)}`:''}`,i.need?i.state:'none')}${bar}
+    ${list.length?`<div class="holds"><p class="holds-head"><span>${list.length} 个仓库有货</span><span>${over?`<b class="low">${over} 个超出单仓上限</b>`:'单仓占用'}</span></p>${list.map(row).join('')}</div>`:'<p class="nil">所有仓库都没有库存</p>'}`
 }
-function routeDetails(i){
+const unitOf=i=>bulky.has(i.cat)?'件':'箱'
+function makePeek(i){
+  const kind=i.source, parts=split(kind,i,i.make), done=doneOf(i), base=byId.get(i.base)
+  const plan={大工厂:`分 ${parts.length} 单下，每单最多 ${bulky.has(i.cat)?'5':'9'} 箱，第 2 箱起逐箱减免材料`,普通工厂:`分 ${parts.length} 份，每份 ${parts[0]||0} 箱，工厂每单最多 4 箱`,
+    精炼厂:rawOf(i,i.make)?`要 ${rawOf(i,i.make)[0]} ${num(rawOf(i,i.make)[1])}，每箱 ${num(rawOf(i,1)[1])}`:'在精炼厂加工',
+    改装:base?`底车「${esc(base.name)}」现有 ${num(base.total)}${base.total<i.make?`，<b class="low">还差 ${num(i.make-base.total)} 辆</b>`:'，够改'}`:'需要先有底车',
+    其他来源:esc(acquisitionFor(i.id)||'设施生产或其他获取方式')}[kind]
+  const mats=materialsFor(kind,i)
+  const mat=m=>`<li>${icon(m.i)}<span>${esc(m.i.name)}<small>${num(m.exact)} 个 · <span class="${m.i.total<m.n?'low':''}">库存 ${num(m.i.total)} 箱${m.i.total<m.n?`，缺 ${num(m.n-m.i.total)}`:''}</span></small></span><b>${num(m.n)} 箱</b></li>`
   const routes=productionFor(i.id)
-  if(!routes.length)return `<p class="acquire">${esc(acquisitionFor(i.id)||'暂无已核实的生产配方。')}</p>`
-  return `<details data-recipes ${view.recipes?'open':''}><summary>生产配方（${routes.length}）</summary>${routes.map(r=>
-    `<section><b>${esc(r.site)}</b><p>${esc(r.inputs)} → ${esc(r.output)}</p>
-    ${r.meta?`<small>${esc(r.meta)}</small>`:''}</section>`).join('')}
-    <small>资料来源 · <a href="https://foxhole.wiki.gg/wiki/Production" target="_blank" rel="noopener">Foxhole Wiki</a> · CC BY-NC-SA 4.0</small></details>`
+  const steps=[i.ship&&shipText(i),i.frontGap>i.ship&&`前线还缺 ${num(i.frontGap-i.ship)}，中转和后勤都没有`].filter(Boolean)
+  return `${head(i,`${num(i.make)}<small>${unitOf(i)}</small>`,`要造。现有 ${num(i.total)} / 需求 ${num(i.need)}${done?`，已完成 ${num(done)} 等库存更新`:''}`,'make')}
+    <p class="gauge">${meter(i.total,i.need)}<span>${i.need?Math.floor(Math.min(1,i.total/i.need)*100):0}%</span></p>
+    <section class="go"><h3>去哪造</h3><p><b>${kind}</b>${plan}</p>${steps.map(t=>`<p class="also">${t}</p>`).join('')}</section>
+    ${mats.length?`<section class="go"><h3>备料<small>做完全部缺口</small></h3><ul class="mats">${mats.map(mat).join('')}</ul></section>`:''}
+    ${routes.length?`<section class="go"><h3>配方</h3>${routes.map(r=>`<p class="route"><b>${esc(r.site)}</b><span>${esc(r.inputs)} → ${esc(r.output)}</span>${r.meta?`<small>${esc(r.meta)}</small>`:''}</p>`).join('')}<small class="credit">资料来源 · <a href="https://foxhole.wiki.gg/wiki/Production" target="_blank" rel="noopener">Foxhole Wiki</a> · CC BY-NC-SA 4.0</small></section>`:''}`
 }
 // 库存、制造、需求页就地展开；任务和运输页跳到库存页对应分类再展开。
 const inline=['stock','make','needs']
@@ -767,7 +781,6 @@ function click(e){
   if(d.write||d.redo)$('.compose [name=text]').focus()
 }
 page.addEventListener('click',click)
-page.addEventListener('toggle',e=>{if(e.target.matches?.('[data-recipes]'))view.recipes=e.target.open},true)
 const sortable=()=>layers.filter(x=>!x.base)
 function moveLayer(id,index){
   const list=sortable(), from=list.findIndex(x=>x.id===id)

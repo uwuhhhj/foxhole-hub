@@ -212,21 +212,28 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .cars-input input{width:48px;height:28px;padding:0 8px;text-align:right;background:var(--raise);color:var(--ink)}
 
 /* 物品详情：点一行就在它下面展开，再点一次或按 Esc 收起 */
-.opened{break-inside:avoid}.single .opened{display:block}
-.peek{padding:10px 14px 16px 49px;background:var(--raise);border-bottom:1px solid var(--line);box-shadow:inset 3px 0 var(--ink);font-size:13.5px}
+.opened{break-inside:avoid}
+.peek{padding:12px 14px 16px 49px;background:var(--raise);border-bottom:1px solid var(--line);box-shadow:inset 3px 0 var(--ink);font-size:13.5px}
 .peek-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .peek-tools{display:flex;gap:16px;flex:none;padding-top:4px;font-size:13px}
-.figure strong{display:block;font-size:26px;line-height:1.2;font-weight:600}.figure span{font-size:13px;color:var(--soft)}
-.peek :is(.nick,.mix,.acquire,.nil){margin-top:6px;font-size:13px;color:var(--soft)}.peek .nil{color:var(--faint)}
-.todo{list-style:none;margin:10px 0 0;padding:0;font-weight:600}.todo li{padding:2px 0 2px 10px;border-left:2px solid var(--wip)}
-.spreads{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 24px;margin-top:12px}
-.spread h3{display:flex;align-items:baseline;gap:6px;padding-bottom:4px;font-size:13px;font-weight:650;border-bottom:1px solid var(--edge)}.spread h3 small{font-weight:400;color:var(--faint)}.spread h3 b{margin-left:auto;font-weight:600}
-.peek details{margin-top:12px;font-size:13px}.peek summary{cursor:pointer;color:var(--soft)}.peek summary:hover{color:var(--ink)}
-.peek details section{padding:6px 0;border-bottom:1px solid var(--line)}.peek details p{color:var(--soft)}.peek details>small{display:block;padding-top:6px;color:var(--faint)}.peek details a{color:inherit;text-decoration:underline}
-.hold:hover{background:var(--on)}.hub .sel{background:var(--on);box-shadow:inset 3px 0 var(--ink)}
-.hold{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;gap:12px;align-items:center;padding:5px 0;text-align:left}
-.hold span small{display:block;color:var(--soft)}.hold>b{text-align:right;font-weight:600;white-space:nowrap}.hold>b small{margin-left:3px;color:var(--faint);font-weight:400}
-.hold .meter.overcap i{background:var(--low)}
+.figure strong{display:block;font-size:26px;line-height:1.2;font-weight:600}.figure strong small{margin-left:4px;font-size:14px;font-weight:400;color:var(--soft)}.figure span{font-size:13px;color:var(--soft)}
+.peek .nil{margin-top:10px;font-size:13px;color:var(--faint)}.hub .sel{background:var(--on);box-shadow:inset 3px 0 var(--ink)}
+.z-low{background:var(--low)}.z-wip{background:var(--wip)}.z-ship{background:var(--ship)}.z-faint{background:var(--faint)}
+/* 库存页的详情：各区数量和每个仓库的单仓占用 */
+.spread-bar{display:flex;gap:2px;height:8px;margin-top:12px;background:var(--deep)}.spread-bar i{display:block;height:100%;min-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:7px;font-size:12.5px;color:var(--soft)}.legend span{display:flex;align-items:center;gap:5px}.legend i{width:8px;height:8px}.legend b{font-weight:600;color:var(--ink)}.legend small{color:var(--faint)}.legend .none-here{opacity:.45}
+.holds{margin-top:14px}.holds-head{display:flex;justify-content:space-between;padding-bottom:4px;font-size:12.5px;color:var(--faint);border-bottom:1px solid var(--edge)}.holds-head b{font-weight:600}
+.hold{width:100%;display:grid;grid-template-columns:3px minmax(0,1fr) 30px 54px 78px;gap:10px;align-items:center;padding:5px 6px 5px 0;text-align:left;border-bottom:1px solid var(--line)}.hold:last-child{border-bottom:0}
+.hold:hover{background:var(--on)}.hold>i{align-self:stretch}.hold span small{display:block;font-size:12px;color:var(--soft)}
+.hold>small{font-size:12px;text-align:right;color:var(--faint)}.hold>small.recent{color:#9dbf9f}.hold>small.aging{color:#cdb27c}.hold>small.old{color:#d5917f}
+.hold>b{text-align:right;font-weight:600;white-space:nowrap}.hold>b small{margin-left:3px;font-weight:400;color:var(--faint)}.hold.over>b{color:var(--low)}.hold .meter.overcap i{background:var(--low)}
+/* 制造页的详情：缺口、去哪造、备料和配方 */
+.gauge{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--soft)}.gauge .meter{flex:1;height:6px}.gauge .meter i{background:var(--low)}
+.go{margin-top:14px}.go h3{display:flex;align-items:baseline;gap:8px;padding-bottom:4px;font-size:13px;font-weight:650;border-bottom:1px solid var(--edge)}.go h3 small{font-weight:400;color:var(--faint)}
+.go>p{padding-top:6px;color:var(--soft);text-wrap:pretty}.go>p>b{margin-right:8px;font-weight:650;color:var(--ink)}.go>p .low,.mats .low{color:var(--low)}.go .also{padding-top:2px;color:var(--ship)}
+.mats{list-style:none;margin:0;padding:0}.mats li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.mats .ico{width:22px;height:22px}.mats small{display:block;font-size:12px;color:var(--soft)}.mats b{font-weight:600}
+.route{display:grid;gap:1px;padding:6px 0;border-bottom:1px solid var(--line)}.route b{font-weight:650}.route span{color:var(--soft)}.route small{font-size:12px;color:var(--faint)}
+.credit{display:block;padding-top:6px;font-size:12px;color:var(--faint)}.credit a{color:inherit;text-decoration:underline}
 
 @media(min-width:761px) and (max-width:1560px){.tools{gap:10px;padding:8px 16px 8px 4px}.tools .seg.mode{grid-template-columns:repeat(2,80px)}.cats{padding:0 6px}.cats button{min-width:46px;padding-inline:6px;font-size:12px}}
 @media(max-width:1280px){.strip,.train,.single,.board,.lanes{padding-inline:16px}.board{column-gap:14px}.frame{grid-template-columns:204px minmax(0,1fr)}.side h3,.pick{padding-left:18px}.pick{padding-right:14px}.pick.sub{padding-left:44px}.wh input,.pick.add::before{left:20px}}

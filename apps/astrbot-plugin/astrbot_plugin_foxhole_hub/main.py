@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import aiohttp
 from astrbot.api import AstrBotConfig, logger
@@ -75,7 +75,7 @@ class FoxholeHub(Star):
                 if r.status != 200:
                     raise HubError(f"Hub 返回 {r.status}，请稍后再试。")
                 return await r.json()
-        except (aiohttp.ClientError, TimeoutError) as e:
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             raise HubError("连不上 Hub，请稍后再试。") from e
 
     def limit(self) -> int:
@@ -97,7 +97,7 @@ class FoxholeHub(Star):
                     async with session.get(base + path) as r:
                         if r.status == 200:
                             self.icons[path] = await r.read()
-                except aiohttp.ClientError, TimeoutError:
+                except (aiohttp.ClientError, asyncio.TimeoutError):
                     pass
 
             await asyncio.gather(*(one(p) for p in missing))
@@ -200,7 +200,7 @@ class FoxholeHub(Star):
         min_prio = int(self.config.get("min_prio") or 0)
         reason = self.pusher.check(
             data,
-            datetime.now(UTC).astimezone(self.zone()),
+            datetime.now(timezone.utc).astimezone(self.zone()),
             min_prio=min_prio,
             on_change=bool(self.config.get("push_on_change", True)),
             cooldown=int(self.config.get("cooldown_minutes") or 0),

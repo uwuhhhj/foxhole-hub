@@ -1,0 +1,3 @@
+# AstrBot 运行环境的 Python 版本可能低于本仓库服务端（3.14），按 3.10 语法检查和格式化插件。
+extend = "../../pyproject.toml"
+target-version = "py310"

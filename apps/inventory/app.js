@@ -153,7 +153,8 @@ async function accounts(show) {
     const term=$('#filter').value.trim().toLowerCase()
     const hit=a=>[a.username,a.game_name,a.member_id,a.qq].join(' ').toLowerCase().includes(term)
     const html=kinds.filter(([k])=>!kind||k===kind).map(([k,name,f])=>{
-      const list=data.accounts.filter(a=>f(a)&&hit(a))
+      // 待审核的访客里，填了 QQ 的排在前面，方便先核实；其余保持原顺序。
+      const list=data.accounts.filter(a=>f(a)&&hit(a)).sort((x,y)=>k==='guest'?!x.qq-!y.qq:0)
       return list.length?`<section class="panel acct-group"><h2 class="acct-head">${name}<small>${list.length}</small></h2>${list.map(row).join('')}</section>`:''
     }).join('')
     $('#people').innerHTML=html||empty('未找到账号')

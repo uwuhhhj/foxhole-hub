@@ -3,7 +3,7 @@
   "calcicons":{"bytes":88637,"files":23,"sha256":"f8678ee4b17aba02f13c475fd96957c9308560835eb8cd8df30726344a2c4c7a"},
   "icons":{"bytes":2662796,"files":366,"sha256":"ddaf9800d6702dba1561662a0438fc7298980176c11f805c5398a655c995d567"}
  },
- "content_sha256":"22e3b7ba4286dd578c61833db6a0ec00784eef3d0588741ca64402e64b12263e",
+ "content_sha256":"3977f6f5297b83407f58e7b7ddb82d19f970dc60aa8bd5ce180b9e84bd0a3eb4",
  "counts":{
   "aliases":938,
   "calcicons":23,
@@ -11,7 +11,7 @@
   "combat_vehicle_codes":85,
   "display_exact":29,
   "display_names":897,
-  "icon_aliases":760,
+  "icon_aliases":764,
   "icons":366,
   "icons_unreferenced":0,
   "items":383,
@@ -25,13 +25,13 @@
   "sync_map_towns":53,
   "valid_names":460
  },
- "date":"2026-12-17",
+ "date":"2026-12-20",
  "files":{
   "README.md":{"bytes":6641,"sha256":"73ee94924dbfc45191b4f435ddff1cc52708d4811b07ef15138a8dbacb76eeb3"},
-  "aliases.json":{"bytes":124925,"sha256":"56a47fc394108c7797b44f7201b01dfd6fc7f7904de9d2ab62fa66bbd99e7f0f"},
+  "aliases.json":{"bytes":125193,"sha256":"661efb0dc17d0db3c098b144d87862d7f8caf4a6404f00da6e0155350c1aca9d"},
   "categories.json":{"bytes":1995,"sha256":"feb6098e51f244e388200273c20a986036e8eaab01008f6feb56fd505e48d642"},
   "classification.json":{"bytes":2058,"sha256":"256409d06be87b3cfc2d69d5ded20ad9827b694fd9bd066b2b071a396c37c9f5"},
-  "items.json":{"bytes":158150,"sha256":"d77d50ee75255debc5a594137c13fa493ea3ba6a3931f716fd251ae54cec2ea5"},
+  "items.json":{"bytes":158214,"sha256":"d8de10added594a97f9e1e73d409078569b7a3b57185f8c08a93672707f8f657"},
   "normalize.js":{"bytes":4435,"sha256":"87431e14f0f6e76c6d89c8db752737da60580ab0a1fce91a2a9eba10d95b8513"},
   "normalize.py":{"bytes":4464,"sha256":"7e178c6e36bb4b53c769d51b1568f9c93a59fea294ed47d4d0e3d78493e1f06f"},
   "production.json":{"bytes":136279,"sha256":"b30d55919d2e614dcfc3bb8fd6b3088ca5ab7159d067f7e954b40c2610714e26"},
@@ -45,5 +45,5 @@
  },
  "name":"foxhole-hub-game-data",
  "source":"extracted from the legacy logistics site",
- "version":"2026-12-17+22e3b7ba4286"
+ "version":"2026-12-20+3977f6f5297b"
 }

@@ -92,6 +92,11 @@ GENERATED_FILES = [
     "manifest.json",
 ]
 GENERATED_DIRS = ["icons", "calcicons", "sync"]
+# 旧数据没有图标、但 calcicons 里有对应图片的物品。86K-c「Ranseur」是同一底盘的双管型，没有单独图标，先用「Bardiche」的。
+LOCAL_ITEM_ICONS = {
+    "MediumTank2C": "calcicons/items/86K_a_Bardiche.png",
+    "MediumTank2TwinC": "calcicons/items/86K_a_Bardiche.png",
+}
 HAND_WRITTEN = ["README.md", "normalize.js", "normalize.py"]
 
 
@@ -688,7 +693,7 @@ def main(prev: dict) -> None:
         icon = next((r["icon"] for r in ok if r.get("icon")), None)
         if not icon:
             icon = next((ITEM_ICONS[a] for a in als if a in ITEM_ICONS), None)
-        icon = rel_icon(icon)
+        icon = rel_icon(icon) or LOCAL_ITEM_ICONS.get(iid)
         if not icon:
             note("items_without_icon", iid)
         faction = None

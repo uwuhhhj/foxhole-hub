@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import platform
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -16,13 +17,18 @@ from astrbot.api.star import Context, Star
 from .report import Pusher, render
 
 try:
-    from .card import find_fonts, render_png
+    from .card import check_font, find_fonts, render_png
 except ImportError as e:  # 没有 Pillow 时只发文字。
-    find_fonts = render_png = None
+    check_font = find_fonts = render_png = None
     CARD_ERROR = f"无法加载出图模块：{e}"
 else:
     CARD_ERROR = ""
 FONT_FILE = Path("data/plugin_data/astrbot_plugin_foxhole_hub/font")
+# 思源黑体（Noto Sans SC，SIL OFL），先走 jsDelivr，再走 GitHub。
+FONT_URLS = [
+    "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf",
+    "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf",
+]
 
 KINDS = {
     "缺货": "make",
@@ -45,6 +51,9 @@ class FoxholeHub(Star):
         self.config = config
         self.pusher = Pusher()
         self.icons: dict[str, bytes] = {}
+        self.font_lock = asyncio.Lock()
+        self.font_retry = 0.0
+        self.font_error = ""
         self.task: asyncio.Task | None = None
         try:
             asyncio.get_running_loop()
@@ -118,19 +127,41 @@ class FoxholeHub(Star):
         if custom and not Path(custom).is_file():
             return None, f"找不到配置的字体文件 {custom}"
         found = await asyncio.to_thread(find_fonts, custom, str(FONT_FILE))
-        url = str(self.config.get("font_url") or "").strip()
-        if not found and url:
-            try:
-                timeout = aiohttp.ClientTimeout(total=120)
-                async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url) as r:
-                    if r.status != 200:
-                        return None, f"下载字体返回 {r.status}"
-                    body = await r.read()
-                FONT_FILE.parent.mkdir(parents=True, exist_ok=True)
-                FONT_FILE.write_bytes(body)
-                logger.info(f"Foxhole Hub 已下载字体 {len(body)} 字节")
-            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
-                return None, f"下载字体失败：{e}"
+        urls = str(self.config.get("font_url") or "").split() or FONT_URLS
+        if found or not urls:
+            return (
+                found,
+                "" if found else "找不到中文字体，请填写「中文字体文件」或「字体下载地址」",
+            )
+        async with self.font_lock:
+            # 下载失败后 10 分钟内不再重试，避免每条消息都等下载超时。
+            if time.monotonic() < self.font_retry:
+                return None, self.font_error
+            errors = []
+            for url in urls:
+                try:
+                    timeout = aiohttp.ClientTimeout(total=180)
+                    async with (
+                        aiohttp.ClientSession(timeout=timeout) as session,
+                        session.get(url) as r,
+                    ):
+                        if r.status != 200:
+                            errors.append(f"{url} 返回 {r.status}")
+                            continue
+                        body = await r.read()
+                    await asyncio.to_thread(check_font, body)
+                    FONT_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    part = FONT_FILE.with_suffix(".part")
+                    part.write_bytes(body)
+                    part.replace(FONT_FILE)
+                    logger.info(f"Foxhole Hub 已从 {url} 下载字体 {len(body)} 字节")
+                    break
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                    errors.append(f"{url} 失败：{e or type(e).__name__}")
+            else:
+                self.font_retry = time.monotonic() + 600
+                self.font_error = "下载字体失败：" + "；".join(errors)
+                return None, self.font_error
             found = await asyncio.to_thread(find_fonts, custom, str(FONT_FILE))
         return found, "" if found else "找不到中文字体，请填写「中文字体文件」或「字体下载地址」"
 

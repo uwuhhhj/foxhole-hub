@@ -1,5 +1,5 @@
 name: astrbot_plugin_foxhole_hub
 display_name: Foxhole Hub 后勤播报
 author: Foxhole Hub
-version: "1.0.2"
+version: "1.0.3"
 desc: 查询军团 Foxhole Hub 的缺货与待运前线物资，并在需求变化或定时推送到群聊。

@@ -102,11 +102,20 @@ def find_fonts(custom: str = "", extra: str = "") -> tuple[tuple[str, int], tupl
     return (regular, _face(regular)), (bold, _face(bold))
 
 
+def check_font(body: bytes):
+    """下载的字体能被 Pillow 打开，并且包含中文字形，否则抛出 OSError。"""
+    font = ImageFont.truetype(io.BytesIO(body), 24)
+    if font.getmask("后勤").getbbox() is None:
+        raise OSError("字体不含中文")
+
+
 class Pen:
     def __init__(self, image: Image.Image, fonts):
         self.draw = ImageDraw.Draw(image)
         self.fonts = fonts
         self.cache = {}
+        # 只有一个字重时，粗体用描边模拟。
+        self.fake_bold = fonts[0] == fonts[1]
 
     def font(self, size: int, bold=False):
         key = (size, bold)
@@ -116,7 +125,8 @@ class Pen:
         return self.cache[key]
 
     def width(self, text: str, size: int, bold=False) -> float:
-        return self.draw.textlength(text, font=self.font(size, bold)) / SCALE
+        extra = 2 if bold and self.fake_bold else 0
+        return (self.draw.textlength(text, font=self.font(size, bold)) + extra) / SCALE
 
     def fit(self, text: str, size: int, room: float, bold=False) -> str:
         if self.width(text, size, bold) <= room:
@@ -126,9 +136,11 @@ class Pen:
         return text + "…"
 
     def text(self, x, y, text, size, color=TEXT, bold=False, anchor="la"):
+        stroke = 1 if bold and self.fake_bold else 0
         self.draw.text(
-            (x * SCALE, y * SCALE), text, fill=color, font=self.font(size, bold), anchor=anchor
-        )
+            (x * SCALE, y * SCALE), text, fill=color, font=self.font(size, bold), anchor=anchor,
+            stroke_width=stroke, stroke_fill=color,
+        )  # fmt: skip
 
     def box(self, x0, y0, x1, y1, color, radius=0):
         self.draw.rounded_rectangle(

@@ -345,13 +345,14 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge-card h3{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 12px;font-size:15px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,white);background:color-mix(in srgb,var(--c) 26%,var(--bg))}
 .forge-card h3 small{margin-left:10px;font-size:13px;font-weight:400;color:var(--low)}.forge-card h3 .quiet{font-size:13px;color:inherit}.forge-card h3 .quiet:hover{color:var(--ink)}
 .forge-grid{display:grid;grid-template-columns:repeat(auto-fill,62px);gap:3px;padding:4px}
-.forge-tile{position:relative;display:grid;place-items:center;aspect-ratio:1;background:var(--bg);user-select:none}
-.forge-tile .ico{width:46px;height:46px;opacity:.5}
-.forge-tile.short .ico,.forge-tile.in .ico,.forge-tile:hover .ico{opacity:1}
-.forge-tile:hover{background:var(--raise)}.forge-tile.short{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--low) 50%,transparent),inset 0 0 12px color-mix(in srgb,var(--low) 16%,transparent)}
-.forge-tile.in{background:var(--on);box-shadow:inset 0 0 0 3px var(--ink)}
-.forge-tile b{position:absolute;top:4px;right:5px;font-size:12px;font-weight:500;line-height:1;color:color-mix(in srgb,var(--low) 55%,var(--soft))}
-.forge-tile em{position:absolute;left:3px;bottom:3px;min-width:20px;padding:0 4px;font-size:13px;font-style:normal;font-weight:650;line-height:18px;text-align:center;color:var(--deep);background:var(--ink)}
+/* 图标格：缺货的图标亮、右下角写缺几箱；不缺的图标压暗。已排进计划的格子浅底细框，左上角写排了几个队列。 */
+.forge-tile{position:relative;display:grid;place-items:center;aspect-ratio:1;background:var(--bg);user-select:none;transition:background .12s}
+.forge-tile .ico{width:44px;height:44px;opacity:.32;transition:opacity .12s}
+.forge-tile.short .ico{opacity:.92}.forge-tile:hover .ico,.forge-tile.in .ico{opacity:1}
+.forge-tile:hover{background:var(--raise)}
+.forge-tile.in{background:color-mix(in srgb,var(--ink) 9%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 40%,transparent)}
+.forge-tile b{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:600;line-height:1.2;color:#d6a093;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.forge-tile em{position:absolute;left:0;top:0;padding:0 5px;font-size:12px;font-style:normal;font-weight:650;line-height:17px;color:var(--deep);background:var(--ink)}
 .forge-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}.forge-split h4{margin-top:14px}
 .forge h4{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 0;padding-bottom:6px;font-size:16px;font-weight:650;border-bottom:1px solid var(--edge)}
 .forge h4 small{display:flex;gap:16px;font-size:14px;font-weight:400;color:var(--soft)}

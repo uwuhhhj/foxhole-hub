@@ -317,10 +317,10 @@ function stockView(){
 }
 
 /* 后勤计算器：制造页右侧三分之二。全部工厂队列分类一次铺开成卡片，卡里要造的在前；点一下就是这个物品排满一个队列。
- * 点击加一个队列，Shift+点击补齐缺口，右键减一个队列。顶部一行总计，下方是计划和材料明细。工厂、计划和收起状态记在本机。 */
+ * 点击加一个队列，Shift+点击补齐缺口，右键减一个队列。顶部一行总计，下方是计划和材料明细。缺口列表默认收起。工厂、计划和收起状态记在本机。 */
 const forge=(()=>{
-  const blank={place:'mpf',plan:[],fold:''}
-  try{const s={...blank,...JSON.parse(localStorage.getItem('make-plan')||'{}')};return {...s,fold:['left','right'].includes(s.fold)?s.fold:'',plan:Array.isArray(s.plan)?s.plan.filter(p=>p&&typeof p.id==='string'&&p.n>0):[]}}catch{return blank}
+  const blank={place:'mpf',plan:[],fold:'left'}
+  try{const s={...blank,...JSON.parse(localStorage.getItem('make-plan')||'{}')};return {...s,fold:['left','right',''].includes(s.fold)?s.fold:'left',plan:Array.isArray(s.plan)?s.plan.filter(p=>p&&typeof p.id==='string'&&p.n>0):[]}}catch{return blank}
 })()
 const forgePlaces={mpf:['大工厂','大规模生产工厂，每单 9 箱（大件 5 箱），单内第 2 箱起减免材料'],factory:['普通工厂','小工厂一个队列 1 箱，不打折']}
 const keepForge=()=>localStorage.setItem('make-plan',JSON.stringify(forge))
@@ -394,7 +394,7 @@ function forgePane(){
     <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
-    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(forgeGap(x))} 箱`:`，现有 ${num(x.total)}`}${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列">${icon(x)}${x.make?`<b>${short(forgeGap(x))}</b>`:''}${k?`<em>${k}</em>`:''}</button>`}
+    return `<button class="forge-tile ${x.make?'short':''} ${n?'in':''}" data-forge-pick="${esc(x.id)}" title="${esc(x.name)}${x.make?`，缺 ${num(forgeGap(x))} 箱`:`，现有 ${num(x.total)}`}${n?`，已排 ${k} 个队列（${n} 箱）`:''}。点击排满一个队列，Shift+点击补齐缺口，右键减一个队列">${icon(x)}${x.make?`<b>${short(forgeGap(x))}</b>`:''}${k?`<em>×${k}</em>`:''}</button>`}
   const card=l=>{const k=l.list.filter(x=>x.make).length
     return `<section class="forge-card" data-color="${category(l.cat).color}" data-forge-card="${l.tag}"><h3><span>${esc(l.name)}${k?`<small>缺 ${k} 种</small>`:''}</span>${k?`<button class="quiet" data-forge-fill="${l.tag}" title="把这一类缺的全部按缺口加入计划">全部加入</button>`:''}</h3><div class="forge-grid">${l.list.map(tile).join('')}</div></section>`}
   return `<aside class="forge" aria-label="后勤计算器">${head}<div class="forge-cards">${lines.map(card).join('')}</div><div class="forge-sum">${forgeSum(c)}</div></aside>`
@@ -410,7 +410,7 @@ function forgeRedraw(id){
   const again=box.querySelector(`[data-forge-n="${CSS.escape(id)}"]`)
   if(again&&input){again.focus();try{again.setSelectionRange(at,at)}catch{}}
   const tile=page.querySelector(`[data-forge-pick="${CSS.escape(id)}"]`), n=inPlan(id)?.n
-  if(tile){tile.classList.toggle('in',!!n);tile.querySelector('em')?.remove();if(n)tile.insertAdjacentHTML('beforeend',`<em>${queues(byId.get(id),n)}</em>`)}
+  if(tile){tile.classList.toggle('in',!!n);tile.querySelector('em')?.remove();if(n)tile.insertAdjacentHTML('beforeend',`<em>×${queues(byId.get(id),n)}</em>`)}
 }
 /** 左右各半；收起的一边变成窄条，点它展开。 */
 const forged=main=>{

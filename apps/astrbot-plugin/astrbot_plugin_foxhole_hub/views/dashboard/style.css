@@ -1,0 +1,531 @@
+/* 颜色跟随 AstrBot 面板注入的主题变量，单独打开时用后备值。 */
+:root {
+  --fg: var(--astrbot-color-text, #1f2328);
+  --muted: var(--astrbot-color-text-secondary, #656d76);
+  --bg: var(--astrbot-color-background, #f6f7f9);
+  --card: var(--astrbot-color-surface, #ffffff);
+  --line: var(--astrbot-color-border, #d9dde3);
+  --accent: var(--astrbot-color-primary, #3b6fd8);
+  --on-accent: var(--astrbot-color-on-primary, #ffffff);
+  --bad: var(--astrbot-color-error, #cf3b3b);
+  --ok: #2f9e5b;
+  --warn: #c98a12;
+  --daily: #7b5cd6;
+  --urgent: #d9534f;
+  --change: #2f86c9;
+  color-scheme: light dark;
+}
+html[data-theme="dark"] {
+  --ok: #4cc27e;
+  --warn: #e0a83a;
+  --daily: #a38bf0;
+  --change: #5aa9e6;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+.fh {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 20px 40px;
+  display: grid;
+  gap: 16px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.fh-sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+.fh-meta,
+.fh-small,
+.fh-legend {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fh-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.fh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fh-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  cursor: pointer;
+}
+.fh-btn:hover {
+  border-color: var(--accent);
+}
+.fh-btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.fh-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.fh-btn.fh-mini {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+.fh-btn.fh-danger:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.fh-alerts {
+  display: grid;
+  gap: 8px;
+}
+.fh-alerts:empty {
+  display: none;
+}
+.fh-alert {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--warn);
+  background: var(--card);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.fh-alert.fh-is-bad {
+  border-left-color: var(--bad);
+}
+.fh-alert.fh-is-info {
+  border-left-color: var(--accent);
+}
+.fh-alert strong {
+  margin-right: 6px;
+}
+
+.fh-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.fh-kpi,
+.fh-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.fh-kpi h2 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.fh-big {
+  font-size: 22px;
+  font-weight: 650;
+  margin: 4px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.fh-big.fh-is-ok {
+  color: var(--ok);
+}
+.fh-big.fh-is-bad {
+  color: var(--bad);
+}
+.fh-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.fh-count {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* 图例 */
+.fh-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fh-dot,
+.fh-bar,
+.fh-dash {
+  display: inline-block;
+  margin-left: 8px;
+}
+.fh-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.fh-dot.fh-ok {
+  background: var(--ok);
+}
+.fh-dot.fh-bad {
+  background: var(--bad);
+}
+.fh-bar {
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+}
+.fh-bar.fh-push {
+  background: var(--change);
+}
+.fh-dash {
+  width: 0;
+  height: 12px;
+  border-left: 2px dashed var(--daily);
+}
+.fh-why {
+  margin-bottom: 8px;
+}
+.fh-why b {
+  font-weight: 600;
+}
+
+/* 24 小时轴（SVG） */
+.fh-axis svg {
+  display: block;
+  width: 100%;
+  height: 96px;
+  overflow: visible;
+}
+.ax-base {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ax-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.ax-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.ax-now {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.ax-now-label {
+  fill: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ax-future {
+  fill: var(--bg);
+}
+.ax-daily {
+  stroke: var(--daily);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.ax-daily-label {
+  fill: var(--daily);
+  font-size: 11px;
+}
+.ax-tick {
+  fill: var(--ok);
+}
+.ax-tick.ax-fail {
+  fill: var(--bad);
+}
+.ax-push {
+  fill: var(--change);
+}
+.ax-push.ax-daily-push {
+  fill: var(--daily);
+}
+.ax-push.ax-urgent {
+  fill: var(--urgent);
+}
+.ax-push.ax-manual {
+  fill: var(--muted);
+}
+
+/* 两栏 */
+.fh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+}
+.fh-subs,
+.fh-items,
+.fh-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fh-subs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.fh-subs li:first-child {
+  border-top: 0;
+}
+.fh-subs .fh-empty {
+  display: block;
+}
+.fh-sess {
+  font-weight: 600;
+  word-break: break-all;
+}
+.fh-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.fh-tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.fh-tag.fh-is-warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.fh-tag.fh-is-ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.fh-tag.fh-is-bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.fh-sub-btns {
+  display: flex;
+  gap: 6px;
+  align-items: start;
+}
+.fh-sub-err {
+  grid-column: 1 / -1;
+  color: var(--bad);
+  font-size: 12px;
+  word-break: break-all;
+}
+.fh-empty {
+  color: var(--muted);
+  padding: 8px 0;
+}
+
+.fh-snap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.fh-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+.fh-items .fh-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fh-items .fh-qty {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fh-prio {
+  display: inline-block;
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 4px;
+  color: var(--on-accent);
+  background: var(--muted);
+}
+.fh-prio.fh-p1 {
+  background: var(--urgent);
+}
+.fh-prio.fh-p2 {
+  background: var(--warn);
+}
+.fh-prio.fh-p3 {
+  background: var(--change);
+}
+
+/* 事件时间轴 */
+.fh-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fh-chip {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.fh-chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.fh-timeline {
+  max-height: 520px;
+  overflow-y: auto;
+  padding-left: 4px;
+}
+.fh-day {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 0 4px;
+  z-index: 1;
+}
+.fh-ev {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  padding: 5px 0 5px 18px;
+  border-left: 2px solid var(--line);
+  margin-left: 5px;
+}
+.fh-ev::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 10px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 2px solid var(--muted);
+}
+.fh-ev.k-push::before {
+  border-color: var(--change);
+  background: var(--change);
+}
+.fh-ev.k-send::before {
+  border-color: var(--ok);
+}
+.fh-ev.k-send.fh-is-bad::before,
+.fh-ev.k-error::before {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+.fh-ev.k-sub::before {
+  border-color: var(--daily);
+}
+.fh-ev.k-start::before,
+.fh-ev.k-manual::before {
+  border-color: var(--accent);
+}
+.fh-ev time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+.fh-ev .fh-ev-text {
+  word-break: break-word;
+}
+.fh-ev .fh-ev-sub {
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+.fh-ev.fh-is-bad .fh-ev-sub {
+  color: var(--bad);
+}
+
+.fh-settings dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+.fh-settings dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fh-settings dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.fh-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  max-width: 360px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+  z-index: 10;
+}
+
+@media (max-width: 900px) {
+  .fh-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fh-grid,
+  .fh-snap {
+    grid-template-columns: 1fr;
+  }
+}

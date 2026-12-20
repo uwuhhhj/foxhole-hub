@@ -82,7 +82,7 @@
   "daily_times": {
     "type": "list",
     "description": "每日定时播报",
-    "hint": "24 小时制，例如 09:00、21:00。留空则不定时播报。",
+    "hint": "24 小时制，例如 09:00、21:00（也认 9：00、9点、0900）。到点时插件会专门醒来检查一次。留空则不定时播报。",
     "items": {
       "type": "string"
     },
@@ -95,11 +95,12 @@
   },
   "subscribers": {
     "type": "list",
-    "description": "已订阅的会话",
-    "hint": "由「/后勤订阅」自动写入，一般不需要手动修改。",
+    "description": "旧版订阅会话（已迁移）",
+    "hint": "1.1 起订阅保存在插件数据目录，在插件页面「运行看板」查看。这里只用于从旧版迁移一次。",
     "items": {
       "type": "string"
     },
-    "default": []
+    "default": [],
+    "invisible": true
   }
 }

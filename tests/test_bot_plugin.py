@@ -67,3 +67,53 @@ def test_card():
     png = render_png(data, fonts, limit=1, stamp="12-19 21:30 更新")
     assert png.startswith(b"\x89PNG")
     assert render_png({**data, "ship": []}, fonts, kind="make").startswith(b"\x89PNG")
+
+
+def test_times():
+    assert report.parse_time("09:00") == (9, 0)
+    assert report.parse_time(" 9：30 ") == (9, 30)
+    assert report.parse_time("21点") == (21, 0)
+    assert report.parse_time("0745") == (7, 45)
+    assert report.parse_time("25:00") is None
+    assert report.parse_time("早上") is None
+    assert report.bad_times(["09:00", "abc"]) == ["abc"]
+    now = datetime(2026, 12, 19, 10, 0)
+    assert report.next_daily(now, ["09:00", "21：00"]) == datetime(2026, 12, 19, 21, 0)
+    assert report.next_daily(now, ["9:00"]) == datetime(2026, 12, 20, 9, 0)
+    assert report.next_daily(now, []) is None
+
+
+def test_pusher_why_and_restore():
+    p, now = report.Pusher(), datetime(2026, 12, 19, 8, 0)
+    kw = {"min_prio": 0, "on_change": True, "cooldown": 60, "times": ["9：00"]}
+    assert p.check(data, now, **kw) is None
+    assert "首次" in p.why
+    less = {**data, "make": [cloth, {**truck, "short": 4}]}
+    assert p.check(less, now + timedelta(minutes=10), **kw) == "change"
+    assert p.check(data, now + timedelta(minutes=20), **kw) is None
+    assert "冷却" in p.why
+    # 全角冒号的定时播报也能触发，恢复状态后同一天不再重复。
+    assert p.check(data, now + timedelta(minutes=61), **kw) == "daily"
+    q = report.Pusher.from_dict(p.to_dict())
+    assert q.check(data, now + timedelta(minutes=70), **kw) is None
+    assert q.why == "需求没有变化"
+
+
+def test_state(tmp_path):
+    import sys
+
+    sys.path.insert(0, "apps/astrbot-plugin")
+    from astrbot_plugin_foxhole_hub.state import State
+
+    s = State(tmp_path / "state.json")
+    assert s.merge_subscribers(["a:GroupMessage:1", "a:GroupMessage:1"]) == 1
+    s.log("push", "推送", reason="daily")
+    s.ticks.append({"at": "x", "ok": True, "push": ""})
+    s.pusher.fired["09:00"] = "2026-12-19"
+    s.save()
+    t = State(tmp_path / "state.json")
+    assert t.subscribers == ["a:GroupMessage:1"] and t.migrated
+    assert t.log("send", "ok")["id"] == 2
+    assert t.pusher.fired == {"09:00": "2026-12-19"} and len(t.ticks) == 1
+    (tmp_path / "state.json").write_text("{", encoding="utf-8")
+    assert State(tmp_path / "state.json").subscribers == []

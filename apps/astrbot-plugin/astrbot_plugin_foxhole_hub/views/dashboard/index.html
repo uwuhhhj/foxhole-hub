@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>后勤播报运行看板</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="fh">
+      <header class="fh-head">
+        <div>
+          <h1>后勤播报 <span class="fh-sub">运行看板</span></h1>
+          <p class="fh-meta" id="meta">正在连接插件……</p>
+        </div>
+        <div class="fh-actions">
+          <button type="button" id="refresh" class="fh-btn">刷新</button>
+          <button type="button" id="check" class="fh-btn">立即检查</button>
+          <button type="button" id="push-all" class="fh-btn fh-primary">推送到全部会话</button>
+        </div>
+      </header>
+
+      <section id="alerts" class="fh-alerts" aria-live="polite"></section>
+
+      <section class="fh-kpis">
+        <article class="fh-kpi" id="kpi-hub">
+          <h2>Hub 连接</h2>
+          <p class="fh-big" id="hub-state">—</p>
+          <p class="fh-small" id="hub-detail"></p>
+        </article>
+        <article class="fh-kpi">
+          <h2>下次轮询</h2>
+          <p class="fh-big" id="next-tick">—</p>
+          <p class="fh-small" id="tick-detail"></p>
+        </article>
+        <article class="fh-kpi">
+          <h2>下次定时播报</h2>
+          <p class="fh-big" id="next-daily">—</p>
+          <p class="fh-small" id="daily-detail"></p>
+        </article>
+        <article class="fh-kpi">
+          <h2>上次推送</h2>
+          <p class="fh-big" id="last-push">—</p>
+          <p class="fh-small" id="push-detail"></p>
+        </article>
+      </section>
+
+      <section class="fh-card">
+        <div class="fh-card-head">
+          <h2>24 小时轴</h2>
+          <p class="fh-legend">
+            <span class="fh-dot fh-ok"></span>轮询
+            <span class="fh-dot fh-bad"></span>读取失败
+            <span class="fh-bar fh-push"></span>推送
+            <span class="fh-dash"></span>定时播报
+          </p>
+        </div>
+        <p class="fh-why" id="why"></p>
+        <div class="fh-axis" id="axis"></div>
+      </section>
+
+      <div class="fh-grid">
+        <section class="fh-card">
+          <div class="fh-card-head">
+            <h2>订阅会话 <span class="fh-count" id="sub-count">0</span></h2>
+          </div>
+          <ul class="fh-subs" id="subs"></ul>
+        </section>
+        <section class="fh-card">
+          <div class="fh-card-head">
+            <h2>当前需求</h2>
+            <p class="fh-small" id="snap-meta"></p>
+          </div>
+          <div class="fh-snap">
+            <div>
+              <h3>缺货待造 <span class="fh-count" id="make-count">0</span></h3>
+              <ol class="fh-items" id="make"></ol>
+            </div>
+            <div>
+              <h3>待运前线 <span class="fh-count" id="ship-count">0</span></h3>
+              <ol class="fh-items" id="ship"></ol>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="fh-card">
+        <div class="fh-card-head">
+          <h2>时间轴</h2>
+          <div class="fh-filters" id="filters" role="group" aria-label="筛选事件"></div>
+        </div>
+        <ol class="fh-timeline" id="events"></ol>
+      </section>
+
+      <section class="fh-card fh-settings">
+        <h2>当前设置</h2>
+        <dl id="settings"></dl>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

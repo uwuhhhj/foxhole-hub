@@ -1,4 +1,4 @@
-import {$, api, admin, modal, dialog, notify, esc, path, warehouse, types, foot} from './ui.js'
+import {$, api, admin, modal, dialog, notify, showError, esc, path, warehouse, types, foot} from './ui.js'
 import {clockField,gameClock,importClock} from './paste.js'
 import {tierField} from './locations.js'
 import {prepare, check, report} from './validate.js'
@@ -63,7 +63,8 @@ export function batchImport(navigate,text=''){
           out.textContent=''
           out.insertAdjacentHTML('beforeend',`<span class="badge active">已保存 v${saved.version}</span>`)
         }catch(e){
-          out.textContent=e.message+(/修改仓库|状态/.test(e.message)?' 请重新解析后再提交。':'')
+          if(e.status===409||/修改仓库|状态/.test(e.message))e.message+=' 这个仓库没有保存，输入已保留。请重新解析后再提交。'
+          showError(out,e)
         }
       }
       const failed=picks.length-ok
@@ -113,7 +114,7 @@ export function batchImport(navigate,text=''){
       items=data
       save.disabled=!usable
       review.scrollIntoView({block:'nearest'})
-    }catch(e){err.textContent=e.message}
+    }catch(e){showError(err,e)}
     finally{button.disabled=false}
   }
 }

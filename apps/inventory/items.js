@@ -1,4 +1,4 @@
-import {$, api, admin, title, esc, empty, notify, time} from './ui.js'
+import {$, api, admin, title, esc, empty, notify, showError, time} from './ui.js'
 import {icon, label, setCustom, loadJson} from './game.js'
 
 // 上传图片裁成 72×72 PNG，与旧站一致。
@@ -45,7 +45,7 @@ export async function items(show,navigate){
       await api('/inventory/item-custom','PUT',{original:f.original.value,name:f.name.value,icon_png,clear_icon:f.clear.checked})
       notify('已保存。')
       navigate('items')
-    }catch(x){err.textContent=x.message}finally{button.disabled=false}
+    }catch(x){showError(err,x)}finally{button.disabled=false}
   }
   $('#customs').onclick=async e=>{
     const t=e.target.closest('[data-edit],[data-reset]')
@@ -61,6 +61,6 @@ export async function items(show,navigate){
     try{
       await api('/inventory/item-custom','PUT',{original:t.dataset.reset,name:'',clear_icon:true})
       navigate('items')
-    }catch(x){notify(x.message)}
+    }catch(x){notify(x)}
   }
 }

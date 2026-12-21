@@ -11,6 +11,7 @@ from . import (
     community,
     customize,
     devices,
+    diagnostics,
     imports,
     inventory,
     locations,
@@ -24,8 +25,10 @@ app = FastAPI(
     version="1.0.0",
     openapi_url=None if os.getenv("HUB_PRODUCTION") == "1" else "/openapi.json",
 )
+app.middleware("http")(diagnostics.record_errors)
 for module in (
     auth,
+    diagnostics,
     devices,
     inventory,
     imports,

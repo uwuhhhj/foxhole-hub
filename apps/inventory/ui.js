@@ -1,3 +1,4 @@
+import {showAlert, formError} from './errors.js'
 export const $ = selector => document.querySelector(selector)
 export const page = $('#page')
 export const dialog = $('#dialog')
@@ -70,16 +71,31 @@ const errors = {
   location_missing:'没有找到地点，请刷新后重试。',location_in_use:'地点下仍有仓库记录，请先把仓库移到其他地点。',
   location_identity_reserved:'已有相同地区、城镇和设施的地点。',invalid_region:'请检查地图名称。',
   missing_header:'缺少游戏表头，批量导入需要每段都带表头。',too_many_warehouses:'一次最多导入 40 个仓库。',
-  feedback_missing:'反馈已被删除，请刷新。',invalid_item:'请检查物品名称。'
+  feedback_missing:'反馈已被删除，请刷新。',invalid_item:'请检查物品名称。',
+  template_missing:'核对表已被删除，请刷新。',map_missing:'没有找到这张地图。',icon_missing:'图标不存在。',done_needs_claim:'请先领取再标记完成。',blank_task:'请填写任务标题。',
+  device_invalid:'设备令牌无效。',bot_token_invalid:'机器人令牌无效。',
+  base_only:'只有基础模板可以修改物资优先级。',internal_error:'服务器内部错误（500）。服务器已记录错误编号，请稍后重试或反馈。'
 }
 
 let timer
+/** 普通提示几秒后消失；传入异常时改为常驻的错误提示，带时间、状态码、错误编号，可复制和反馈。 */
 export function notify(message) {
+  if (message instanceof Error) {
+    if (message.silent) return
+    showAlert(message)
+    return
+  }
   const node = $('#notice')
   node.textContent = message
   node.hidden = false
   clearTimeout(timer)
   timer = setTimeout(()=>node.hidden=true,4500)
+}
+/** 表单里的错误：原因下面附一行时间、状态码和编号，可打开详情与反馈。 */
+export function showError(node, e) {
+  if (!node) return
+  if (e instanceof Error && !e.silent) formError(node, e)
+  else node.textContent = e?.message || String(e || '')
 }
 
 export function signedOut(reason='') {
@@ -98,31 +114,68 @@ export function signedOut(reason='') {
   $('#auth-error').textContent = reason
 }
 
-export async function api(url, method='GET', body) {
+// 接口地址只按模板记录：已知的路径词原样保留，编号、用户名、物品名等一律换成 :id，不带查询参数。
+const routeWords = new Set(['account-events','accounts','actions','admin','aims','archive','auth','batch','bot','changes','claims','demand','devices',
+  'errors','events','export','feedback','guides','history','inventory','item-custom','item-icons','locations','login','logistics','logout','map-notes',
+  'maps','me','note','notice','order','parse','password','presence','priorities','profile','register','resync','site','snapshot','status','stock',
+  'structures','summary','tasks','templates','tokens','trends','warehouses'])
+export const routeOf = url => '/' + url.split(/[?#]/)[0].split('/').filter(Boolean).map(s=>routeWords.has(s)?s:':id').join('/')
+const READ_LIMIT = 20000, WRITE_LIMIT = 30000
+const statusText = {
+  400:'请求格式有误，请刷新页面后重试。', 403:'权限不足。', 404:'没有找到要访问的内容或接口（404）。网页可能不是最新版本，请刷新页面；仍然出现请反馈。',
+  405:'接口不支持这个操作（405），请刷新页面后重试。', 409:'内容已被其他人修改，请刷新后核对。', 413:'内容过大，请分仓导入。',
+  422:'请检查名称、数量和必填字段。', 429:errors.try_later, 500:'服务器内部错误（500）。服务器已记录错误编号，请稍后重试或反馈。',
+  502:'服务暂时不可用（网关 502），可能正在更新，请稍后重试。', 503:'服务暂时不可用（503），可能正在更新，请稍后重试。',
+  504:'服务器响应超时（网关 504）。如果刚才在保存，请刷新核对是否已保存后再决定是否重试。'
+}
+/** 统一的接口错误：message 为中文原因，另带 status、code、requestId、method、route、kind、at。 */
+export function apiError(message, fields) {
+  return Object.assign(Error(message), {code:'', status:0, requestId:'', at:Date.now(), ...fields})
+}
+
+export async function api(url, method='GET', body, {timeout}={}) {
   const headers = {}
   if (state.token) headers.Authorization = 'Bearer ' + state.token
   if (body) headers['Content-Type'] = 'application/json'
-  let response
+  const route = routeOf(url), write = method !== 'GET'
+  const ctrl = new AbortController(), limit = timeout ?? (write ? WRITE_LIMIT : READ_LIMIT)
+  const clock = setTimeout(()=>ctrl.abort(), limit)
+  let response, data
   try {
-    response = await fetch('/api/v1' + url, {
-      method,headers,body:body ? JSON.stringify(body) : undefined,cache:'no-store'
-    })
-  } catch {
-    throw Error('无法连接服务，请检查网络后重试。')
+    try {
+      response = await fetch('/api/v1' + url, {
+        method,headers,body:body ? JSON.stringify(body) : undefined,cache:'no-store',signal:ctrl.signal
+      })
+    } catch {
+      // 请求没有到达服务器或没有返回：没有状态码和错误编号。写操作可能已经生效，提示先核对，不自动重试。
+      const timedOut = ctrl.signal.aborted
+      throw apiError(timedOut
+        ? (write ? '服务器响应超时，本次修改可能已保存也可能没有。请刷新核对后再决定是否重试。' : '服务器响应超时，请稍后重试。')
+        : (navigator.onLine === false ? '网络已断开，请检查网络后重试。' : '无法连接服务，请检查网络或代理后重试。') + (write ? '本次修改没有确认保存。' : ''),
+        {kind: timedOut ? 'timeout' : 'network', code: timedOut ? 'timeout' : 'network', method, route})
+    }
+    if (response.status === 204) return
+    data = await response.json().catch(()=>null)
+  } finally {
+    clearTimeout(clock)
   }
-  if (response.status === 204) return
-  const data = await response.json().catch(()=>null)
   if (response.ok) return data
+  const requestId = response.headers.get('X-Request-ID') || ''
+  const meta = {status: response.status, requestId, method, route, kind:'api'}
   if (response.status===401 && state.token) {
     signedOut(errors.session_invalid)
-    throw Error(errors.session_invalid)
+    throw apiError(errors.session_invalid, {...meta, code:'session_invalid', silent:true})
   }
   const code = data?.detail
   if (typeof code==='string' && code.startsWith('invalid_row:'))
-    throw Error(`第 ${code.split(':')[1]} 行有误，请使用「物品名,非负整数」。`)
+    throw apiError(`第 ${code.split(':')[1]} 行有误，请使用「物品名,非负整数」。`, {...meta, code:'invalid_row'})
+  // 422 的字段数组只取字段路径，不带提交的值。
+  const fields = Array.isArray(code) ? [...new Set(code.map(d=>(d?.loc||[]).filter(x=>x!=='body').join('.')).filter(Boolean))].slice(0,4) : []
   // 附上错误码和状态，调用方据此决定是否重新读取；不自动重放写操作。
-  throw Object.assign(Error(errors[code] || ({403:'权限不足。',413:'内容过大，请分仓导入。',422:'请检查名称、数量和必填字段。',429:errors.try_later})[response.status]
-    || `请求失败（${response.status}），请稍后重试。`), {code: typeof code==='string' ? code : '', status: response.status})
+  const known = typeof code==='string' && errors[code]
+  const message = known || (fields.length ? `请检查这些字段：${fields.join('、')}。` : '') || statusText[response.status]
+    || (response.status >= 500 ? `服务器出错（${response.status}），请稍后重试或反馈。` : `请求失败（${response.status}），请稍后重试或反馈。`)
+  throw apiError(message, {...meta, code: typeof code==='string' && /^[a-z_]{2,60}$/.test(code) ? code : ''})
 }
 
 export function modal(heading, body, submit, large=false) {
@@ -136,12 +189,16 @@ export function modal(heading, body, submit, large=false) {
     event.preventDefault()
     const button = form.querySelector('[type=submit]')
     const err = form.querySelector('.error')
+    // 上一次提交还没返回时不再发送，避免重复写入。
+    if (button.disabled) return
     err.textContent=''
     button.disabled=true
     try {
       await submit(Object.fromEntries(new FormData(form)),form)
     } catch (e) {
-      err.textContent=e.message
+      if (e.code==='version_conflict' && e.message===errors.version_conflict)
+        e.message += ' 你填写的内容仍在这里，可先复制，关闭后重新打开查看最新内容。'
+      showError(err,e)
       err.scrollIntoView({block:'nearest'})
     } finally {
       button.disabled=false

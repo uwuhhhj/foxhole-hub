@@ -382,3 +382,6 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .forge .low{color:var(--low)}.forge .ok{color:var(--ok)}
 @media(max-width:1180px){.forge-split{grid-template-columns:minmax(0,1fr)}.forged,.forged.fold-left,.forged.fold-right{grid-template-columns:minmax(0,1fr)}.forge,.forge-rail{position:static;max-height:none;height:auto;writing-mode:horizontal-tb;width:100%;padding:10px 16px}.forge{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:1180px){.forge-bar>span>:first-child{display:none}.forge-head{position:static}}
+/* 版本冲突：保存没有生效，草稿保留，列出对方也改过的物品，核对后才能覆盖。calm 为编辑期间他人已修改的预告。 */
+.clash{display:grid;gap:8px;margin:0 0 14px;padding:14px 16px;background:var(--panel);border-left:4px solid var(--low);overflow-wrap:anywhere}.clash.calm{border-left-color:var(--wip)}.clash b{font-weight:650}.clash p{color:var(--soft)}
+.clash blockquote{margin:0;padding:8px 12px;background:var(--raise);white-space:pre-line;max-height:160px;overflow:auto}.clash-acts{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.clash-acts .solid:disabled{opacity:.6;cursor:wait}

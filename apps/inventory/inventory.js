@@ -1,4 +1,4 @@
-import {$, state, api, admin, dialog, modal, notify, title, foot, path, warehouse, esc,
+import {$, state, api, admin, dialog, modal, notify, showError, title, foot, path, warehouse, esc,
   options, types, statuses, status, place, time, empty, tierBadge, age} from './ui.js'
 import {zoneOf} from './board-data.js'
 import {importStock, saveSnapshot, clockField} from './paste.js'
@@ -92,7 +92,7 @@ export async function warehouses(show,navigate){
   const exporting=excel=>async e=>{
     const b=e.currentTarget
     b.disabled=true
-    try{await exportAll(list,locs,maps,excel)}catch(err){notify(err.message)}finally{b.disabled=false}
+    try{await exportAll(list,locs,maps,excel)}catch(err){notify(err)}finally{b.disabled=false}
   }
   $('#csv').onclick=exporting(false)
   if(admin())$('#xlsx').onclick=exporting(true)
@@ -138,7 +138,7 @@ export async function warehouses(show,navigate){
       Object.assign(loc,await api('/inventory/locations/'+encodeURIComponent(loc.id),'PUT',{region,town,structure,tier:homes[zone][0],version}))
       notify(`「${region} ${town}」已归到${homes[zone][0]}仓库。`)
       places()
-    }catch(e){notify(e.message);reload()}
+    }catch(e){notify(e);reload()}
   }
   $('#scope').onchange=$('#query').oninput=places
   const locOf=id=>locs.find(l=>l.id===id)
@@ -225,7 +225,7 @@ async function log(w){
     const events=await api(warehouse(w.id)+'/history')
     modal('操作记录 · '+w.name,events.length?`<div class="panel">${events.map(e=>`<div class="row">
       <div><b>${labels[e.action]||esc(e.action)}</b> · v${e.version}<p class="muted">${esc(e.username)} · ${time(e.at)}</p></div></div>`).join('')}</div>`:empty('上线后暂无操作记录'))
-  }catch(e){notify(e.message)}
+  }catch(e){notify(e)}
 }
 
 function action(w,key,navigate){
@@ -294,7 +294,7 @@ export async function detail(show,navigate,id){
       }
       if(admin()){
         $('#log').onclick=()=>log(w)
-        $('#attrs').onclick=()=>editWarehouse(w,saved=>navigate('detail',saved.id)).catch(e=>notify(e.message))
+        $('#attrs').onclick=()=>editWarehouse(w,saved=>navigate('detail',saved.id)).catch(e=>notify(e))
         document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(w,b.dataset.action,navigate))
       }
       return
@@ -329,9 +329,35 @@ export async function detail(show,navigate,id){
         const clock=$('#adjust input[name=clock]').value
         await saveSnapshot(w,sections,clock,navigate,null,changes.size)
       }catch(e){
-        if($('#adjust .error'))$('#adjust .error').textContent=e.message
+        showError($('#adjust .error'),e)
+        if(e.code==='version_conflict')await clash(sections,changes)
       }finally{button.disabled=false}
     }
+  }
+  /** 保存时版本冲突：不覆盖、不重放。读取最新库存，列出对方也改过的行；结构没变时可由用户确认后载入最新版本并保留自己改的行。 */
+  async function clash(mine,changes){
+    const box=$('#adjust .error')
+    const latest=await api(warehouse(w.id)).catch(()=>null)
+    if(!box?.isConnected)return
+    const edits=[...changes].map(k=>{const [i,j]=k.split('-').map(Number);return {i,j,row:w.sections[i].rows[j],qty:mine[i].rows[j].qty}})
+    const list=edits.map(e=>`${e.row.name} → ${e.qty.toLocaleString()}`).join('、')
+    const fits=latest&&latest.sections.length===w.sections.length&&latest.sections.every((s,i)=>s.rows.length===w.sections[i].rows.length&&s.rows.every((r,j)=>r.name===w.sections[i].rows[j].name))
+    const theirs=fits?edits.filter(e=>latest.sections[e.i].rows[e.j].qty!==e.row.qty):[]
+    box.insertAdjacentHTML('beforeend',`<span class="clash-note">${latest?`最新为 v${latest.version}，采集于 ${time(latest.observed_at)}。`:'读取最新库存失败，请稍后点「取消」重新打开。'}
+      你改的 ${edits.length} 行：${esc(list)}。${theirs.length?`其中 ${theirs.length} 行对方也改过：${theirs.map(e=>`${esc(e.row.name)}（原 ${e.row.qty.toLocaleString()}，现 ${latest.sections[e.i].rows[e.j].qty.toLocaleString()}）`).join('、')}。`:''}
+      ${fits?'<button type="button" class="link" id="rebase">载入最新库存，保留我改的行</button>':latest?'仓库的行已变化，请记下修改后点「取消」重新编辑。':''}</span>`)
+    $('#rebase')?.addEventListener('click',()=>{
+      // 用户确认后才换成最新版本；随后仍需再次点击保存并确认。
+      const clock=$('#adjust input[name=clock]')?.value
+      Object.assign(w,latest)
+      render(true)
+      if(clock)$('#adjust input[name=clock]').value=clock
+      for(const e of edits){
+        const input=document.querySelector(`#items [data-section="${e.i}"][data-row="${e.j}"]`)
+        if(input){input.value=e.qty;input.dispatchEvent(new Event('input',{bubbles:true}))}
+      }
+      notify('已载入最新库存并保留你改的行，请核对后再保存。')
+    })
   }
   render(false)
 }

@@ -41,7 +41,7 @@ export async function feedback(show,navigate){
         list.splice(list.indexOf(f),1)
       }
       render()
-    }catch(err){notify(err.message)}finally{t.disabled=false}
+    }catch(err){notify(err)}finally{t.disabled=false}
   }
   render()
 }

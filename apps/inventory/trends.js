@@ -49,7 +49,7 @@ export function showTrend(name){
       const legacy=$('#legacy').checked?data.legacy.filter(([t])=>days>=3650||t>=cutoff).map(([t,q])=>[t,q]):[]
       $('#trend').innerHTML=`${stats(data.points)}${chart(data.points)}
         ${$('#legacy').checked?`<h3 class="sub-head">旧站曲线</h3>${legacy.length?stats(legacy)+chart(legacy,legacy.at(-1)[0]):'<p class="muted">所选范围内没有旧站记录</p>'}`:''}`
-    }catch(e){notify(e.message)}
+    }catch(e){notify(e)}
   }
   $('#range').onchange=$('#legacy').onchange=render
   render()

@@ -36,22 +36,49 @@ def priorities(user: User):
         return db.execute(PRIORITIES + " ORDER BY level,item").fetchall()
 
 
-@router.put("/priorities/{item}", response_model=Priority | None)
+class PriorityEdit(PriorityChange):
+    item: Text
+
+
+def write_priorities(db, edits: list[PriorityEdit], actor):
+    keys = db.execute(
+        "SELECT item_key(name) AS k FROM unnest(%s::text[]) AS names(name)",
+        ([e.item for e in edits],),
+    ).fetchall()
+    changes = {row["k"]: e.level for row, e in zip(keys, edits, strict=True)}
+    if "" in changes or len(changes) != len(edits):
+        raise HTTPException(422, "invalid_item")
+    remove = [k for k, level in changes.items() if not level]
+    if remove:
+        db.execute("DELETE FROM item_priorities WHERE item=ANY(%s)", (remove,))
+    updates = [(k, level, actor) for k, level in changes.items() if level]
+    if updates:
+        with db.cursor() as cur:
+            cur.executemany(
+                """INSERT INTO item_priorities(item,level,actor) VALUES(%s,%s,%s)
+                   ON CONFLICT(item) DO UPDATE SET level=excluded.level,actor=excluded.actor,at=now()""",
+                updates,
+            )
+    return list(changes)
+
+
+@router.put("/priorities/{item:path}", response_model=Priority | None)
 def set_priority(item: str, body: PriorityChange, user: User):
-    """level 为 0 时取消优先级。物品名可带箱装后缀，按统一键保存。"""
+    """level 为 0 时取消优先级。物品名可含斜杠和箱装后缀，按统一键保存。"""
     admin(user)
     if not 1 <= len(item.strip()) <= 180:
         raise HTTPException(422, "invalid_item")
     with connect() as db:
-        key = db.execute("SELECT item_key(%s) AS k", (item,)).fetchone()["k"]
-        if not body.level:
-            db.execute("DELETE FROM item_priorities WHERE item=%s", (key,))
-            return None
+        edit = PriorityEdit(item=item, level=body.level)
+        # 旧客户端仍逐项写入。让已打开的基础模板能检测到这些变更。
         db.execute(
-            """INSERT INTO item_priorities(item,level,actor) VALUES(%s,%s,%s)
-               ON CONFLICT(item) DO UPDATE SET level=excluded.level,actor=excluded.actor,at=now()""",
-            (key, body.level, user["id"]),
+            """UPDATE demand_layers SET version=version+1,updated_at=now(),updated_by=%s
+               WHERE base AND NOT deleted""",
+            (user["id"],),
         )
+        [key] = write_priorities(db, [edit], user["id"])
+        if not body.level:
+            return None
         return db.execute(PRIORITIES + " WHERE item=%s", (key,)).fetchone()
 
 

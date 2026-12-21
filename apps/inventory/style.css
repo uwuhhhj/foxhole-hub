@@ -138,7 +138,37 @@ dialog .info,dialog .panel{margin-bottom:0}
 dialog .items{grid-template-columns:1fr}
 dialog .item{min-height:36px;padding:8px 12px}
 .footer{justify-content:flex-end;margin-top:6px}
-.notice{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);max-width:92vw;width:max-content;z-index:5;padding:13px 21px;background:var(--deep);color:white;box-shadow:0 6px 25px #172d3530}
+/* 提示区：普通提示几秒后消失；错误提示常驻，可复制、反馈、查看最近错误。打开弹窗时整块移进弹窗。 */
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:min(620px,94vw);pointer-events:none}
+.toasts>*{pointer-events:auto}
+.notice{max-width:92vw;width:max-content;padding:13px 21px;background:var(--deep);color:white;box-shadow:0 6px 25px #172d3530}
+.alert{position:relative;display:grid;gap:10px;width:min(620px,94vw);padding:14px 46px 14px 18px;background:var(--deep);border:1px solid var(--low);border-left:4px solid var(--low);box-shadow:0 10px 34px #0008;text-align:left}
+.alert b{font-weight:650;overflow-wrap:anywhere}
+.err-main{display:grid;gap:4px}
+.err-meta{display:block;color:var(--soft);font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+.err-meta .link{font:13px/1.5 inherit;margin-left:6px;font-family:inherit}
+.err-acts{display:flex;gap:8px;flex-wrap:wrap}
+.err-acts button{min-height:32px;padding:4px 12px;font-size:13px}
+.err-close{position:absolute;top:6px;right:8px;font-size:22px;color:var(--soft)}
+.clash-note{display:block;margin-top:6px;color:var(--ink)}
+.err-copy{position:fixed;left:-9999px;top:0;width:10px;height:10px}
+.err-list{display:grid;gap:8px;max-height:58svh;overflow:auto;margin:14px 0}
+.err-item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);background:var(--bg)}
+.err-item.on{border-color:var(--low)}
+.err-item>div:first-child{display:grid;gap:3px;min-width:0}
+.err-form textarea{font:13px/1.6 var(--mono)}
+.errlog-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.errlog-tools input{flex:1 1 260px;width:auto}
+.errlog-tools select{width:auto}
+.errlog{width:100%;border-collapse:collapse;font-size:14px}
+.errlog th,.errlog td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.errlog th{color:var(--soft);font-weight:600;font-size:13px}
+.errlog td code{font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+.errlog .s5{color:var(--low)}.errlog .s4{color:var(--wip)}
+.errlog button{min-height:30px;padding:3px 10px;font-size:13px}
+.online.stale{color:var(--wip)}
+@media(max-width:760px){.toasts{bottom:12px}.alert{padding:12px 40px 12px 14px}.err-item{flex-direction:column}
+  .errlog thead{display:none}.errlog tr{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 4px;border-bottom:1px solid var(--line)}.errlog td{border:0;padding:0}.errlog td:nth-child(3),.errlog td:nth-child(5){grid-column:1/3}}
 .preview{max-height:240px;overflow:auto;border:1px solid var(--line)}
 .preview .bar{padding:8px 12px;background:var(--raise)}
 .preview .panel{border:none}

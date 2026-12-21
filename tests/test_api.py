@@ -591,6 +591,80 @@ def test_game_data_package():
     assert {"packages/game-data/aliases.json", "packages/game-data/items.json"} <= set(tracked)
 
 
+@pytest.mark.parametrize("item", ["曲射/火箭弹", "ARC/RPG", "穿甲/火箭弹"])
+def test_priority_with_slash_without_stock(admin, item):
+    path = I + "/priorities/" + item.replace("/", "%2F")
+    result = admin.put(path, json={"level": 3})
+    assert result.status_code == 200
+    assert result.json()["item"] == item.lower()
+    assert admin.get(I + "/priorities").json() == [result.json()]
+    assert admin.put(path, json={"level": 0}).json() is None
+    assert admin.get(I + "/priorities").json() == []
+
+
+def test_demand_priority_transaction(admin):
+    base = admin.get(I + "/demand").json()[0]
+    path = I + "/demand/" + base["id"]
+    body = {"name": base["name"], "enabled": True, "version": base["version"]}
+
+    def save(level):
+        items = [{"item": "ATRPGIndirectAmmo", "need": level * 30}]
+        edits = [{"item": "曲射/火箭弹", "level": level}]
+        return admin.put(path, json={**body, "items": items, "priority_changes": edits})
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(save, [2, 3]))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    winner = next(n for n, r in enumerate(results, 2) if r.status_code == 200)
+    saved = admin.get(I + "/demand").json()[0]
+    assert saved["items"][0]["need"] == winner * 30
+    assert admin.get(I + "/priorities").json()[0]["level"] == winner
+    body["version"] = saved["version"]
+    clear = {"item": "曲射/火箭弹", "level": 0}
+    duplicate = {"item": "曲射/火箭弹（箱装）", "level": 1}
+    assert admin.put(path, json={**body, "priority_changes": [clear, duplicate]}).status_code == 422
+    assert admin.get(I + "/demand").json()[0] == saved
+    assert admin.get(I + "/priorities").json()[0]["level"] == winner
+    add = {"item": "ARC/RPG", "level": 3}
+    assert admin.put(path, json={**body, "priority_changes": [clear, add]}).status_code == 200
+    rows = admin.get(I + "/priorities").json()
+    assert [(r["item"], r["level"]) for r in rows] == [("arc/rpg", 3)]
+    extra = admin.post(I + "/demand", json={"name": "extra"}).json()
+    body.update(version=extra["version"], priority_changes=[clear])
+    assert admin.put(I + "/demand/" + extra["id"], json=body).status_code == 422
+
+
+def test_legacy_priority_invalidates_open_draft(admin):
+    base = admin.get(I + "/demand").json()[0]
+    assert admin.put(I + "/priorities/ARC%2FRPG", json={"level": 3}).status_code == 200
+    body = {"name": base["name"], "enabled": True, "version": base["version"]}
+    assert admin.put(I + "/demand/" + base["id"], json=body).status_code == 409
+
+
+def test_api_diagnostics(member, caplog, monkeypatch):
+    assert member.get("/api/v1/admin/errors").status_code == 403
+    missing = member.put(
+        I + "/unlisted-private-name?secret=private-query", json={"x": "private-body"}
+    )
+    assert missing.status_code == 404
+    request_id = missing.headers["X-Request-ID"]
+    assert request_id in caplog.text
+    promote("testuser", "admin")
+    record = member.get("/api/v1/admin/errors").json()[0]
+    assert record["request_id"] == request_id and record["status"] == 404
+    assert record["route"] == "<unmatched>"
+
+    def broken():
+        raise RuntimeError("private-exception")
+
+    monkeypatch.setattr("hub.main.connect", broken)
+    failed = member.get("/api/health")
+    assert failed.status_code == 500
+    assert failed.headers["X-Request-ID"] in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert "private-" not in caplog.text + failed.text + str(record)
+
+
 def test_priorities_templates_and_trends(admin):
     path = W + "/" + admin.post(W, json={**data, "tier": "前线"}).json()["id"]
     p = I + "/priorities/"

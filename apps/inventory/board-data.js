@@ -124,7 +124,7 @@ export function productionFor(id){
 }
 
 export function reset(){
-  warehouses=[];items=[];layers=[];orders=[];claims=[];guides={};byId=new Map();signature=''
+  warehouses=[];items=[];layers=[];orders=[];claims=[];guides={};byId=new Map();signature='';taken=started
   skipped.clear()
 }
 
@@ -134,9 +134,14 @@ export const perCrate=id=>recipeOf.get(id)?.numberProduced||3
 const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n)
 
 /** 读取全部数据，返回内容是否有变化。 */
+// 几次读取可能同时进行（后台刷新和保存后的刷新），返回顺序不定。只采用比已采用的更晚发出的那次，旧数据不覆盖新数据。
+let started=0, taken=0
 export async function load(){
+  const seq=++started
   const [list,stock,levels,demand,posted,held,refit,source]=await Promise.all([api('/inventory/warehouses'),api('/inventory/stock'),api('/inventory/priorities'),
     api('/inventory/demand'),api('/tasks'),api('/tasks/claims'),api('/guides/frontline'),api('/guides/source'),games()])
+  if(seq<taken)return false
+  taken=seq
   setClaims(held)
   const next=JSON.stringify([list,stock,levels,demand,posted,refit,source,customList()])
   if(next===signature)return false
@@ -450,17 +455,26 @@ export function plan(){
     mats:[...total].map(([m,n])=>({i:byId.get(mats[m][0]),n,crates:Math.ceil(n/mats[m][1])}))}
 }
 
-/** 保存一套模板。version 是开始编辑时的版本，其他人先改过会返回冲突。 */
+/** 保存一套模板。version 是开始编辑时的版本，其他人先改过会返回冲突。
+ *  基础模板的需求和优先级在同一个请求里保存（priority_changes），要么都成功，要么都不生效；叠加模板的优先级随 items[].prio 保存。 */
 export async function saveLayer(layer,{version=layer.version,name=layer.name,enabled=layer.enabled,schedule,expires_at,drafts=new Map()}={}){
   const values=new Map([...layer.values,...drafts])
   const list=[...values].filter(([,v])=>v.need||!layer.base&&v.prio).map(([item,{need,front,prio}])=>({item,need,front,prio:layer.base?0:prio}))
-  const saved=await api('/inventory/demand/'+layer.id,'PUT',{name,enabled,version,schedule,expires_at,items:list})
-  if(layer.base)for(const [id,v] of drafts){
-    if((layer.values.get(id)?.prio||0)===v.prio)continue
-    const i=byId.get(id), keys=i.keys.length?i.keys:[nameKey(i.raw)]
-    for(const k of keys)await api('/inventory/priorities/'+encodeURIComponent(k),'PUT',{level:v.prio})
+  const body={name,enabled,version,schedule,expires_at,items:list}
+  if(layer.base){
+    // 一种物品可能有几个旧的优先级键（别名、箱装后缀），全部改成同一级；按统一键去重，未提交的键保持原值。
+    const changes=new Map()
+    for(const [id,v] of drafts){
+      if((layer.values.get(id)?.prio||0)===(v.prio||0))continue
+      const i=byId.get(id), keys=i?.keys.length?i.keys:[nameKey(i?.raw||id)]
+      for(const k of keys){
+        const key=nameKey(k)
+        if(key&&!changes.has(key))changes.set(key,{item:k,level:v.prio||0})
+      }
+    }
+    if(changes.size)body.priority_changes=[...changes.values()]
   }
-  return saved
+  return api('/inventory/demand/'+layer.id,'PUT',body)
 }
 
 /** 后勤地点，做好的物资送回其中任意一处，就近即可。spots 按存货从多到少排，w、short、full 是存货最多的那处。

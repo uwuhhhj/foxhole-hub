@@ -17,6 +17,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from .auth import User, admin
 from .db import connect
 from .inventory import Input, Position
+from .logistics import PriorityEdit, write_priorities
 from .maps import WAR_API
 
 router = APIRouter(tags=["board"])
@@ -79,6 +80,11 @@ class LayerInput(Input):
 
 class LayerChange(LayerInput):
     version: int = Field(ge=1)
+    priority_changes: list[PriorityEdit] = Field(
+        default_factory=list,
+        max_length=1000,
+        description="仅基础模板。按物品名增量修改，0 取消，与需求同事务保存。",
+    )
 
 
 class Layer(BaseModel):
@@ -242,8 +248,11 @@ def update_layer(lid: UUID, body: LayerChange, user: User):
     admin(user)
     rule = body.schedule
     with connect() as db:
-        if locked(db, lid, body.version)["base"] and (not body.enabled or rule):
+        base = locked(db, lid, body.version)["base"]
+        if base and (not body.enabled or rule):
             raise HTTPException(409, "base_required")
+        if body.priority_changes and not base:
+            raise HTTPException(422, "base_only")
         if rule:
             db.execute(
                 """UPDATE demand_layers SET after_day=%s,before_day=%s,
@@ -256,6 +265,8 @@ def update_layer(lid: UUID, body: LayerChange, user: User):
                version=version+1 WHERE id=%s""",
             (body.name, Jsonb([i.model_dump() for i in body.items]), body.enabled, user["id"], lid),
         )
+        if body.priority_changes:
+            write_priorities(db, body.priority_changes, user["id"])
         row = db.execute(LAYERS + " AND d.id=%s", (lid,)).fetchone()
     return evaluate([row])[0]
 

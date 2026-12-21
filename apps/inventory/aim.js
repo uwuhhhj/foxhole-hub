@@ -100,7 +100,7 @@ function draw(){
 async function send(f){
   const v=f.elements, body={distance:+v.distance.value,azimuth:+v.azimuth.value,note:v.note.value.trim()}
   try{accept(await api('/aims/me','PUT',body));delete f.dataset.dirty;for(const r of roots())fill(r,true)}
-  catch(e){broken=true;notify(e.message)}
+  catch(e){broken=true;notify(e)}
   draw()
 }
 async function click(e){
@@ -109,7 +109,7 @@ async function click(e){
   if('pin' in d)return pin()
   if('follow' in d)return setFollow(d.follow)
   if('clear' in d){
-    try{accept(await api('/aims/me','DELETE'));for(const r of roots())fill(r,true)}catch(x){notify(x.message)}
+    try{accept(await api('/aims/me','DELETE'));for(const r of roots())fill(r,true)}catch(x){notify(x)}
     return draw()
   }
   if(!d.nudge)return

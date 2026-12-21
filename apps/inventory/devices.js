@@ -41,7 +41,7 @@ export async function devices(show,navigate){
     issue('/bot/tokens','机器人令牌','AstrBot 插件配置'))
   const revoke=(attr,path,question)=>document.querySelectorAll(`[${attr}]`).forEach(b=>b.onclick=async()=>{
     if(!confirm(question))return
-    try{await api(path+b.getAttribute(attr),'DELETE');notify('已撤销。');navigate('devices')}catch(x){notify(x.message)}
+    try{await api(path+b.getAttribute(attr),'DELETE');notify('已撤销。');navigate('devices')}catch(x){notify(x)}
   })
   revoke('data-revoke','/devices/','撤销后该设备不能再同步，确定？')
   revoke('data-revoke-bot','/bot/tokens/','撤销后机器人不能再查询后勤需求，确定？')

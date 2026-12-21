@@ -1,4 +1,4 @@
-import {$, page, state, api, admin, superAdmin, dialog, modal, notify, signedOut, title, foot,
+import {$, page, state, api, admin, superAdmin, dialog, modal, notify, signedOut, title, foot, showError,
   mayLeave, passwordField, esc, options, roles, roleName, isAdminRole, time, empty, guest, memberLabel, QQ_PATTERN} from './ui.js'
 import {warehouses,detail,labels} from './inventory.js'
 import {ready} from './game.js'
@@ -12,6 +12,10 @@ import {devices} from './devices.js'
 import {aim} from './aim.js'
 import {setCustom} from './game.js'
 import {batchImport} from './batch.js'
+import {initErrors,logError} from './errors.js'
+import {errorLog} from './errorlog.js'
+
+initErrors({api,notify})
 
 let registering=false
 const form=$('#login'), fields=form.elements
@@ -57,7 +61,7 @@ form.onsubmit=async event=>{
     toggle(false)
     enter(result.profile)
   }catch(e){
-    $('#auth-error').textContent=e.message
+    showError($('#auth-error'),e)
   }finally{
     $('.submit').disabled=$('#toggle').disabled=false
   }
@@ -96,7 +100,7 @@ function profile() {
       notify(Object.keys(body).length?'资料已更新。':'没有改动。')
     })
   $('#logout').onclick=async()=>{
-    try{await api('/auth/logout','POST')}catch(e){notify(e.message)}finally{signedOut()}
+    try{await api('/auth/logout','POST')}catch(e){notify(e)}finally{signedOut()}
   }
   $('#password').onclick=()=>modal('修改密码',`<form>${passwordField('当前密码')}
     ${passwordField('新密码（8 至 72 字节）','new_password',true)}
@@ -116,7 +120,7 @@ const reread=fn=>async values=>{
     if(!['account_conflict','version_conflict','account_missing'].includes(e.code))throw e
     dialog.close()
     navigate('accounts')
-    notify(e.message)
+    notify(e)
   }
 }
 async function accounts(show) {
@@ -246,7 +250,7 @@ async function archive(show,navigate,id){
       const next=await api(`/auth/account-events?limit=${PAGE}`+(last?'&before_id='+last.id:''))
       people.list.push(...next)
       people.more=next.length===PAGE
-    }catch(e){notify(e.message)}finally{people.busy=false}
+    }catch(e){notify(e)}finally{people.busy=false}
     render()
   }
   const render=()=>{
@@ -291,7 +295,7 @@ async function archive(show,navigate,id){
       document.body.append(a);a.click();a.remove()
       setTimeout(()=>URL.revokeObjectURL(url),1000)
       notify('已导出业务数据。它不是可恢复的完整数据库备份。')
-    }catch(err){notify(err.message)}finally{b.disabled=false}
+    }catch(err){notify(err)}finally{b.disabled=false}
   }
   $('#records').onclick=e=>{
     const id=e.target.closest('[data-open]')?.dataset.open
@@ -302,8 +306,8 @@ async function archive(show,navigate,id){
 }
 const locationLabels={edit:'编辑地点',note:'地点备注',delete:'删除地点'}
 
-const routes={list:warehouses,detail,feedback,archive,accounts,guide,items,devices,aim}
-const adminOnly=['archive','accounts']
+const routes={list:warehouses,detail,feedback,archive,accounts,guide,items,devices,aim,errors:errorLog}
+const adminOnly=['archive','accounts','errors']
 let request=0, shown=''
 function navigate(name,id,{quiet=false,record=true}={}){
   if(!mayLeave()){
@@ -340,7 +344,10 @@ function navigate(name,id,{quiet=false,record=true}={}){
   }
   const render=board?openBoard:routes[name]
   ready.then(()=>render(show,navigate,id)).catch(e=>{
-    if(show(empty(e.message)+'<button id="retry">重新加载</button>'))$('#retry').onclick=()=>navigate(name,id)
+    if(e?.silent)return
+    // 后台静默刷新失败时保留当前页面，只标记数据未更新。
+    if(quiet&&request===current)return stale(e)
+    if(show(empty(e.message)+'<p class="error" id="load-error"></p><button id="retry">重新加载</button>')){showError($('#load-error'),e);$('#retry').onclick=()=>navigate(name,id)}
   })
 }
 /** 按地址栏的 #页面/编号 打开，认不出或无权限时回到任务页。 */
@@ -408,9 +415,22 @@ async function beat(){
       $('#online').textContent=state.online.length+' 人在线'
       if($('#online-list'))$('#online-list').innerHTML=onlineList()
       await refresh()
-    }catch{}
+      synced()
+    }catch(e){stale(e)}
   }
   beating=setTimeout(beat,30000)
+}
+// 后台刷新失败不弹窗打扰，只在「在线」处标出数据可能不是最新，并记入最近错误；下一次成功后恢复。
+let lastSync=0
+function synced(){lastSync=Date.now();$('#online').classList.remove('stale');$('#online').title=''}
+function stale(e){
+  if(e?.silent||!state.user)return
+  logError(e,'refresh')
+  const node=$('#online')
+  node.hidden=false
+  node.classList.add('stale')
+  node.textContent='数据未更新'
+  node.title=`后台刷新失败：${e?.message||''}${lastSync?' 最近一次成功：'+new Date(lastSync).toLocaleTimeString('zh-CN',{hour12:false}):''}。页面上未保存的内容不受影响。`
 }
 const since=t=>{
   const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4))
@@ -418,7 +438,7 @@ const since=t=>{
 }
 const onlineList=()=>(state.online||[]).map(o=>`<div class="row"><span class="name"><span class="dot-on"></span>${esc(o.game_name)}
   ${isAdminRole(o.role)?`<small>${roleName(o.role)}</small>`:''}</span><small>在线 ${since(o.since)}</small></div>`).join('')
-$('#online').onclick=()=>modal('在线成员',`<div class="panel" id="online-list">${onlineList()}</div>`)
+$('#online').onclick=()=>modal('在线成员',`${$('#online').classList.contains('stale')?`<p class="info warn">${esc($('#online').title)}</p>`:''}<div class="panel" id="online-list">${onlineList()}</div>`)
 // 静默刷新：看板页自行判断是否正在编辑；仓库管理页只在无弹窗、无筛选且停在顶部时刷新。
 async function refresh(){
   if(miniOpen()||isBoard(state.page))await refreshBoard()
@@ -478,7 +498,7 @@ async function boot(){
     $('#connection').textContent='连接异常'
   }
   if(state.token){
-    try{ enter(await api('/auth/me')) }catch(e){$('#auth-error').textContent=e.message}
+    try{ enter(await api('/auth/me')) }catch(e){showError($('#auth-error'),e)}
   }
 }
 boot()

@@ -1,4 +1,4 @@
-import {$, api, admin, modal, dialog, notify, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
+import {$, api, admin, modal, dialog, notify, showError, esc, path, warehouse, options, state, types, place, foot} from './ui.js'
 import {createRegionNormalizer} from '/game/normalize.js'
 import {loadJson} from './game.js'
 import {tierField} from './locations.js'
@@ -25,8 +25,15 @@ export async function saveSnapshot(w,sections,clock,navigate,identity,changes,po
   if(!confirm(prompt))return
   const body={observed_at:new Date(clock).toISOString(),sections,complete:true,confirm_empty:allZero,...(position?{position}:{})}
   const resync=w?.status==='paused'
-  const saved=w?await api(warehouse(w.id)+(resync?'/resync':'/snapshot'),resync?'POST':'PUT',{...body,version:w.version}):
-    await api(path,'POST',{...identity,...body})
+  let saved
+  try{
+    saved=w?await api(warehouse(w.id)+(resync?'/resync':'/snapshot'),resync?'POST':'PUT',{...body,version:w.version}):
+      await api(path,'POST',{...identity,...body})
+  }catch(e){
+    // 不自动用新版本号重放：保留输入，由用户重新读取后核对。
+    if(e.code==='version_conflict')e.message='这个仓库已被其他人更新，本次没有保存，输入已保留。请重新读取最新库存后核对再提交。'
+    throw e
+  }
   state.editing=false
   dialog.close()
   navigate('detail',saved.id)
@@ -146,7 +153,7 @@ export function importStock(w,navigate,text=''){
       result=data
       save.disabled=!!issues.problems.length&&!admin()
       review.scrollIntoView({block:'nearest'})
-    }catch(e){err.textContent=e.message}
+    }catch(e){showError(err,e)}
     finally{button.disabled=false}
   }
 }

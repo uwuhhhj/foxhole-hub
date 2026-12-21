@@ -238,13 +238,21 @@ const guideBody=g=>(g.text?esc(g.text):'')+(g.marks.length?`${g.text?'\n':''}${m
 const guideText=key=>`<p class="briefing">${guides[key]?guideBody(guides[key]):'管理员还没有填写说明，请先问一下。'}</p>`
 const markRow=marks=>`<div class="mark-list">${marks.map((m,n)=>`<span>${markLink(m,'draft',n)}<button type="button" class="quiet" data-pin="${n}">修改</button><button type="button" class="quiet" data-unpin="${n}">去掉</button></span>`).join('')}${
   marks.length<MAX_MARKS?`<button type="button" class="add-mark" data-pin="">${marks.length?'再加一个地图标记':'加地图标记'}</button>`:''}</div>`
-const guideForm=([key,name,hint])=>`<form class="compose" data-guide="${key}"><textarea name="text" rows="3" maxlength="4000" aria-label="${name}说明" placeholder="${hint}。可以只加地图标记，全部留空就是撤下。">${esc(view.draft.text)}</textarea>
+const guideForm=([key,name,hint])=>`<form class="compose" data-guide="${key}">${clashBox(view.draft)}<textarea name="text" rows="3" maxlength="4000" aria-label="${name}说明" placeholder="${hint}。可以只加地图标记，全部留空就是撤下。">${esc(view.draft.text)}</textarea>
     <div class="compose-row">${markRow(view.draft.marks)}<span><button type="button" class="quiet" data-write="">取消</button><button class="solid">保存</button></span></div></form>`
+/** 草稿与最新内容不一致时的提示：显示对方的版本，确认后才改用最新版本号覆盖。 */
+const clashBox=dr=>{
+  const x=dr?.latest
+  if(!x)return ''
+  if(x.gone)return `<div class="clash" role="alert"><b>这条任务已被撤下，修改没有保存。</b><p>你写的内容仍在下面，可以复制，或作为新任务重新发布。</p><div class="clash-acts"><button type="button" class="solid" data-renew>作为新任务发布</button></div></div>`
+  return `<div class="clash" role="alert"><b>保存没有生效：内容已被其他管理员修改（v${x.version}）。</b><p>对方的最新内容：</p><blockquote>${x.text?esc(x.text):'（空）'}${x.body?'\n'+esc(x.body):''}</blockquote>
+    <p>你写的内容仍在下面。核对后可以用你的内容覆盖，或取消后重新打开。</p><div class="clash-acts"><button type="button" class="solid" data-overwrite>已核对，用我的内容覆盖</button></div></div>`
+}
 const unset=what=>`<div class="none"><p>还没有设定${what}，暂时算不出缺口。${admin()?'':'请管理员到「需求」页设定。'}</p>${admin()?'<button class="solid" data-go="needs">去设定需求</button>':''}</div>`
 function tasksView(){
   const top=admin()&&view.writing!=='order'?'<div class="post-bar"><button class="add-mark" data-write="order">发布任务</button></div>':''
   const dr=view.draft
-  const compose=view.writing!=='order'?'':`<form class="compose" data-order><input name="text" maxlength="120" required aria-label="任务标题" placeholder="标题，例如：去前线厂填料" value="${esc(dr.text)}">
+  const compose=view.writing!=='order'?'':`<form class="compose" data-order>${clashBox(dr)}<input name="text" maxlength="120" required aria-label="任务标题" placeholder="标题，例如：去前线厂填料" value="${esc(dr.text)}">
     <textarea name="body" rows="3" maxlength="2000" aria-label="任务内容" placeholder="内容，可以不填：要带什么、送到哪里。加了地图标记，可以写“送到 1 号圈”。">${esc(dr.body)}</textarea>
     <div class="compose-row"><div class="seg" role="group" aria-label="优先级">${[1,2,3].map(p=>`<button type="button" data-level="${p}" aria-pressed="${dr.level===p}">${prios[p]}</button>`).join('')}</div>
     ${markRow(dr.marks)}
@@ -623,7 +631,14 @@ function needsView(){
     ${edit?`<div class="push"><select class="sortby ${showRear?'wide':''}" data-sorter aria-label="排序方式">${Object.entries(sorts).map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>按${l}</option>`).join('')}</select><button class="quiet" data-rear aria-pressed="${showRear}">${showRear?'隐藏':'显示'}后勤储备</button><span class="save" id="save" ${changed?'':'hidden'}><span id="changed">改了 ${changed} 种</span><button class="quiet" data-undo>撤销</button><button class="solid" data-save>保存</button></span>
     ${base?'':'<button class="quiet" data-remove>删除模板</button>'}</div>`:''}`:`<h1 class="heading">总览</h1><span class="using">由「${esc(names())}」组成，只读，点物品看构成</span>`
   const empty=!view.cat&&!items.some(i=>target(i).need)
-  return frame([['tpl','模板，可多选',t?t.name:'总览',left]],bar,empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):edit&&t?`<div class="sheet ${showRear?'':'slim'}">${(view.cat?[view.cat]:cats).map(sheet).join('')}</div>`:board(part),catBar())
+  const c=t&&conflicts.get(t.id), dr=t&&view.drafts.get(t.id), when=at=>at?new Date(at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):''
+  const nameOf=k=>esc(byId.get(k)?.name||k)
+  const clash=c&&dr?`<div class="clash" role="alert"><b>保存没有生效：「${esc(t.name)}」已被${c.by?' '+esc(c.by)+' ':'其他管理员'}${c.at?'于 '+when(c.at)+' ':''}修改（v${c.version}）。</b>
+    <p>你的 ${dr.map.size} 种修改仍保留在下面，标为已改；其余物品已显示最新数据。你没改的数量和优先级已换成对方的最新值。${c.items.length?`以下 ${c.items.length} 种双方改了同一项且数值不同：${c.items.slice(0,12).map(nameOf).join('、')}${c.items.length>12?' 等':''}。点该行的「还原」可以看到对方的数值。`:'双方没有改同一项。'}${c.agreed?` 另有 ${c.agreed} 种已与最新数据一致，已从草稿去掉。`:''}</p>
+    <p>核对后再保存，只写入你改过的项；你没修改的物品和字段保持对方的数值。</p>
+    <div class="clash-acts"><button class="solid" data-accept>已核对，按我的修改保存</button><button class="quiet" data-undo>放弃我的修改</button></div></div>`
+    :dr&&t.version!==dr.version?`<div class="clash calm" role="status"><b>你编辑期间，「${esc(t.name)}」已被${t.username?' '+esc(t.username)+' ':'其他管理员'}修改（v${t.version}）。</b><p>保存时会先提示核对，不会直接覆盖。</p></div>`:''
+  return frame([['tpl','模板，可多选',t?t.name:'总览',left]],bar,clash+(empty?none(!edit?'还没有设定需求':t?'这套模板还没有物品，先选一个分类再添加':'还没有设定需求，先选「基础」，再选一个分类添加'):edit&&t?`<div class="sheet ${showRear?'':'slim'}">${(view.cat?[view.cat]:cats).map(sheet).join('')}</div>`:board(part)),catBar())
 }
 
 /* 制造：按产地分栏，优先级在前，缺口已扣除在产订单。 */
@@ -825,32 +840,72 @@ function change(i,key,value){
     part[key]=Math.min(1e6-other,Math.max(0,Math.floor(value)||0))
     next.front=part.front;next.need=part.front+part.rear
   }
-  if(!view.drafts.has(t.id))view.drafts.set(t.id,{version:t.version,map:new Map()})
-  const {map}=view.drafts.get(t.id)
+  // base 记下开始修改每种物品时看到的数值，版本冲突时据此判断对方是否也改了同一种物品。
+  if(!view.drafts.has(t.id))view.drafts.set(t.id,{version:t.version,map:new Map(),base:new Map()})
+  const {map,base}=view.drafts.get(t.id)
+  if(!base.has(i.id))base.set(i.id,saved)
   if(Object.keys(saved).every(k=>saved[k]===next[k]))map.delete(i.id)
   else map.set(i.id,next)
   if(!map.size)view.drafts.delete(t.id)
   return next
 }
-/** 写入服务器后重新读取。失败时提示原因，草稿保留。 */
+/** 写入服务器后重新读取。失败时提示原因，草稿保留；写入成功但刷新失败时单独说明，不当作保存失败。 */
 let busy=false
-/** 等上一次写入结束。commit 会丢掉重叠的操作，已经确认过的不能丢。 */
+/** 等上一次写入结束。commit 会拒绝重叠的操作，已经确认过的不能丢。 */
 const settled=async()=>{while(busy)await new Promise(r=>setTimeout(r,50))}
+/** 版本冲突：模板 id → {version, by, at, items 对方也改过的物品, same 已与草稿一致的物品数}。确认前不能保存。 */
+const conflicts=new Map()
+const lockSave=on=>page.querySelectorAll('[data-save],[data-accept]').forEach(b=>b.disabled=on)
+const same=(a,b)=>['need','front','prio'].every(k=>(a?.[k]||0)===(b?.[k]||0))
 async function commit(write,done){
-  if(busy)return
+  if(busy){notify('上一项保存还没完成，请稍候再操作。');render();return}
   busy=true
+  lockSave(true)
+  let wrote=false
   try{
     await write()
+    wrote=true
     await load()
     if(done)notify(done)
   }catch(e){
-    notify(e.message)
-    await load().catch(()=>{})
-    // 模板被他人改过：草稿转到最新版本上，由管理员核对后再次保存。
-    for(const [id,d] of view.drafts){
-      const l=layers.find(l=>l.id===id)
-      if(l)d.version=l.version
-      else view.drafts.delete(id)
+    if(wrote){
+      // 写入已经成功，只是重新读取失败：不保留已保存的草稿，提示稍后刷新。
+      e.message=(done||'已保存。').replace(/。$/,'')+'，但读取最新数据失败：'+e.message+' 页面可能不是最新，稍后会自动刷新。'
+      notify(e)
+    }else{
+      notify(e)
+      const clash=e.status===409&&e.code==='version_conflict'
+      // 重新读取最新数据；读取失败时草稿和版本都不动。
+      const fresh=await load().then(()=>true,()=>false)
+      if(fresh)for(const [id,d] of [...view.drafts]){
+        const l=layers.find(x=>x.id===id)
+        if(!l){
+          view.drafts.delete(id);conflicts.delete(id)
+          notify('有模板已被其他管理员删除，其中未保存的修改无法保存。')
+          continue
+        }
+        if(l.version===d.version)continue
+        // 按字段三方合并：自己没改的字段（前线、后勤、优先级）换成对方的最新值，自己改过的保留草稿；
+        // 双方都改了同一字段且数值不同的物品逐一列出，由管理员核对。已与最新数据一致的物品从草稿里去掉。
+        const items=[]
+        let agreed=0
+        for(const [k,v] of [...d.map]){
+          const now=l.values.get(k)||zero, was=d.base.get(k)||zero, part=x=>({front:x.front||0,rear:(x.need||0)-(x.front||0),prio:x.prio||0})
+          const [m,b,n]=[v,was,now].map(part), out={}
+          let both=false
+          for(const f of ['front','rear','prio']){
+            out[f]=m[f]!==b[f]?m[f]:n[f]
+            if(m[f]!==b[f]&&n[f]!==b[f]&&m[f]!==n[f])both=true
+          }
+          const merged={need:out.front+out.rear,front:out.front,prio:out.prio}
+          d.base.set(k,now)
+          if(same(now,merged)){d.map.delete(k);agreed++;continue}
+          d.map.set(k,merged)
+          if(both)items.push(k)
+        }
+        if(!d.map.size){view.drafts.delete(id);conflicts.delete(id);continue}
+        if(clash||conflicts.has(id))conflicts.set(id,{version:l.version,by:l.username,at:l.updated_at,items,agreed})
+      }
     }
   }finally{busy=false}
   if(view.layer!=='all'&&!tpl())view.layer='all'
@@ -952,7 +1007,7 @@ function click(e){
     const o=target==='draft'?view.draft:key?guides[key]:orders.find(o=>o.id===+target), mark=o?.marks[+n]
     if(!mark)return
     const title=name||(view.writing&&target==='draft'&&view.writing!=='order'?'地图标记':o.text)
-    return showMark(mark,mark.label?`${title} · ${mark.label}`:title).catch(e=>notify(e.message))
+    return showMark(mark,mark.label?`${title} · ${mark.label}`:title).catch(e=>notify(e))
   }
   if('pin' in d){
     const marks=view.draft.marks, at=d.pin===''?-1:+d.pin, old=marks[at]
@@ -962,12 +1017,12 @@ function click(e){
       else if(mark)marks[at]=mark
       else marks.splice(at,1)
       render()
-    }).catch(e=>notify(e.message))
+    }).catch(e=>notify(e))
   }
   if('fold' in d){localStorage.setItem('guide-folded',folded()?'0':'1');return render()}
   if(d.spot){
     const w=warehouses.find(x=>x.id===d.spot)
-    return openMap(w,d.focus,warehouses.filter(x=>x.location_id===w.location_id&&x.access!=='Private').map(x=>x.name)).catch(e=>notify(e.message))
+    return openMap(w,d.focus,warehouses.filter(x=>x.location_id===w.location_id&&x.access!=='Private').map(x=>x.name)).catch(e=>notify(e))
   }
   if(d.claim)return press(d.claim)
   if(d.finish)return finish(d.finish)
@@ -978,9 +1033,19 @@ function click(e){
   },'已新建，先起个名字，再选分类加物品。').then(()=>$('[data-name]')?.select())
   if('rule' in d)return editRule(tpl())
   if('remove' in d)return removeLayer(tpl())
-  if('save' in d){
-    const t=tpl(), {version,map}=view.drafts.get(t.id)
-    return commit(async()=>{await saveLayer(t,{version,drafts:map});view.drafts.delete(t.id);view.order=null},'需求已保存。')
+  if('accept' in d){
+    // 管理员核对过冲突后，才把草稿转到最新版本上保存；对方改过、草稿没动的物品保持对方的数值。
+    const t=tpl(), c=conflicts.get(t?.id), dr=t&&view.drafts.get(t.id)
+    if(!c||!dr)return
+    if(t.version!==c.version)return notify('模板又有新的修改，请重新核对。')
+    dr.version=c.version;conflicts.delete(t.id)
+  }
+  if('save' in d||'accept' in d){
+    const t=tpl(), dr=view.drafts.get(t?.id)
+    if(!dr)return
+    if(conflicts.has(t.id)){$('.clash')?.scrollIntoView({block:'center'});return notify('其他人已修改这个模板，请先核对上方提示。')}
+    const {version,map}=dr
+    return commit(async()=>{await saveLayer(t,{version,drafts:map});view.drafts.delete(t.id);conflicts.delete(t.id);view.order=null},'需求已保存。')
   }
   if('forgeFold' in d){forge.fold=d.forgeFold;keepForge()}
   else if(d.forgePlace){forge.place=d.forgePlace;keepForge()}
@@ -997,19 +1062,21 @@ function click(e){
   else if(d.tpl){view.layer=d.tpl;view.open=d.keep||''}
   else if('write' in d){view.writing=d.write;if(d.write)view.draft=d.write==='order'?{text:'',body:'',level:1,marks:[]}:{text:'',version:0,...guides[d.write],marks:[...guides[d.write]?.marks||[]]}}
   else if(d.redo){view.writing='order';const o=orders.find(o=>o.id===+d.redo);view.draft={...o,marks:[...o.marks]};scrollTo(0,0)}
+  else if('overwrite' in d){view.draft.version=view.draft.latest.version;delete view.draft.latest}
+  else if('renew' in d){delete view.draft.id;delete view.draft.version;delete view.draft.latest}
   else if(d.unpin)view.draft.marks.splice(+d.unpin,1)
   else if(d.level)view.draft.level=+d.level
   else if(d.revert){
     const {map}=view.drafts.get(view.layer)
     map.delete(d.revert)
-    if(!map.size)view.drafts.delete(view.layer)
+    if(!map.size){view.drafts.delete(view.layer);conflicts.delete(view.layer)}
   }
   else if(d.sort){view.order=null;setSort(d.sort)}
   else if('rear' in d){
     showRear=!showRear
     localStorage.setItem('needs-rear',showRear?'1':'0')
   }
-  else if('undo' in d)view.drafts.delete(view.layer)
+  else if('undo' in d){view.drafts.delete(view.layer);conflicts.delete(view.layer)}
   else if(d.train){view.train=d.train;view.cars=trains[d.train][2]}
   else if('auto' in d)view.plan=null
   else if(d.car)view.loaded.has(d.car)?view.loaded.delete(d.car):view.loaded.add(d.car)
@@ -1214,16 +1281,38 @@ function sendOrder(){
   const {id,version,text,body,level,marks}=view.draft
   return id?api('/tasks/'+id,'PUT',{text,body,level,marks,version}):api('/tasks','POST',{text,body,level,marks})
 }
+// 发布或修改任务、填写说明：按钮在返回前保持禁用，防止重复发布。写入成功后才关闭编辑框；
+// 版本冲突或已被撤下时保留草稿，显示对方的最新内容，由管理员决定是否覆盖。
+let sending=false
 page.addEventListener('submit',e=>{
   const d=e.target.dataset
   if(!('order' in d)&&!('guide' in d))return
   e.preventDefault()
   const text=new FormData(e.target).get('text').trim()
   if('order' in d&&!text)return
-  const button=e.target.querySelector('.solid')
-  button.disabled=true
-  const send='guide' in d?api('/guides/'+d.guide,'PUT',{text,marks:view.draft.marks,version:view.draft.version}):sendOrder()
-  send.then(async()=>{view.writing='';await load();render()}).catch(err=>{button.disabled=false;notify(err.message)})
+  if(sending)return
+  if(view.draft?.latest)return notify('内容已被其他管理员修改，请先核对上方提示。')
+  const button=e.target.querySelector('button.solid:not([type=button])'), key=d.guide, draftNow=view.draft
+  sending=button.disabled=true
+  const send='guide' in d?api('/guides/'+key,'PUT',{text,marks:draftNow.marks,version:draftNow.version}):sendOrder()
+  send.then(async()=>{
+    if(view.draft===draftNow){view.writing='';view.draft=null}
+    try{await load()}catch(err){
+      err.message=('guide' in d?'说明':'任务')+'已保存，但读取最新数据失败：'+err.message+' 稍后会自动刷新。'
+      notify(err)
+    }
+    render()
+  },async err=>{
+    notify(err)
+    const lost=err.status===404, clash=err.status===409&&err.code==='version_conflict'
+    if((clash||lost)&&view.draft===draftNow){
+      await load().catch(()=>{})
+      const now='guide' in d?guides[key]:orders.find(o=>o.id===draftNow.id)
+      if(lost&&!('guide' in d))draftNow.latest={gone:true}
+      else if(clash)draftNow.latest={text:now?.text||'',body:now?.body||'',version:now?.version??0,by:now?.author||''}
+      render()
+    }
+  }).finally(()=>{sending=false;if(button.isConnected)button.disabled=false})
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&view.item&&pages[state.page])closeItem(true)})
 window.addEventListener('beforeunload',e=>{if(view.drafts.size){e.preventDefault();e.returnValue=true}})

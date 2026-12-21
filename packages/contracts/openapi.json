@@ -1198,6 +1198,40 @@
         "title": "Event",
         "type": "object"
       },
+      "Failure": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "at",
+          "method",
+          "route",
+          "status"
+        ],
+        "title": "Failure",
+        "type": "object"
+      },
       "Feedback": {
         "properties": {
           "at": {
@@ -1682,6 +1716,15 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "priority_changes": {
+            "description": "仅基础模板。按物品名增量修改，0 取消，与需求同事务保存。",
+            "items": {
+              "$ref": "#/components/schemas/PriorityEdit"
+            },
+            "maxItems": 1000,
+            "title": "Priority Changes",
+            "type": "array"
           },
           "schedule": {
             "anyOf": [
@@ -2542,6 +2585,29 @@
           "level"
         ],
         "title": "PriorityChange",
+        "type": "object"
+      },
+      "PriorityEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Item",
+            "type": "string"
+          },
+          "level": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "item"
+        ],
+        "title": "PriorityEdit",
         "type": "object"
       },
       "Profile": {
@@ -3598,6 +3664,37 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/admin/errors": {
+      "get": {
+        "description": "本进程最近 200 次 API 失败，最新在前，重启清空。",
+        "operationId": "errors_api_v1_admin_errors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Failure"
+                  },
+                  "title": "Response Errors Api V1 Admin Errors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Errors",
+        "tags": [
+          "diagnostics"
+        ]
       }
     },
     "/api/v1/aims": {
@@ -5686,7 +5783,7 @@
     },
     "/api/v1/inventory/priorities/{item}": {
       "put": {
-        "description": "level 为 0 时取消优先级。物品名可带箱装后缀，按统一键保存。",
+        "description": "level 为 0 时取消优先级。物品名可含斜杠和箱装后缀，按统一键保存。",
         "operationId": "set_priority_api_v1_inventory_priorities__item__put",
         "parameters": [
           {

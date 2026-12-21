@@ -67,8 +67,11 @@ export const zoneOf={前线:'front',中转:'transit',后勤:'rear'}
 export const stocked=new Set(['front','transit','rear'])
 /** 前线缺货时的取货次序：先中转，再后勤。 */
 export const supply=['transit','rear']
-// 地点以 HEX 区域开头；同一 HEX 有两处同类设施时才补城镇名。ports 是口头叫法。
+// 地点以 HEX 区域开头；同一 HEX 有两处同类设施时才补城镇名。ports 是已经叫惯的口头叫法。
 const ports={'Terminus 海港':'T港'}
+/** 口头短名：区域取各词首字母（去掉 The，Allod's Bight → AB），海港写「海港」，储备站和仓库写「陆仓」，如 AB海港、AB陆仓。 */
+const initials=region=>region.replace(/^The\s+/i,'').split(/\s+/).map(w=>w[0]).join('').toUpperCase()
+const kindName=s=>/海港|seaport/i.test(s)?'海港':/储备站|仓库|depot/i.test(s)?'陆仓':s
 export const prios=['普通','一级','二级','三级']
 export const states={make:'缺货',ship:'待运前线'}
 export const CAPACITY=60, TRUCK=15
@@ -151,8 +154,12 @@ export async function load(){
   const open=list.filter(w=>w.status==='active'||w.status==='paused'), hex=w=>`${w.region} ${w.structure}`
   warehouses=open.map(w=>{
     const twin=open.some(x=>x.location_id!==w.location_id&&hex(x)===hex(w)), place=hex(w)+(twin?` ${w.town}`:'')
-    return {...w,zone:zoneOf[w.tier]||'other',place,short:ports[place]||place}
+    return {...w,zone:zoneOf[w.tier]||'other',place,short:ports[place]||initials(w.region)+kindName(w.structure)+(twin?' '+w.town:'')}
   })
+  // 不同区域缩写撞上时（如 Origin 和 Onyx 都是 O），这几处改回完整地名。
+  const clash=new Map()
+  for(const w of warehouses)if(!ports[w.place])clash.set(w.short,(clash.get(w.short)||new Set()).add(w.region))
+  for(const w of warehouses)if(clash.get(w.short)?.size>1)w.short=w.place
   const crates=new Map(), loose=new Map(), extra={}, known=new Set()
   for(const r of stock){
     const id=keyOf(r.name)

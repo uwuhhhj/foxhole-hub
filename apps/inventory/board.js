@@ -691,11 +691,11 @@ function shipView(){
   const plan=lineup(routes)
   const car=(r,box,n)=>{
     const b=r.boxes[box], id=`${r.id}-${box}`, done=view.loaded.has(id), big=b.big
-    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,'1 箱',b.at]]:b.load.map(l=>[l.i,l.n,l.at])
+    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件',b.at]]:b.load.map(l=>[l.i,l.n,l.at])
     const tip=rows.map(([i,k,from])=>`${i.name} ${k}（${from.map(([p,m])=>p+' '+m).join('、')}）`).join('\n')
-    return `<div class="car from-${b.from} ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="${esc(tip)}\n点击标记已${T()[5]}，拖动可换位置"><span class="car-head"><b>${n}</b>${rank(b.level)}<span>${done?'已'+T()[5]:big?'大件':`${b.used}/${CAPACITY}`}</span></span>
+    return `<div class="car from-${b.from} ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="${esc(tip)}\n点击标记已${T()[5]}，拖动可换位置"><span class="car-head"><b>${n} 号${slotName()}</b>${rank(b.level)}<span>${done?'已'+T()[5]:big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
       <span class="fill">${fill.map(([w,i])=>`<i data-w="${w}" data-color="${category(i.cat).color}"></i>`).join('')}</span>
-      <span class="wares">${rows.map(([i,amount])=>`<span class="ware">${icon(i)}<b>${amount}</b></span>`).join('')}</span></div>`
+      ${rows.map(([i,amount])=>`<span class="load">${icon(i)}<span>${esc(i.name)}</span><b>${amount}</b></span>`).join('')}</div>`
   }
   const cargo=list=>{const big=list.filter(b=>b.big).length, n=list.length-big;return [n&&`${n} 个集装箱，${num(sum(list,b=>b.used))} 箱`,big&&`${big} 箱大件`].filter(Boolean).join('，')}
   const full=short=>{const w=warehouses.find(w=>w.short===short);return w?`${w.region} · ${w.town} ${w.structure}`:short}

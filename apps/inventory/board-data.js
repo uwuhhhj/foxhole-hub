@@ -255,33 +255,47 @@ export const inState=(i,k)=>k==='ship'?i.ship>0:i.state===k
 export const byPrio=(a,b)=>(a.prio||9)-(b.prio||9)
 const counted=zone=>warehouses.filter(w=>!skipped.has(w.id)&&w.zone===zone)
 
-/** 装箱：不分具体地点，只看大区。默认中转和后勤合成一处出发（split 为真时各算一条线），都运往前线。
- *  按优先级一级 → 二级 → 三级 → 普通依次装：每一级另起集装箱，60 箱装满再开下一个，同一个集装箱只装同一级；
- *  级内按分类顺序。合成一处时每种物品先取中转、再取后勤，load 里记下各取多少。打包的大件一箱占一节平板；
- *  未打包的不上火车，放在 loose。装好后再由页面按每列火车或每艘货轮的节数分趟。 */
+/** 装箱：按大区出发，都运往前线。默认中转和后勤算一条线（split 为真时各算一条线）。
+ *  按优先级一级 → 二级 → 三级 → 普通依次装；同一级里先装中转的、再装后勤的。一个集装箱只在一处装满，
+ *  所以只装同一级、同一大区的货，60 箱装满再开下一个，级内按分类顺序。每种物品先取中转、再取后勤（见 recalc）。
+ *  at 记下到哪个地点取多少：同一大区里从存量最多的地点取起，前面的集装箱取走后不再重复计算。
+ *  打包的大件一箱占一节平板；未打包的不上火车，放在 loose。装好后再由页面按每列火车或每艘货轮的节数分趟。 */
 export function loading(split=false){
   const loose=[]
+  const places=Object.fromEntries(supply.map(zone=>{
+    const list=counted(zone)
+    return [zone,[...new Set(list.map(w=>w.location_id))].map(id=>{const ws=list.filter(w=>w.location_id===id);return {short:ws[0].short,ws}})]
+  }))
+  const taken=new Map()
+  /** 从 zone 的各地点取 n 份 kind（qty 或 crates），返回 [[地点, 数量]]。 */
+  const take=(i,zone,kind,n)=>{
+    const left=o=>o.ws.reduce((s,w)=>s+(i[kind][w.id]||0),0)-(taken.get(o)?.get(i.id+kind)||0)
+    const out=[]
+    for(const o of [...places[zone]].sort((a,b)=>left(b)-left(a))){
+      const t=Math.min(n,left(o))
+      if(t<=0)continue
+      const m=taken.get(o)||new Map();m.set(i.id+kind,(m.get(i.id+kind)||0)+t);taken.set(o,m)
+      out.push([o.short,t]);n-=t
+      if(!n)break
+    }
+    return out
+  }
   const routes=(split?supply.map(z=>[z]):[supply]).map(zones=>({id:zones.join('+'),zones,boxes:[]}))
-  for(const level of [1,2,3,0])for(const r of routes){
+  for(const level of [1,2,3,0])for(const r of routes)for(const zone of r.zones){
     let open=null
     for(const i of items.filter(i=>i.ship&&(i.prio||0)===level).sort((a,b)=>a.index-b.index)){
       if(bulky.has(i.cat)){
         const h=haul(i)
-        for(const z of r.zones){
-          for(let n=h[z].crates;n>0;n--)r.boxes.push({big:i,level,from:z,used:0,load:[]})
-          if(h[z].units)loose.push({i,n:h[z].units,zone:z})
-        }
+        for(const [short,n] of take(i,zone,'crates',h[zone].crates))
+          for(let k=0;k<n;k++)r.boxes.push({big:i,level,from:zone,used:0,load:[],at:[[short,1]]})
+        if(h[zone].units)loose.push({i,n:h[zone].units,zone,at:take(i,zone,'units',h[zone].units)})
         continue
       }
-      const from=Object.fromEntries(r.zones.map(z=>[z,i.shipFrom[z]]))
-      let rest=r.zones.reduce((s,z)=>s+from[z],0)
+      let rest=i.shipFrom[zone]
       while(rest){
-        if(!open||open.used===CAPACITY)r.boxes.push(open={level,used:0,load:[]})
-        const n=Math.min(rest,CAPACITY-open.used), take={}
-        // 这一格从哪里取：先中转后后勤。
-        let k=n
-        for(const z of r.zones){const t=Math.min(k,from[z]);if(t){take[z]=t;from[z]-=t;k-=t}}
-        open.load.push({i,n,from:take});open.used+=n;rest-=n
+        if(!open||open.used===CAPACITY)r.boxes.push(open={level,from:zone,used:0,load:[]})
+        const n=Math.min(rest,CAPACITY-open.used)
+        open.load.push({i,n,at:take(i,zone,'qty',n)});open.used+=n;rest-=n
       }
     }
   }

@@ -1,7 +1,7 @@
 // 后勤看板：任务、库存、需求、制造、运输。数据和算法在 board-data.js，本文件只负责页面和操作。
 import {$, page, state, api, admin, dialog, modal, notify, foot, esc, age} from './ui.js'
 import {acquisitionFor,productionFor,load,reset as clearData,items,byId,cats,tabs,columns,category,bulky,states,inState,zones,warehouses,skipped,recalc,layers,applied,combine,prios,byPrio,
-  loading,CAPACITY,TRUCK,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,placesIn,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize,facilityRoutes,stationName,inputName,facilityProducts} from './board-data.js'
+  loading,CAPACITY,TRUCK,orders,guides,plan,partNeed,byLine,linesOf,hub,sources,rawOf,kits,kitParts,kitNeed,kitState,refineKey,partsOf,held,doneOf,carry,tasks,split,claimsOf,minutesLeft,setClaim,regionName,saveLayer,perCrate,kindOf,packedOf,isPacked,countIn,haul,supply,materialsFor,factoryLines,lineOfItem,canMake,quote,crateSize,facilityRoutes,stationName,inputName,facilityProducts} from './board-data.js'
 import {openMap,showMark,pickMark} from './map.js'
 import {batchImport} from './batch.js'
 import {openMini,drawMini,miniOpen,closeMini} from './mini.js'
@@ -14,7 +14,7 @@ const sum=(list,f)=>list.reduce((t,i)=>t+f(i),0)
 const trains={large:['大火车',14,11,'列','节平板','装车'],ship:['货轮',5,5,'艘','个货位','装船']}
 const T=()=>trains[view.train]||trains.large
 const slotName=()=>T()[4].replace(/^[节个]/,'')
-const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],loaded:new Set(),drafts:new Map()})
+const fresh=()=>({key:'',panel:'',gap:false,state:'',place:'',cat:'',open:'',item:'',spot:'',layer:'',writing:'',draft:null,train:'large',cars:trains.large[2],split:false,loaded:new Set(),drafts:new Map()})
 // 后勤储备列默认收起，是否展开记在本机。
 let showRear=localStorage.getItem('needs-rear')==='1'
 // 下单表的排序：[列, 方向]，方向 1 为从大到小。
@@ -686,24 +686,27 @@ function moveCar(rid,box,t,at){
 /* 运输：60 箱一个集装箱，一节平板（货轮是一个货位）放一个集装箱或一箱打包的大件，按火车或货轮分组。 */
 function shipView(){
   if(!items.some(i=>i.frontNeed))return `<div class="tasks">${unset('前线需求')}</div>`
-  const {routes,loose}=loading(), boxes=sum(routes,r=>r.boxes.length), bigs=sum(routes,r=>r.boxes.filter(b=>b.big).length), lack=items.filter(i=>i.frontGap>i.ship).sort(byPrio)
-  const to=placesIn('front')||'前线'
+  const {routes,loose}=loading(view.split), boxes=sum(routes,r=>r.boxes.length), bigs=sum(routes,r=>r.boxes.filter(b=>b.big).length), lack=items.filter(i=>i.frontGap>i.ship).sort(byPrio)
+  const to='前线'
   const plan=lineup(routes)
   const car=(r,box,n)=>{
     const b=r.boxes[box], id=`${r.id}-${box}`, done=view.loaded.has(id), big=b.big
-    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件']]:b.load.map(l=>[l.i,l.n])
-    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已${T()[5]}，拖动可以换位置或换到另一${T()[3]}。只在你自己的页面有效"><span class="car-head"><b>${n} 号${slotName()}</b><span>${done?'已'+T()[5]:big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
+    // 中转和后勤合成一处时，注明每一格从哪里取。
+    const where=from=>r.zones.length>1?`<small class="from">${Object.entries(from).map(([z,n])=>`${tierName[z]} ${num(n)}`).join(' · ')}</small>`:''
+    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件',r.zones.length>1?`<small class="from">${tierName[b.from]}</small>`:'']]:b.load.map(l=>[l.i,l.n,where(l.from)])
+    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已${T()[5]}，拖动可以换位置或换到另一${T()[3]}。只在你自己的页面有效"><span class="car-head"><b>${n} 号${slotName()}</b>${rank(b.level)}<span>${done?'已'+T()[5]:big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
       <span class="fill">${fill.map(([w,i])=>`<i data-w="${w}" data-color="${category(i.cat).color}"></i>`).join('')}</span>
-      ${rows.map(([i,amount])=>`<span class="load">${icon(i)}<span>${esc(i.name)}</span>${rank(i.prio)}<b>${amount}</b></span>`).join('')}</div>`
+      ${rows.map(([i,amount,from])=>`<span class="load">${icon(i)}<span>${esc(i.name)}${from}</span><b>${amount}</b></span>`).join('')}</div>`
   }
   const cargo=list=>{const big=list.filter(b=>b.big).length, n=list.length-big;return [n&&`${n} 个集装箱，${num(sum(list,b=>b.used))} 箱`,big&&`${big} 箱大件`].filter(Boolean).join('，')}
   let total=0
   const runs=routes.map(r=>{
     let n=0
-    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${tierName[r.zone]} ${esc(r.short)} 到 ${esc(to)}</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(part.map(k=>r.boxes[k]))}</span></header>
+    return plan[r.id].map((part,t)=>`<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${r.zones.map(z=>tierName[z]).join('和')} 到 ${esc(to)}</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(part.map(k=>r.boxes[k]))}</span></header>
         <div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>`).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一${T()[3]}</p></section>`
   }).join('')
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} ${trains[k][4]}</small></button>`).join('')}
+    ${[[false,'中转后勤合并','一起出发'],[true,'中转后勤分开','各算一条线']].map(([v,l,n])=>`<button class="pick ${view.split===v?'on':''}" data-split="${v}"><span>${l}</span><small>${n}</small></button>`).join('')}
     <label class="cars-input">每${T()[3]}${view.train==='ship'?'装':'挂'} <input type="number" min="1" max="${T()[1]}" value="${view.cars}" data-cars> ${T()[4]}</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
   const short=lack.map(i=>`<button class="pick" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small class="low">差 ${num(i.frontGap-i.ship)}</small></button>`).join('')
   const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进${T()[0]}，要单独运</span></header><div class="loose">${loose.map(({i,n,zone})=>`<button data-item="${esc(i.id)}">${thing(i,tierName[zone])}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
@@ -1078,6 +1081,7 @@ function click(e){
   }
   else if('undo' in d){view.drafts.delete(view.layer);conflicts.delete(view.layer)}
   else if(d.train){view.train=d.train;view.cars=trains[d.train][2]}
+  else if(d.split){view.split=d.split==='true';view.loaded.clear()}
   else if('auto' in d)view.plan=null
   else if(d.car)view.loaded.has(d.car)?view.loaded.delete(d.car):view.loaded.add(d.car)
   else return

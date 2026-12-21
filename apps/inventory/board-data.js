@@ -254,41 +254,38 @@ export const inState=(i,k)=>k==='ship'?i.ship>0:i.state===k
 // 优先级一级最先，普通排在最后。
 export const byPrio=(a,b)=>(a.prio||9)-(b.prio||9)
 const counted=zone=>warehouses.filter(w=>!skipped.has(w.id)&&w.zone===zone)
-export const placesIn=zone=>[...new Set(counted(zone).map(w=>w.short))].join('、')
 
-/** 装箱：先按优先级再按分类，同一地点的仓库合并装车。先从中转取货，不够再从后勤补；同一级从存量最多的地点取，
- *  每个集装箱装满 60 箱再开下一个。打包的大件一箱占一节平板，和一个集装箱一样；未打包的不上火车，放在 loose。 */
-export function loading(){
+/** 装箱：不分具体地点，只看大区。默认中转和后勤合成一处出发（split 为真时各算一条线），都运往前线。
+ *  按优先级一级 → 二级 → 三级 → 普通依次装：每一级另起集装箱，60 箱装满再开下一个，同一个集装箱只装同一级；
+ *  级内按分类顺序。合成一处时每种物品先取中转、再取后勤，load 里记下各取多少。打包的大件一箱占一节平板；
+ *  未打包的不上火车，放在 loose。装好后再由页面按每列火车或每艘货轮的节数分趟。 */
+export function loading(split=false){
   const loose=[]
-  const origins=supply.flatMap(zone=>{
-    const list=counted(zone)
-    return [...new Set(list.map(w=>w.location_id))].map(id=>{const ws=list.filter(w=>w.location_id===id);return {id,zone,short:ws[0].short,ws,boxes:[]}})
-  })
-  const at=(o,i,kind='qty')=>o.ws.reduce((s,w)=>s+(i[kind][w.id]||0),0)
-  const tier=(zone,i,kind)=>origins.filter(o=>o.zone===zone).sort((a,b)=>at(b,i,kind)-at(a,i,kind))
-  for(const i of items.filter(i=>i.ship).sort((a,b)=>byPrio(a,b)||a.index-b.index)){
-    if(bulky.has(i.cat)){
-      const h=haul(i)
-      for(const zone of supply){
-        let crates=h[zone].crates
-        for(const o of tier(zone,i,'crates'))
-          for(let n=Math.min(crates,at(o,i,'crates'));n>0;n--,crates--)o.boxes.push({big:i,used:0,load:[]})
-        if(h[zone].units)loose.push({i,n:h[zone].units,zone})
+  const routes=(split?supply.map(z=>[z]):[supply]).map(zones=>({id:zones.join('+'),zones,boxes:[]}))
+  for(const level of [1,2,3,0])for(const r of routes){
+    let open=null
+    for(const i of items.filter(i=>i.ship&&(i.prio||0)===level).sort((a,b)=>a.index-b.index)){
+      if(bulky.has(i.cat)){
+        const h=haul(i)
+        for(const z of r.zones){
+          for(let n=h[z].crates;n>0;n--)r.boxes.push({big:i,level,from:z,used:0,load:[]})
+          if(h[z].units)loose.push({i,n:h[z].units,zone:z})
+        }
+        continue
       }
-      continue
-    }
-    let left=i.ship
-    for(const o of supply.flatMap(zone=>tier(zone,i,'qty'))){
-      let rest=Math.min(left,at(o,i))
-      left-=rest
+      const from=Object.fromEntries(r.zones.map(z=>[z,i.shipFrom[z]]))
+      let rest=r.zones.reduce((s,z)=>s+from[z],0)
       while(rest){
-        if(!o.open||o.open.used===CAPACITY)o.boxes.push(o.open={used:0,load:[]})
-        const box=o.open, n=Math.min(rest,CAPACITY-box.used)
-        box.load.push({i,n});box.used+=n;rest-=n
+        if(!open||open.used===CAPACITY)r.boxes.push(open={level,used:0,load:[]})
+        const n=Math.min(rest,CAPACITY-open.used), take={}
+        // 这一格从哪里取：先中转后后勤。
+        let k=n
+        for(const z of r.zones){const t=Math.min(k,from[z]);if(t){take[z]=t;from[z]-=t;k-=t}}
+        open.load.push({i,n,from:take});open.used+=n;rest-=n
       }
     }
   }
-  return {routes:origins.filter(o=>o.boxes.length),loose}
+  return {routes:routes.filter(r=>r.boxes.length),loose}
 }
 
 /** 材料：配方字段 → 物品 id、每箱数量。 */

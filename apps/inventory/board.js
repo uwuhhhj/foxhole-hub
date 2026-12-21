@@ -692,10 +692,11 @@ function shipView(){
   const at=list=>list.map(([p,n])=>`${esc(p)} ${num(n)}`).join('、')
   const car=(r,box,n)=>{
     const b=r.boxes[box], id=`${r.id}-${box}`, done=view.loaded.has(id), big=b.big
-    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,perCrate(big.id)+' 件',b.at]]:b.load.map(l=>[l.i,l.n,l.at])
-    return `<div class="car ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="点击标记已${T()[5]}，拖动可以换位置或换到另一${T()[3]}。只在你自己的页面有效"><span class="car-head"><b>${n} 号${slotName()}</b>${rank(b.level)}<small class="src">${tierName[b.from]}装</small><span>${done?'已'+T()[5]:big?'打包 1 箱':`${b.used} / ${CAPACITY}`}</span></span>
+    const fill=big?[[100,big]]:b.load.map(l=>[l.n/CAPACITY*100,l.i]), rows=big?[[big,'1 箱',b.at]]:b.load.map(l=>[l.i,l.n,l.at])
+    const tip=rows.map(([i,k,from])=>`${i.name} ${k}（${from.map(([p,m])=>p+' '+m).join('、')}）`).join('\n')
+    return `<div class="car from-${b.from} ${done?'done':''}" role="button" tabindex="0" draggable="true" data-car="${id}" aria-pressed="${done}" title="${esc(tip)}\n点击标记已${T()[5]}，拖动可换位置"><span class="car-head"><b>${n}</b>${rank(b.level)}<small class="src">${tierName[b.from]}</small><span>${done?'已'+T()[5]:big?'大件':`${b.used}/${CAPACITY}`}</span></span>
       <span class="fill">${fill.map(([w,i])=>`<i data-w="${w}" data-color="${category(i.cat).color}"></i>`).join('')}</span>
-      ${rows.map(([i,amount,from])=>`<span class="load" title="${esc(i.name)}：${from.map(([p,k])=>p+' '+k).join('、')}">${icon(i)}<span>${esc(i.name)}</span><b>${amount}</b></span>`).join('')}</div>`
+      <span class="wares">${rows.map(([i,amount])=>`<span class="ware">${icon(i)}<b>${amount}</b></span>`).join('')}</span></div>`
   }
   const cargo=list=>{const big=list.filter(b=>b.big).length, n=list.length-big;return [n&&`${n} 个集装箱，${num(sum(list,b=>b.used))} 箱`,big&&`${big} 箱大件`].filter(Boolean).join('，')}
   /** 这一趟到哪个地点装什么：按大区、地点合并，物资按优先级排，大件写打包箱数。 */
@@ -705,26 +706,23 @@ function shipView(){
       const key=b.from+'\n'+p, spot=spots.get(key)||{zone:b.from,place:p,goods:new Map()}
       spot.goods.set(l.i,(spot.goods.get(l.i)||0)+k);spots.set(key,spot)
     }
-    return `<div class="pickup">${[...spots.values()].sort((a,b)=>supply.indexOf(a.zone)-supply.indexOf(b.zone)).map(s=>`<p><span class="where">到${tierName[s.zone]} <b>${esc(s.place)}</b> 装</span><span class="what">${[...s.goods].sort(([a],[b])=>byPrio(a,b)||a.index-b.index).map(([i,k])=>`<button data-item="${esc(i.id)}">${esc(i.name)} <b>${num(k)}</b>${bulky.has(i.cat)?' 箱打包':''}</button>`).join('')}</span></p>`).join('')}</div>`
+    return `<div class="pickup">${[...spots.values()].sort((a,b)=>supply.indexOf(a.zone)-supply.indexOf(b.zone)).map(s=>`<p class="from-${s.zone}"><span class="where"><small>${tierName[s.zone]}</small>${esc(s.place)}</span><span class="what">${[...s.goods].sort(([a],[b])=>byPrio(a,b)||a.index-b.index).map(([i,k])=>`<button class="ware" data-item="${esc(i.id)}" title="${esc(i.name)} ${num(k)}${bulky.has(i.cat)?' 箱打包':' 箱'}">${icon(i)}<b>${num(k)}</b></button>`).join('')}</span></p>`).join('')}</div>`
   }
   let total=0
   const runs=routes.map(r=>{
     let n=0
     return plan[r.id].map((part,t)=>{
       const list=part.map(k=>r.boxes[k])
-      return `<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${r.zones.map(z=>tierName[z]).join('和')}到前线</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(list)}</span></header>
-        ${pickup(list)}<div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>${!t&&plan[r.id].length>1?`<p class="cutoff">只跑一${T()[3]}就运到这里，后面的下一趟再运</p>`:''}`
+      return `<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${r.zones.map(z=>tierName[z]).join('、')} → 前线</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(list)}</span></header>
+        ${pickup(list)}<div class="cars">${part.map(box=>car(r,box,++n)).join('')}</div></section>${!t&&plan[r.id].length>1?`<p class="cutoff">只跑一趟到此</p>`:''}`
     }).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一${T()[3]}</p></section>`
   }).join('')
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} ${trains[k][4]}</small></button>`).join('')}
     ${[[false,'中转后勤合并','一起出发'],[true,'中转后勤分开','各算一条线']].map(([v,l,n])=>`<button class="pick ${view.split===v?'on':''}" data-split="${v}"><span>${l}</span><small>${n}</small></button>`).join('')}
     <label class="cars-input">每${T()[3]}${view.train==='ship'?'装':'挂'} <input type="number" min="1" max="${T()[1]}" value="${view.cars}" data-cars> ${T()[4]}</label>${view.plan.moved?'<button class="pick" data-auto><span>恢复自动排列</span></button>':''}`
-  // 一句话结论：前线缺几种、要装多少、跑几趟，一级的有多少节。
-  const want=items.filter(i=>i.frontGap>0), top=sum(routes,r=>r.boxes.filter(b=>b.level===1).length)
-  const lead=!want.length?'':`<p class="ship-lead">前线缺 <b>${want.length}</b> 种物资${boxes?`，要装 <b>${num(boxes-bigs)}</b> 个集装箱${bigs?`和 <b>${num(bigs)}</b> 箱大件`:''}，约 <b>${total}</b> ${T()[3]}${T()[0]}${top?`。其中一级 <b>${top}</b> ${T()[4].slice(0,1)}，排在最前`:''}`:''}${lack.length?`。另有 <b>${lack.length}</b> 种中转和后勤也不够，要先造`:''}。</p>`
   const big=loose.length?`<section class="train"><header><h2>未打包的大件</h2><span>没算进${T()[0]}，要单独运</span></header><div class="loose">${loose.map(({i,n,zone,at:list})=>`<button data-item="${esc(i.id)}" title="${list.map(([p,k])=>p+' '+k).join('、')}">${thing(i,tierName[zone]+' '+at(list))}<b>${num(n)} 件</b></button>`).join('')}</div></section>`:''
-  const short=lack.length?`<section class="train"><header><h2>运不过来，要先造</h2><span>中转和后勤的存货不够补前线</span><button class="quiet end" data-go="make">去制造页</button></header><div class="loose">${lack.map(i=>`<button data-item="${esc(i.id)}">${thing(i,i.prio?prios[i.prio]:"")}<b class="low">差 ${num(i.frontGap-i.ship)}</b></button>`).join('')}</div></section>`:''
-  return frame([['train','运输工具',`${T()[0]}，${view.train==='ship'?'装':'挂'} ${view.cars} ${T()[4].slice(0,1)}`,left]],facts([[total,T()[3]+T()[0].replace('大',''),'ship'],[boxes,T()[4]],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[view.loaded.size,T()[4].slice(0,1)+'已'+T()[5],'ok']]),lead+((runs+big)||none('前线不缺货'))+short)
+  const short=lack.length?`<section class="train"><header><h2>要先造</h2><span>后方也不够</span><button class="quiet end" data-go="make">去制造页</button></header><div class="wares lack">${lack.map(i=>`<button class="ware" data-item="${esc(i.id)}" title="${esc(i.name)} 差 ${num(i.frontGap-i.ship)}">${icon(i)}<b>-${num(i.frontGap-i.ship)}</b></button>`).join('')}</div></section>`:''
+  return frame([['train','运输工具',`${T()[0]}，${view.train==='ship'?'装':'挂'} ${view.cars} ${T()[4].slice(0,1)}`,left]],facts([[total,T()[3]+T()[0].replace('大',''),'ship'],[boxes-bigs,'个集装箱'],[bigs,'箱大件'],[lack.length,'种要先造','low'],[view.loaded.size,T()[4].slice(0,1)+'已'+T()[5],'ok']]),((runs+big)||none('前线不缺货'))+short)
 }
 
 /** 点开的物品在它那一行下面展开详情，像需求页一样；同一物品在打包分类里另算一处。 */

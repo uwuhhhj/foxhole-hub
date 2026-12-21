@@ -707,7 +707,7 @@ function shipView(){
     return plan[r.id].map((part,t)=>{
       const list=part.map(k=>r.boxes[k])
       return `<section class="train" data-run="${r.id}:${t}"><header><h2>第 ${++total} ${T()[3]}</h2><span>${r.zones.map(z=>tierName[z]).join('、')} → 前线</span><span class="end">${part.length} ${T()[4].slice(0,1)}：${cargo(list)}</span></header>
-        <div class="stops">${stops(r,part).map(([b,ks])=>`<div class="stop from-${b.from}" data-n="${ks.length}"><h3 title="${esc(full(b.place))}">${tierName[b.from]}<b>${esc(b.place)}</b></h3><div class="cars">${ks.map(box=>car(r,box,++n)).join('')}</div></div>`).join('')}</div></section>${!t&&plan[r.id].length>1?`<p class="cutoff">只跑一趟到此</p>`:''}`
+        <div class="stops">${stops(r,part).map(([b,ks])=>`<div class="stop from-${b.from}" data-n="${ks.length}"><h3 title="${esc(full(b.place))}，点地名看地图">${tierName[b.from]}<b>${term(b.place,warehouses.find(w=>w.short===b.place&&w.zone===b.from))}</b></h3><div class="cars">${ks.map(box=>car(r,box,++n)).join('')}</div></div>`).join('')}</div></section>${!t&&plan[r.id].length>1?`<p class="cutoff">只跑一趟到此</p>`:''}`
     }).join('')+`<section class="train new-run" data-run="${r.id}:${plan[r.id].length}"><p>拖到这里，另开一${T()[3]}</p></section>`
   }).join('')
   const left=`${Object.entries(trains).map(([k,[l,n]])=>`<button class="pick ${view.train===k?'on':''}" data-train="${k}"><span>${l}</span><small>最多 ${n} ${trains[k][4]}</small></button>`).join('')}

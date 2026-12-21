@@ -69,8 +69,9 @@ export const stocked=new Set(['front','transit','rear'])
 export const supply=['transit','rear']
 // 地点以 HEX 区域开头；同一 HEX 有两处同类设施时才补城镇名。ports 是已经叫惯的口头叫法。
 const ports={'Terminus 海港':'T港'}
-/** 口头短名：区域取各词首字母（去掉 The，Allod's Bight → AB），海港写「海港」，储备站和仓库写「陆仓」，如 AB海港、AB陆仓。 */
-const initials=region=>region.replace(/^The\s+/i,'').split(/\s+/).map(w=>w[0]).join('').toUpperCase()
+/** 口头短名：多个词的区域取各词首字母（Allod's Bight → AB，The Clahstra → TC），只有一个词的取前三个字母（Acrithia → Acr）；
+ *  海港写「海港」，储备站和仓库写「陆仓」，如 AB海港、AB陆仓、Acr海港。 */
+const initials=region=>{const words=region.trim().split(/\s+/);return words.length>1?words.map(w=>w[0]).join('').toUpperCase():words[0].slice(0,3)}
 const kindName=s=>/海港|seaport/i.test(s)?'海港':/储备站|仓库|depot/i.test(s)?'陆仓':s
 export const prios=['普通','一级','二级','三级']
 export const states={make:'缺货',ship:'待运前线'}

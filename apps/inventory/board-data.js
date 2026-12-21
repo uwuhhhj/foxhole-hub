@@ -257,7 +257,7 @@ const counted=zone=>warehouses.filter(w=>!skipped.has(w.id)&&w.zone===zone)
 
 /** 装箱：按大区出发，都运往前线。默认中转和后勤算一条线（split 为真时各算一条线）。
  *  按优先级一级 → 二级 → 三级 → 普通依次装；同一级里先装中转的、再装后勤的。一个集装箱只在一处装满，
- *  所以只装同一级、同一大区的货，60 箱装满再开下一个，级内按分类顺序。每种物品先取中转、再取后勤（见 recalc）。
+ *  所以只装同一级、同一地点的货，60 箱装满再开下一个，级内按分类顺序。每种物品先取中转、再取后勤（见 recalc）。
  *  at 记下到哪个地点取多少：同一大区里从存量最多的地点取起，前面的集装箱取走后不再重复计算。
  *  打包的大件一箱占一节平板；未打包的不上火车，放在 loose。装好后再由页面按每列火车或每艘货轮的节数分趟。 */
 export function loading(split=false){
@@ -282,22 +282,28 @@ export function loading(split=false){
   }
   const routes=(split?supply.map(z=>[z]):[supply]).map(zones=>({id:zones.join('+'),zones,boxes:[]}))
   for(const level of [1,2,3,0])for(const r of routes)for(const zone of r.zones){
-    let open=null
+    // 每个地点各自装箱，同一地点的集装箱排在一起，取货多的地点在前。
+    const spots=new Map(), spot=place=>spots.get(place)||spots.set(place,{boxes:[],open:null}).get(place)
     for(const i of items.filter(i=>i.ship&&(i.prio||0)===level).sort((a,b)=>a.index-b.index)){
       if(bulky.has(i.cat)){
         const h=haul(i)
-        for(const [short,n] of take(i,zone,'crates',h[zone].crates))
-          for(let k=0;k<n;k++)r.boxes.push({big:i,level,from:zone,used:0,load:[],at:[[short,1]]})
+        for(const [place,n] of take(i,zone,'crates',h[zone].crates))
+          for(let k=0;k<n;k++)spot(place).boxes.push({big:i,level,from:zone,place,used:0,load:[],at:[[place,1]]})
         if(h[zone].units)loose.push({i,n:h[zone].units,zone,at:take(i,zone,'units',h[zone].units)})
         continue
       }
-      let rest=i.shipFrom[zone]
-      while(rest){
-        if(!open||open.used===CAPACITY)r.boxes.push(open={level,from:zone,used:0,load:[]})
-        const n=Math.min(rest,CAPACITY-open.used)
-        open.load.push({i,n,at:take(i,zone,'qty',n)});open.used+=n;rest-=n
+      for(const [place,n] of take(i,zone,'qty',i.shipFrom[zone])){
+        const s=spot(place)
+        let rest=n
+        while(rest){
+          if(!s.open||s.open.used===CAPACITY)s.boxes.push(s.open={level,from:zone,place,used:0,load:[]})
+          const k=Math.min(rest,CAPACITY-s.open.used)
+          s.open.load.push({i,n:k,at:[[place,k]]});s.open.used+=k;rest-=k
+        }
       }
     }
+    const weight=s=>s.boxes.reduce((t,b)=>t+(b.big?CAPACITY:b.used),0)
+    for(const s of [...spots.values()].sort((a,b)=>weight(b)-weight(a)))r.boxes.push(...s.boxes)
   }
   return {routes:routes.filter(r=>r.boxes.length),loose}
 }

@@ -201,19 +201,17 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .car-head b{font-size:15px;font-weight:650}.car-head span{font-size:13px;color:var(--soft)}
 .fill{display:flex;gap:1px;width:100%;height:8px;margin:8px 0;background:var(--bg)}
 .fill i{height:100%;background:color-mix(in srgb,var(--c) 78%,var(--bg))}
-.car-head .rank{margin-left:8px}.car-head .src{margin:0 auto 0 8px;font-size:12px;color:var(--soft)}
+.car-head .rank{margin:0 auto 0 8px}
 .car.from-transit{box-shadow:inset 3px 0 var(--wip)}.car.from-rear{box-shadow:inset 3px 0 var(--ship)}
 .wares{display:flex;flex-wrap:wrap;gap:8px 14px}
 .ware{display:inline-flex;align-items:center;gap:6px}.ware .ico{width:30px;height:30px}.ware b{font-size:15px;font-weight:650}
 .wares.lack b{color:var(--low)}
-.pickup{display:flex;flex-wrap:wrap;gap:8px 28px;margin:-2px 0 12px;padding:10px 14px;background:var(--panel)}
-.pickup p{display:flex;align-items:center;gap:12px;padding-left:10px}
-.pickup p.from-transit{box-shadow:inset 3px 0 var(--wip)}.pickup p.from-rear{box-shadow:inset 3px 0 var(--ship)}
-.pickup .where{display:flex;flex-direction:column;font-size:13px;font-weight:600;line-height:1.3}.pickup .where small{font-weight:400;color:var(--soft)}
-.pickup .what{display:flex;flex-wrap:wrap;gap:6px 14px}
+.stops{display:flex;flex-wrap:wrap;gap:0 12px}.stop{min-width:236px;margin-bottom:14px}
+.stop>h3{display:flex;border:0;align-items:baseline;gap:8px;margin-bottom:8px;padding-left:10px;font-size:13px;font-weight:400;color:var(--soft)}.stop>h3 b{font-size:14.5px;font-weight:600;color:var(--ink)}
+.stop.from-transit>h3{box-shadow:inset 3px 0 var(--wip)}.stop.from-rear>h3{box-shadow:inset 3px 0 var(--ship)}
 .cutoff{margin:-14px 24px 24px 16px;padding:6px 0;border-top:2px dashed var(--ship);font-size:13px;color:var(--ship)}
 .train>header .quiet.end{font-size:13px}
-@media (max-width:760px){.pickup p{flex-wrap:wrap}}
+
 .car.done{background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .car.done>:not(.car-head){opacity:.3}.car.done .car-head span{color:var(--ok)}
 .loose{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 18px}

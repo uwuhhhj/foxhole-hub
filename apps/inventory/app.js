@@ -407,7 +407,8 @@ function enter(user){
 let beating=null
 async function beat(){
   clearTimeout(beating)
-  if(!state.user)return
+  // 访客只能调用账号接口，心跳会被拒绝（403 guest_pending）；等待页由 wait() 自己轮询。
+  if(!state.user||guest())return
   if(!document.hidden||miniOpen()){
     try{
       state.online=await api('/presence','POST')
@@ -461,7 +462,7 @@ document.addEventListener('paste',e=>{
   if(count>1)batchImport(navigate,text)
   else importStock(null,navigate,text)
 })
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)beat()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!state.user)return;guest()?wait():beat()})
 $('#profile').onclick=profile
 document.querySelectorAll('nav button[data-page]').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.page))
 // 顶部「管理」：仓库管理、操作记录、账号管理，只对两级管理员显示；直链由 open() 再按权限拦截。

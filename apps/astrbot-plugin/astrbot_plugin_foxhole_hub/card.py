@@ -209,21 +209,31 @@ def _ship_row(pen: Pen, image, r: dict, x: float, y: float, icons):
         pen.text(right, y + 31, "中转和后勤都没有", 13, MUTED, anchor="ra")
 
 
-def _column(pen, image, x, y, title, rows, total, row: Callable, icons, height):
-    pen.box(x, y, x + COLUMN - PAD, y + height, PANEL, radius=10)
+def _panel(pen, image, x, y, title, rows, total, row: Callable, icons, height, columns):
+    """一个面板，rows 按顺序先排满左列再排右列。"""
+    pen.box(x, y, x + columns * COLUMN - PAD, y + height, PANEL, radius=10)
     pen.text(x + PAD, y + 18, title, 20, TEXT, True)
     pen.text(x + PAD + pen.width(title, 20, True) + 10, y + 23, f"{total} 项", 14, MUTED)
     top = y + 58
     if not rows:
-        pen.text(x + (COLUMN - PAD) / 2, top + 30, "没有需要处理的物资", 15, MUTED, anchor="mm")
+        pen.text(
+            x + (columns * COLUMN - PAD) / 2, top + 30, "没有需要处理的物资", 15, MUTED, anchor="mm"
+        )
+    per = max(1, -(-len(rows) // columns))
     for n, r in enumerate(rows):
-        if n:
-            pen.box(x + PAD, top + n * ROW, x + COLUMN - 2 * PAD, top + n * ROW + 1, LINE)
-        row(pen, image, r, x + PAD, top + n * ROW, icons)
+        column, line = divmod(n, per)
+        left, y0 = x + column * COLUMN, top + line * ROW
+        if line:
+            pen.box(left + PAD, y0, left + COLUMN - 2 * PAD, y0 + 1, LINE)
+        row(pen, image, r, left + PAD, y0, icons)
+    for column in range(1, columns):
+        if len(rows) > column * per:
+            edge = x + column * COLUMN - PAD / 2
+            pen.box(edge, top + 8, edge + 1, top + per * ROW - 8, LINE)
     if total > len(rows):
         pen.text(
             x + PAD,
-            top + len(rows) * ROW + 10,
+            top + per * ROW + 10,
             f"另有 {total - len(rows)} 项，请到网页查看",
             13,
             MUTED,
@@ -235,25 +245,25 @@ def render_png(
     fonts,
     *,
     icons: dict[str, bytes] | None = None,
-    kind: str = "",
+    kind: str = "make",
     limit: int = 20,
     min_prio: int = 0,
     title: str = "后勤需求",
     stamp: str = "",
 ) -> bytes:
-    """kind 为 make、ship 或空（两栏都画）。icons 以摘要里的 icon 路径为键。"""
+    """kind 为 make（缺货待造，分两列）或 ship（待运前线，一列）。
+
+    limit 是每列最多几项。icons 以摘要里的 icon 路径为键。
+    """
     icons = icons or {}
-    columns = []
-    if kind in ("", "make"):
-        rows = within(data["make"], min_prio)
-        columns.append(("缺货待造", rows[:limit], len(rows), _make_row))
-    if kind in ("", "ship"):
-        rows = within(data["ship"], min_prio)
-        columns.append(("待运前线", rows[:limit], len(rows), _ship_row))
-    longest = max(len(c[1]) for c in columns)
-    more = any(c[2] > len(c[1]) for c in columns)
-    body = 58 + max(1, longest) * ROW + (34 if more else 12)
-    width = PAD + COLUMN * len(columns)
+    if kind == "ship":
+        name, row, columns, rows = "待运前线", _ship_row, 1, within(data["ship"], min_prio)
+    else:
+        name, row, columns, rows = "缺货待造", _make_row, 2, within(data["make"], min_prio)
+    total, rows = len(rows), rows[: limit * columns]
+    longest = -(-len(rows) // columns)
+    body = 58 + max(1, longest) * ROW + (34 if total > len(rows) else 12)
+    width = PAD + COLUMN * columns
     height = 96 + body + 48
     image = Image.new("RGB", (int(width * SCALE), int(height * SCALE)), BG)
     pen = Pen(image, fonts)
@@ -269,8 +279,7 @@ def render_png(
     pen.text(PAD, 62, pen.fit(" · ".join(parts), 14, width - 2 * PAD - 160), 14, MUTED)
     if stamp:
         pen.text(width - PAD, 62, stamp, 14, MUTED, anchor="ra")
-    for n, (name, rows, total, row) in enumerate(columns):
-        _column(pen, image, PAD + n * COLUMN, 96, name, rows, total, row, icons, body)
+    _panel(pen, image, PAD, 96, name, rows, total, row, icons, body, columns)
     pen.text(width - PAD, height - 30, "Foxhole Hub", 13, MUTED, anchor="ra")
     out = io.BytesIO()
     # 界面颜色很少，转成 256 色调色板后体积约为原来的三分之一，QQ 上传更快。

@@ -21,6 +21,7 @@
   "image_max_items": {
     "type": "int",
     "description": "图片里每栏最多几项",
+    "hint": "缺货待造分两栏，最多显示这个数的两倍。",
     "default": 20
   },
   "font_path": {
@@ -71,7 +72,7 @@
   "push_on_change": {
     "type": "bool",
     "description": "需求变化时推送",
-    "hint": "缺货或待运数量变化时推送，两次推送至少间隔下面的冷却时间；新出现一级缺货时不受冷却限制。",
+    "hint": "缺货数量变化时推送，两次推送至少间隔下面的冷却时间；新出现一级缺货时不受冷却限制。",
     "default": true
   },
   "cooldown_minutes": {

@@ -22,13 +22,9 @@ def within(rows: list[dict], min_prio: int) -> list[dict]:
     return [r for r in rows if r.get("prio") and r["prio"] <= min_prio]
 
 
-def digest(make: list[dict], ship: list[dict]) -> str:
-    text = json.dumps(
-        [
-            [(r["item"], r["short"]) for r in make],
-            [(r["item"], r["ship"], r["missing"]) for r in ship],
-        ]
-    )
+def digest(make: list[dict]) -> str:
+    """只看缺货：默认消息不含运输，运输数量变化不触发推送。"""
+    text = json.dumps([(r["item"], r["short"]) for r in make])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
@@ -61,9 +57,9 @@ def section(title: str, rows: list[dict], line, limit: int) -> list[str]:
 
 
 def render(
-    data: dict, *, kind: str = "", limit: int = 10, min_prio: int = 0, title: str = "后勤需求"
+    data: dict, *, kind: str = "make", limit: int = 10, min_prio: int = 0, title: str = "后勤需求"
 ) -> str:
-    """kind 为 make、ship 或空（两者都列）。"""
+    """kind 为 make（缺货待造）或 ship（待运前线）。"""
     make, ship = within(data["make"], min_prio), within(data["ship"], min_prio)
     parts = []
     if data.get("war_day"):
@@ -72,10 +68,10 @@ def render(
         parts.append(f"模板：{'、'.join(data['templates'])}")
     head = f"【{title}】" + "｜".join(parts)
     lines = [head]
-    if kind in ("", "make"):
-        lines += section("缺货待造", make, make_line, limit)
-    if kind in ("", "ship"):
+    if kind == "ship":
         lines += section("待运前线", ship, ship_line, limit)
+    else:
+        lines += section("缺货待造", make, make_line, limit)
     if min_prio:
         lines.append(f"（只列出{'、'.join(PRIOS[p] for p in range(1, min_prio + 1))}物资）")
     return "\n".join(lines)
@@ -169,8 +165,8 @@ class Pusher:
         times: list[str],
     ) -> str | None:
         """返回推送原因：daily、urgent、change，或 None。"""
-        make, ship = within(data["make"], min_prio), within(data["ship"], min_prio)
-        current = digest(make, ship)
+        make = within(data["make"], min_prio)
+        current = digest(make)
         urgent = {r["item"] for r in make if r.get("prio") == 1}
         daily = self.due_daily(now, times)
         changed = current != self.pushed

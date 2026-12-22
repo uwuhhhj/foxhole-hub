@@ -1,4 +1,4 @@
-"""Foxhole Hub 后勤播报：/后勤 查询缺货与待运前线，/后勤订阅 让本会话接收主动推送。
+"""Foxhole Hub 后勤播报：/后勤 查询缺货待造，/后勤 待运 查询待运前线，/后勤订阅 让本会话接收主动推送。
 
 插件页面「运行看板」显示 Hub 连接、订阅会话、推送判断和时间轴，见 views/dashboard。
 """
@@ -238,7 +238,7 @@ class FoxholeHub(Star):
         return found, "" if found else "找不到中文字体，请填写「中文字体文件」或「字体下载地址」"
 
     async def compose(
-        self, data: dict, *, kind="", min_prio=0, title="后勤需求"
+        self, data: dict, *, kind="make", min_prio=0, title="后勤需求"
     ) -> list[MessageChain]:
         """先发图片（失败时发文字），再单独发一条网页提示，链接被平台拒绝也不影响前一条。"""
         fonts, why = await self.fonts()
@@ -247,7 +247,7 @@ class FoxholeHub(Star):
         first = None
         if fonts:
             limit = max(1, int(self.config.get("image_max_items") or 20))
-            rows = [*data["make"][:limit], *data["ship"][:limit]]
+            rows = data["ship"][:limit] if kind == "ship" else data["make"][: limit * 2]
             base = str(self.config.get("hub_url") or "").strip().rstrip("/")
             try:
                 await self.load_icons(base, {r.get("icon") for r in rows})
@@ -296,13 +296,13 @@ class FoxholeHub(Star):
 
     @filter.command("后勤")
     async def query(self, event: AstrMessageEvent, kind: str = ""):
-        """查询后勤需求。可加「缺货」或「待运」只看一类。"""
+        """查询缺货待造。加「待运」查看待运前线。"""
         try:
             data = await self.fetch()
         except HubError as e:
             yield event.plain_result(str(e))
             return
-        for chain in await self.compose(data, kind=KINDS.get(kind.strip(), "")):
+        for chain in await self.compose(data, kind=KINDS.get(kind.strip(), "make")):
             yield event.chain_result(chain.chain)
 
     @filter.command("后勤诊断")

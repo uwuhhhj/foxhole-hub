@@ -430,7 +430,9 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
   .forge-rows :is(.low,.ok){white-space:nowrap}
   .forge-n{gap:2px}.forge-n button{width:36px}.forge-n input{width:46px}
   .forge-split.facility .forge-rows li>.forge-n{grid-column:2/-1;justify-self:end}
-  .job,.job.mod{height:46px;gap:8px;padding:0 12px 0 10px}
-  .job .thing>span{display:block;line-height:1.3}
-  .job .thing small{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
+  .job,.job.mod{gap:8px;padding:0 12px 0 10px}
+  /* 库存、需求、制造的物品行：别名换到第二行，名称和别名都少截断。 */
+  .cell,.job,.line{height:42px}.cell strong{line-height:41px}
+  :is(.cell,.job,.line,.need) .thing>span{display:block;line-height:1.3}
+  :is(.cell,.job,.line,.need) .thing small{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
 }

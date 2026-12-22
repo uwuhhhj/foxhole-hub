@@ -23,6 +23,8 @@ let view=fresh(), go=()=>{}, ready=false
 
 const icon=i=>i.icon?`<img class="ico" src="${i.icon}" alt="" loading="lazy">`:'<span class="ico"></span>'
 const thing=(i,note=i.nick)=>`<span class="thing" title="${esc(i.name+(i.nick?' · '+i.nick:''))}">${icon(i)}<span>${esc(i.name)}${note?`<small>${esc(note)}</small>`:''}</span></span>`
+/** 触屏没有悬停、Shift 和右键，说明换成能做到的操作。 */
+const byTouch=()=>matchMedia('(hover:none)').matches
 const meter=(have,need)=>`<span class="meter"><i data-w="${need?Math.min(100,have/need*100):0}"></i></span>`
 /** 单仓占用：数量占该仓库这类物品上限的比例，超过上限标红。 */
 const usage=(i,w)=>{
@@ -105,7 +107,7 @@ function claimName(key){
 function finish(key){
   const c=claimsOf(key).find(c=>c.mine&&!c.done)
   if(!c)return
-  modal('标记完成 · '+claimName(key),`<form><p>${key.startsWith('order:')?'会显示为已完成':'左侧的需求会先减去这一份'}，${c.keeps>3600?c.keeps/3600+' 小时':'60 分钟'}后消失。${key.startsWith('order:')?'':'这期间库存一变就以库存为准。'}</p>${foot('确认完成')}</form>`,async()=>{
+  modal('标记完成 · '+claimName(key),`<form><p>${key.startsWith('order:')?'会显示为已完成':'需求会先减去这一份'}，${c.keeps>3600?c.keeps/3600+' 小时':'60 分钟'}后消失。${key.startsWith('order:')?'':'这期间库存一变就以库存为准。'}</p>${foot('确认完成')}</form>`,async()=>{
     await settled()
     dialog.close()
     await commit(()=>setClaim(key,true,true))
@@ -158,7 +160,7 @@ function myCard(){
   }).join('')
   const carried=()=>`<p class="carry">${carry(load).map(c=>`<span title="每${c.id==='TruckC'?'趟':'个'} ${c.of} 箱"><b>${num(c.n)}×</b>${icon(byId.get(c.id)||{})}${c.name}</span>`).join('<i>或</i>')}</p>`
   const supplies=`<section class="supplies">${load?`<h3>备料<b>总计 ${num(load)} 箱</b></h3>${carried()}<ul>${taking}</ul>`
-    :`<h3>备料</h3><p class="idle">${rows.length?'领取的任务不用从仓库取料。':'点左侧的一份就是领取，这里会列出要带的材料。鼠标指着一份可以先看。'}</p>`}</section>`
+    :`<h3>备料</h3><p class="idle">${rows.length?'领取的任务不用从仓库取料。':`点一份任务就是领取，这里会列出要带的材料。${byTouch()?'':'鼠标指着一份可以先看。'}`}</p>`}</section>`
   const locked=mats.some(({i,crates})=>sources(i,crates).from.some(({w})=>w.access==='Reserve'))
   const bulkHint=load>0?'<p>用集装箱可以整箱运。用卡车的话，取出的原料要先拆包，拆开后不能再存回私人仓库。</p>':''
   const cost=r=>[...r.cost].map(([m,n])=>`${esc(byId.get(matName[m])?.name||m)} ${num(n)}${r.saved.get(m)?`<em>减免 ${num(r.saved.get(m))}</em>`:''}`).join('，')||'没有配方数据'
@@ -183,7 +185,7 @@ function myCard(){
 
   const other=of('其他来源')
   const finding=other.length?`<section><h3>其他来源</h3><ul>${other.map(r=>line(r,`${num(r.n)} ${bulky.has(r.i.cat)?'件':'箱'}`,'')).join('')}</ul>${guideText('source')}</section>`:''
-  const idle=rows.length?'':starterCard()||'<p class="idle">领取左侧的任意一份，这里会列出照着做的步骤。</p>'
+  const idle=rows.length?'':starterCard()||'<p class="idle">领取任意一份任务，这里会列出照着做的步骤。</p>'
   const own=held().filter(c=>c.mine).map(c=>({c,name:claimName(c.key)})).filter(x=>x.name).sort((a,b)=>a.c.done-b.c.done)
   const tally=own.length?`<section class="tally"><h3>我领取的</h3><ul>${own.map(({c,name})=>`<li class="${c.done?'over':''}"><span>${esc(name)}<small>${c.done?`完成，${left(c)}后消失`:refining(c.key)?`${left(c)}后自动结束`:`${left(c)}后自动完成`}</small></span>${
     c.done||refining(c.key)?'':`<button class="solid" data-finish="${esc(c.key)}" aria-label="完成 ${esc(name)}">完成</button>`}<button class="quiet" data-claim="${esc(c.key)}" aria-label="${c.done?'撤销完成':'取消领取'} ${esc(name)}">${c.done?'撤销':refining(c.key)?'退出':'取消'}</button></li>`).join('')}</ul>
@@ -220,7 +222,7 @@ const kitCard=()=>`<section class="kits"><h3>没想好做什么？<small>这些�
 /** 新手教程：第一次打开任务页时出现一次，之后从「怎么做」重新打开。 */
 const lessons=[
   ['挑一份',()=>`<div class="demo"><span class="claim"><b>9<small>箱</small></b></span><i>→</i><span class="claim taken mine"><b>9<small>箱</small></b><i class="who" data-hue="${hue('我')}">我</i><small>60分</small></span></div>
-    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「正在生产」就行，做多少都算帮忙。</p><p>做完了右键点它，或在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
+    <p>每个小方块是一个人能做的一份。点一下就是领取，别人会看到你在做；再点一次取消。精炼不分份，点「正在生产」就行，做多少都算帮忙。</p><p>做完了${byTouch()?'':'右键点它，或'}在「我的任务」里点「完成」，需求会先减掉这一份。没做成要取消，60 分钟后会自动算完成。</p><p>从上往下做，「先做这些」最急。</p>`],
   ['照着做',()=>`<ol class="steps"><li><h4>先看队列</h4></li><li><h4>取料</h4></li><li><h4>下单</h4></li><li><h4>送回 ${hub().many?'就近的后勤':esc(hub().short)}</h4></li></ol>
     <p>领取后，「我的任务」列出要带的材料，「怎么做」列出步骤：去哪个仓库取什么、带几箱、在哪做、送回哪里。</p>`],
   ['更新库存',()=>`<p>东西送到后，网站不会自己知道。在游戏里打开仓库，复制库存，回到网站按 <b>Ctrl+V</b>，核对后确认。</p><p>库存更新后，做完的任务会自动变少。不会导入也没关系，告诉管理员一声就行。</p>`]]
@@ -409,8 +411,6 @@ function facilityMat(m){
 }
 /** 手机上计划明细在所有卡片下面，总计里给一个直达按钮。 */
 const loadTools='<button class="quiet forge-jump" data-forge-jump>明细 ↓</button><button class="quiet" data-forge-clear>清空</button>'
-/** 触屏没有 Shift 和右键，说明换成能做到的操作。 */
-const byTouch=()=>matchMedia('(hover:none)').matches
 /** 顶部只列改装和建造要用的材料，底车放在下方原料合计里。 */
 function facilityTotal(c){
   if(!forge.fplan.length)return `<p class="forge-hint">${byTouch()?'点图标加一次生产，减少在页面底部的计划里调。改装车要先备好底车':'点图标加一次生产 · Shift+点击按缺口补齐 · 右键减一次。改装车要先备好底车'}</p>`

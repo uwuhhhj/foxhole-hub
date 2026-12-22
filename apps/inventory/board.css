@@ -119,7 +119,7 @@ span.claim.taken:hover{background:none}
 .cats .all{width:22px;height:22px;margin:4px;--s:linear-gradient(currentColor 0 0) no-repeat;background:var(--s) 0 0/10px 10px,var(--s) 100% 0/10px 10px,var(--s) 0 100%/10px 10px,var(--s) 100% 100%/10px 10px}
 /* 分类栏和库存页按钮同一行，放不下时按钮自动换到下一行 */
 .topbar{display:flex;flex-wrap:wrap;align-items:center;background:var(--deep);border-bottom:1px solid var(--line)}.topbar .cats{flex:0 1 auto;min-width:0;border:0}
-.tools{display:flex;align-items:center;gap:16px;margin-left:auto;padding:8px 24px 8px 12px;white-space:nowrap}.topbar+:is(.board,.single){padding-top:18px}
+.topbar>.tools{display:flex;align-items:center;gap:16px;margin-left:auto;padding:8px 24px 8px 12px;white-space:nowrap}.topbar+:is(.board,.single){padding-top:18px}
 
 /* 分类区块 */
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;padding:0 24px 32px;align-items:start}
@@ -247,7 +247,7 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 .route{display:grid;gap:1px;padding:6px 0;border-bottom:1px solid var(--line)}.route b{font-weight:650}.route span{color:var(--soft)}.route small{font-size:12px;color:var(--faint)}
 .credit{display:block;padding-top:6px;font-size:12px;color:var(--faint)}.credit a{color:inherit;text-decoration:underline}
 
-@media(min-width:761px) and (max-width:1560px){.tools{gap:10px;padding:8px 16px 8px 4px}.tools .seg.mode{grid-template-columns:repeat(2,80px)}.cats{padding:0 6px}.cats button{min-width:46px;padding-inline:6px;font-size:12px}}
+@media(min-width:761px) and (max-width:1560px){.topbar>.tools{gap:10px;padding:8px 16px 8px 4px}.tools .seg.mode{grid-template-columns:repeat(2,80px)}.cats{padding:0 6px}.cats button{min-width:46px;padding-inline:6px;font-size:12px}}
 @media(max-width:1280px){.strip,.train,.single,.board,.lanes{padding-inline:16px}.board{column-gap:14px}.frame{grid-template-columns:204px minmax(0,1fr)}.side h3,.pick{padding-left:18px}.pick{padding-right:14px}.pick.sub{padding-left:44px}.wh input,.pick.add::before{left:20px}}
 @media(max-width:1240px){
   .sortby.wide{display:block}
@@ -270,7 +270,7 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 @media(min-width:2000px){.tasks.with-calc:not(.folded){grid-template-columns:minmax(0,1fr) 720px}.tasks:not(.folded) .rail{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,10fr);gap:16px;align-items:start}}
 @media(min-width:1600px){.sheet.slim{max-width:none;columns:2;column-gap:18px}.slim .block{break-inside:avoid;margin:0 0 18px}}
 @media(max-width:760px){
-  .tools{width:100%;flex-wrap:wrap;gap:10px 16px;padding:10px 16px 12px;border-top:1px solid var(--line)}.topbar .cats{width:100%}
+  .topbar>.tools{width:100%;flex-wrap:wrap;gap:10px 16px;padding:10px 16px 12px;border-top:1px solid var(--line)}.topbar .cats{width:100%}
   .sortby{display:block;height:36px}
   .sheet{padding-inline:16px}.need.deal{grid-template-columns:auto auto minmax(0,1fr) 64px;gap:8px 12px;padding:8px 12px 12px}
   .need.deal .goods-name{grid-column:1/4;grid-row:1;height:34px}.need.deal>:is(select,.p0,.p1,.p2,.p3){height:34px;grid-column:4;grid-row:1}.order button,.order input{height:40px}

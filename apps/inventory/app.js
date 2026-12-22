@@ -88,7 +88,8 @@ function profileChanges(u,values){
   if((values.qq||null)!==(u.qq||null))body.qq=values.qq||null
   return body
 }
-const showProfile=user=>$('#profile').textContent=user.game_name+' · '+roleName(user.role)
+// 角色单独包一层，手机顶栏只显示名字。
+const showProfile=user=>$('#profile').replaceChildren(user.game_name,Object.assign(document.createElement('span'),{className:'profile-role',textContent:' · '+roleName(user.role)}))
 
 function profile() {
   if(!mayLeave())return

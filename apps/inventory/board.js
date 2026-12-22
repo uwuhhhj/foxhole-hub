@@ -407,10 +407,14 @@ function facilityMat(m){
   const have=m.i?`现有 ${num(m.i.total)} ${unitOf(m.i)}`:'原料'
   return `<span class="mat ${short?'low':''}">${m.i?icon(m.i):'<span class="ico"></span>'}<b>${num(m.n)}</b><span>${esc(m.name)}<small>${m.base?'底车 · ':''}${short?`缺 ${num(m.n-m.i.total)}`:have}</small></span></span>`
 }
+/** 手机上计划明细在所有卡片下面，总计里给一个直达按钮。 */
+const loadTools='<button class="quiet forge-jump" data-forge-jump>明细 ↓</button><button class="quiet" data-forge-clear>清空</button>'
+/** 触屏没有 Shift 和右键，说明换成能做到的操作。 */
+const byTouch=()=>matchMedia('(hover:none)').matches
 /** 顶部只列改装和建造要用的材料，底车放在下方原料合计里。 */
 function facilityTotal(c){
-  if(!forge.fplan.length)return '<p class="forge-hint">点图标加一次生产 · Shift+点击按缺口补齐 · 右键减一次。改装车要先备好底车</p>'
-  return `<div class="load-head">${loadStats(c.runs,'次生产',[['种类',forge.fplan.length],['单台合计耗时',clock(c.secs)],c.power&&['最高电力',c.power+' MW']])}<button class="quiet" data-forge-clear>清空</button></div>
+  if(!forge.fplan.length)return `<p class="forge-hint">${byTouch()?'点图标加一次生产，减少在页面底部的计划里调。改装车要先备好底车':'点图标加一次生产 · Shift+点击按缺口补齐 · 右键减一次。改装车要先备好底车'}</p>`
+  return `<div class="load-head">${loadStats(c.runs,'次生产',[['种类',forge.fplan.length],['单台合计耗时',clock(c.secs)],c.power&&['最高电力',c.power+' MW']])}${loadTools}</div>
     <div class="load-legend facility">${c.mats.filter(m=>!m.base).map(facilityMat).join('')||'<small class="load-key">不需要额外材料</small>'}</div>`
 }
 function facilitySum(c){
@@ -419,7 +423,7 @@ function facilitySum(c){
     :`<li>${icon(i)}<span>${esc(i.name)}<small>${p.n} 次 · 产出 ${num(p.n*r.qty)} ${made(r)} · ${esc(routeText(r))}${i.make?` · <span class="${p.n<forgeGap(i)?'low':'ok'}">缺 ${num(i.make)}</span>`:''}</small></span>
       <span class="forge-n"><button data-forge-step="-1" data-id="${esc(i.id)}" aria-label="少一次">−</button><input type="number" min="0" max="999" value="${p.n}" data-forge-n="${esc(i.id)}" aria-label="${esc(i.name)} 次数"><button data-forge-step="1" data-id="${esc(i.id)}" aria-label="多一次">＋</button></span></li>`
   const mat=m=>`<li>${m.i?icon(m.i):'<span class="ico"></span>'}<span>${esc(m.name)}<small>${m.base?'底车 · ':''}${m.i?`现有 ${num(m.i.total)} ${unitOf(m.i)}`:'原料'}</small></span><b>${num(m.n)}</b></li>`
-  return `<div class="forge-split"><section><h4>设施计划</h4><ul class="forge-rows">${c.rows.map(row).join('')}</ul></section>
+  return `<div class="forge-split facility"><section><h4>设施计划</h4><ul class="forge-rows">${c.rows.map(row).join('')}</ul></section>
     <section><h4>原料合计</h4>${c.mats.length?`<ul class="forge-rows forge-mats">${c.mats.map(mat).join('')}</ul>`:none('没有原料数据')}</section></div>`
 }
 /** 顶部一行总计，滚到哪里都看得见。 */
@@ -449,11 +453,11 @@ function loadBar(mats){
 }
 function forgeTotal(c=forgeCalc()){
   if(facility())return facilityTotal(c)
-  if(!forge.plan.length)return '<p class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）· Shift+点击补齐缺口 · 右键减一个队列</p>'
+  if(!forge.plan.length)return `<p class="forge-hint">点图标排满一个队列（大工厂 9 箱，大件 5 箱；小工厂 1 箱）${byTouch()?'，减少在页面底部的计划里调':'· Shift+点击补齐缺口 · 右键减一个队列'}</p>`
   const total=sum(c.mats,m=>m.n)
   const mat=m=>{const gap=Math.max(0,m.n-m.i.total)
     return `<span class="mat ${gap?'low':''}" title="${esc(m.i.name)} ${num(m.exact)} 个"><i class="swatch" data-color="${matColor[m.i.id]||'#9aa6a1'}"></i>${icon(m.i)}<b>${num(m.n)}</b><span>${esc(m.i.name)}<small>${loadText(m.n)} · ${gap?`缺 ${num(gap)}`:`现有 ${num(m.i.total)}`}</small></span></span>`}
-  return `<div class="load-head">${loadStats(total,'箱材料',[['运量',loadText(total)],['种类',forge.plan.length],['队列',c.orders],c.save&&['比原价省',`<span class="ok">${c.save}%</span>`]])}<button class="quiet" data-forge-clear>清空</button></div>
+  return `<div class="load-head">${loadStats(total,'箱材料',[['运量',loadText(total)],['种类',forge.plan.length],['队列',c.orders],c.save&&['比原价省',`<span class="ok">${c.save}%</span>`]])}${loadTools}</div>
     ${loadBar(c.mats)}<div class="load-legend">${c.mats.map(mat).join('')}<small class="load-key">一格 = 1 车 15 箱 · 四格 = 1 集装箱 60 箱</small></div>`
 }
 function forgeSum(c=forgeCalc()){
@@ -504,7 +508,7 @@ function forgePane(){
   const lines=facility()?[...can.reduce((m,i)=>{const k=facilityRoutes(i.id)[0].site;return m.set(k,[...(m.get(k)||[]),i])},new Map())].map(([site,list])=>({tag:site,name:stationName(site),cat:list[0].cat,list:list.sort(forgeRank)}))
     :factoryLines().map(l=>({...l,list:can.filter(i=>lineOfItem(i)===l.tag).sort(forgeRank)})).filter(l=>l.list.length)
   const c=forgeCalc()
-  const head=`<div class="forge-head"><h2 class="forge-bar">后勤计算器<div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
+  const head=`<div class="forge-head"><h2 class="forge-bar"><b class="forge-title">后勤计算器</b><div class="seg forge-where" role="group" aria-label="工厂">${Object.entries(forgePlaces).map(([k,[name,hint]])=>`<button data-forge-place="${k}" aria-pressed="${forge.place===k}" title="${hint}">${name}</button>`).join('')}</div><span><button class="quiet" data-forge-fold="${forge.fold==='left'?'':'left'}">${forge.fold==='left'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="right">收起 ›</button></span></h2>
     <div class="forge-total">${forgeTotal(c)}</div></div>`
   if(!lines.length)return `<aside class="forge" aria-label="后勤计算器">${head}${none('没有可制作的物品')}</aside>`
   const tile=x=>{const n=inPlan(x.id)?.n, k=n&&queues(x,n)
@@ -526,10 +530,12 @@ function forgeRedraw(id){
   const tile=page.querySelector(`[data-forge-pick="${CSS.escape(id)}"]`), n=inPlan(id)?.n
   if(tile){tile.classList.toggle('in',!!n);tile.querySelector('em')?.remove();if(n)tile.insertAdjacentHTML('beforeend',`<em>×${queues(forgeItem(id),n)}</em>`)}
 }
-/** 左右各半；收起的一边变成窄条，点它展开。 */
+/** 左右各半；收起的一边变成窄条，点它展开。手机上两边放不下，改用顶部两个标签切换。 */
 const forged=main=>{
   const f=forge.fold
-  return `<div class="forged ${f?'fold-'+f:''}">${f==='left'?'<button class="forge-rail" data-forge-fold="" title="展开制造缺口">制造缺口 ›</button>':`<div class="forge-left"><h2 class="forge-bar">制造缺口<span><button class="quiet" data-forge-fold="${f==='right'?'':'right'}">${f==='right'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="left">‹ 收起</button></span></h2>${main}</div>`}${f==='right'?'<button class="forge-rail" data-forge-fold="" title="展开后勤计算器">‹ 后勤计算器</button>':forgePane()}</div>`
+  const gaps=items.filter(i=>i.make).length
+  const tabs=`<div class="forge-switch" role="group" aria-label="显示内容"><button data-forge-fold="left" aria-pressed="${f!=='right'}">后勤计算器</button><button data-forge-fold="right" aria-pressed="${f==='right'}">制造缺口${gaps?`<small>${gaps} 种</small>`:''}</button></div>`
+  return `<div class="forged ${f?'fold-'+f:''}">${tabs}${f==='left'?'<button class="forge-rail" data-forge-fold="" title="展开制造缺口">制造缺口 ›</button>':`<div class="forge-left"><h2 class="forge-bar">制造缺口<span><button class="quiet" data-forge-fold="${f==='right'?'':'right'}">${f==='right'?'还原':'铺满'}</button><button class="quiet" data-forge-fold="left">‹ 收起</button></span></h2>${main}</div>`}${f==='right'?'<button class="forge-rail" data-forge-fold="" title="展开后勤计算器">‹ 后勤计算器</button>':forgePane()}</div>`
 }
 
 /* 需求：基础加上勾选的叠加模板。「总览」固定在第一项，只读，看结果和构成；点进某一套才按权限编辑它自己的量。 */
@@ -1057,8 +1063,15 @@ function click(e){
     const {version,map}=dr
     return commit(async()=>{await saveLayer(t,{version,drafts:map});view.drafts.delete(t.id);conflicts.delete(t.id);view.order=null},'需求已保存。')
   }
-  if('forgeFold' in d){forge.fold=d.forgeFold;keepForge()}
-  else if(d.forgePlace){forge.place=d.forgePlace;keepForge()}
+  if('forgeJump' in d)return $('.forge-sum').scrollIntoView({behavior:'smooth'})
+  if('forgeFold' in d){
+    forge.fold=d.forgeFold;keepForge();render()
+    // 手机上从很靠下的地方切换时，回到新内容的开头。
+    const box=$('.forged')
+    if(box?.getBoundingClientRect().top<0)box.scrollIntoView()
+    return
+  }
+  if(d.forgePlace){forge.place=d.forgePlace;keepForge()}
   else if(d.forgePick){const i=forgeItem(d.forgePick);setPlan(i.id,e.shiftKey&&i.make?Math.max(inPlan(i.id)?.n||0,forgeGap(i)):(queues(i,inPlan(i.id)?.n||0)+1)*forgeStep(i))}
   else if(d.forgeStep)setPlan(d.id,(inPlan(d.id)?.n||0)+ +d.forgeStep)
   else if(d.forgeDel)setPlan(d.forgeDel,0)
@@ -1226,7 +1239,7 @@ function tipHtml(id){
   const plan=n?(facility()?`已排 ${n} 次`:`已排 ${k} 个队列（${n} 箱）`):''
   const route=facility()?esc(routeText(facilityRoutes(id)[0])):''
   const how=facility()?'点击加一次 · Shift+点击按缺口补齐 · 右键减一次':'点击排满一个队列 · Shift+点击补齐缺口 · 右键减一个队列'
-  return `<b>${esc(x.name)}</b><p>${[state,plan].filter(Boolean).join(' · ')}</p>${route?`<p>${route}</p>`:''}<small>${how}</small>`
+  return `<b>${esc(x.name)}</b><p>${[state,plan].filter(Boolean).join(' · ')}</p>${route?`<p>${route}</p>`:''}${touched?'':`<small>${how}</small>`}`
 }
 function placeTip(el){
   tip.innerHTML=tipHtml(el.dataset.forgePick);tip.hidden=false
@@ -1237,6 +1250,7 @@ function placeTip(el){
 }
 function hideTip(){clearTimeout(tipTimer);tipId=null;tip.hidden=true}
 page.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch')return
   const el=e.target.closest?.('[data-forge-pick]')
   if(!el){if(tipId)hideTip();return}
   if(el.dataset.forgePick===tipId&&!tip.hidden)return
@@ -1244,12 +1258,22 @@ page.addEventListener('pointerover',e=>{
   // 已经在显示就立刻换；第一次停留稍等一下，免得划过时闪烁。
   if(!tip.hidden)placeTip(el);else tipTimer=setTimeout(()=>placeTip(el),90)
 })
-page.addEventListener('pointerleave',hideTip)
+page.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hideTip()})
 addEventListener('scroll',hideTip,true)
 // 点击或右键后图标会重画，提示跟着刷新数字。
 const retip=()=>setTimeout(()=>{if(!tipId)return;const el=page.querySelector(`[data-forge-pick="${CSS.escape(tipId)}"]`);el&&el.matches(':hover')?placeTip(el):hideTip()})
 page.addEventListener('click',retip)
 page.addEventListener('contextmenu',retip)
+// 触屏没有悬停：点图标后亮出名字和缺口，两秒后自己收起，免得一直盖着下面的图标。
+let touched=false
+page.addEventListener('pointerdown',e=>{touched=e.pointerType==='touch';if(touched)hideTip()})
+page.addEventListener('click',e=>{
+  const id=e.target.closest?.('[data-forge-pick]')?.dataset.forgePick
+  if(touched&&id)setTimeout(()=>{
+    const el=page.querySelector(`[data-forge-pick="${CSS.escape(id)}"]`)
+    if(el){tipId=id;placeTip(el);tipTimer=setTimeout(hideTip,2000)}
+  })
+})
 const point=e=>{
   const el=e.target.closest?.('[data-need]'), good=el&&!el.matches('.mine')?el:null
   if(good!==stuffOf)showStuff(good)

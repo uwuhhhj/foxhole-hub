@@ -396,3 +396,41 @@ h2.deal i{font-style:normal}h2.deal .by{font-size:15px;font-weight:650;min-width
 /* 版本冲突：保存没有生效，草稿保留，列出对方也改过的物品，核对后才能覆盖。calm 为编辑期间他人已修改的预告。 */
 .clash{display:grid;gap:8px;margin:0 0 14px;padding:14px 16px;background:var(--panel);border-left:4px solid var(--low);overflow-wrap:anywhere}.clash.calm{border-left-color:var(--wip)}.clash b{font-weight:650}.clash p{color:var(--soft)}
 .clash blockquote{margin:0;padding:8px 12px;background:var(--raise);white-space:pre-line;max-height:160px;overflow:auto}.clash-acts{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.clash-acts .solid:disabled{opacity:.6;cursor:wait}
+/* 手机竖屏：左右两栏放不下，顶部两个标签切换；计算器的标题栏、总计和计划行按窄屏重排。 */
+.forge-switch,.forge-jump{display:none}
+.forge-title{font:inherit}
+.forge-tile,.forge-n button{touch-action:manipulation;-webkit-touch-callout:none}
+@media(max-width:760px){
+  .forge-switch{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:6px 16px;background:var(--on)}
+  .forge-switch button{height:40px;text-align:center;font-size:15px;color:var(--soft);background:var(--deep)}
+  .forge-switch button[aria-pressed=true]{background:#56625e;color:var(--ink);font-weight:650}
+  .forge-switch small{margin-left:8px;font-size:13px;font-weight:400;color:var(--low)}
+  .forge-rail,.forge-left>.forge-bar,.forged:not(.fold-right)>.forge-left{display:none}
+  .forged .strip{padding:12px 16px 8px}
+  .forge{min-width:0;padding:0 16px 24px;border-top:0}
+  .forge .forge-bar{height:auto;margin:0;padding:8px 16px 0;background:none}
+  .forge .forge-title,.forge .forge-bar>span{display:none}
+  .forge .forge-where{flex:1;width:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .forge-total{height:208px;margin:8px 16px 12px;padding:10px 12px}
+  .forge-hint{text-align:center;line-height:1.7}
+  .load-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding-bottom:8px}
+  .load-big{grid-area:1/1;padding:0}.load-big b{font-size:30px}
+  .load-head>.quiet{grid-row:1;margin:0;padding:0 12px}.load-head>.forge-jump{display:block}
+  .load-stats{grid-column:1/-1;justify-content:space-between;flex-wrap:nowrap;gap:8px}
+  .load-stats>div{min-width:0;padding:0;border:0}.load-stats dt{font-size:11.5px}.load-stats dd{font-size:14px}
+  .loadbar{height:18px;margin:8px 0}
+  .load-legend{gap:18px}
+  /* 工厂材料最多四种，一行排下只留图标和箱数，名称在下面的材料合计里；设施原料种类多，仍横向滑动。 */
+  .load-legend:not(.facility){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px;overflow:hidden}
+  .load-legend:not(.facility) .mat{gap:4px}.load-legend:not(.facility) .mat>span{display:none}
+  .load-legend .mat .ico{width:24px;height:24px}.load-legend .mat>b{font-size:17px}.load-legend .swatch{width:8px;height:8px}
+  .load-legend:not(.facility) .load-key{grid-column:1/-1;margin:0}
+  .forge-sum{scroll-margin-top:56px}
+  .forge-rows li{gap:10px}
+  .forge-rows :is(.low,.ok){white-space:nowrap}
+  .forge-n{gap:2px}.forge-n button{width:36px}.forge-n input{width:46px}
+  .forge-split.facility .forge-rows li>.forge-n{grid-column:2/-1;justify-self:end}
+  .job,.job.mod{height:46px;gap:8px;padding:0 12px 0 10px}
+  .job .thing>span{display:block;line-height:1.3}
+  .job .thing small{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
+}

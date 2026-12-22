@@ -1205,6 +1205,10 @@
             "title": "At",
             "type": "string"
           },
+          "expected": {
+            "title": "Expected",
+            "type": "boolean"
+          },
           "method": {
             "title": "Method",
             "type": "string"
@@ -1227,7 +1231,8 @@
           "at",
           "method",
           "route",
-          "status"
+          "status",
+          "expected"
         ],
         "title": "Failure",
         "type": "object"
@@ -3668,7 +3673,7 @@
     },
     "/api/v1/admin/errors": {
       "get": {
-        "description": "本进程最近 200 次 API 失败，最新在前，重启清空。",
+        "description": "本进程最近的报错和正常拒绝（expected）各 200 条，最新在前，重启清空。",
         "operationId": "errors_api_v1_admin_errors_get",
         "responses": {
           "200": {

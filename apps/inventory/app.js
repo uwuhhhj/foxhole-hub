@@ -44,6 +44,9 @@ $('#reveal').onclick=event=>{
   event.currentTarget.setAttribute('aria-pressed',String(visible))
   event.currentTarget.setAttribute('aria-label',visible?'隐藏密码':'显示密码')
 }
+// 服务端锁定账号时也返回「用户名或密码错误」，这里按用户名数连续失败次数，提醒可能已锁定。
+const LOCK_AFTER=5
+let failed={name:'',count:0}
 form.onsubmit=async event=>{
   event.preventDefault()
   const {username,password,game_name,qq}=Object.fromEntries(new FormData(form))
@@ -55,12 +58,19 @@ form.onsubmit=async event=>{
       toggle(false)
     }
     const result=await api('/auth/login','POST',{username,password})
+    failed={name:'',count:0}
     state.token=result.token
     sessionStorage.setItem('hub-session',state.token)
     form.reset()
     toggle(false)
     enter(result.profile)
   }catch(e){
+    if(e.code==='invalid_login'){
+      const name=username.toLowerCase()
+      failed={name,count:failed.name===name?failed.count+1:1}
+      if(failed.count>=LOCK_AFTER)
+        e.message=`已连续 ${failed.count} 次登录失败，账号可能已锁定。锁定期间输入正确密码也无法登录，请等 15 分钟后再试。忘记密码请联系管理员。`
+    }
     showError($('#auth-error'),e)
   }finally{
     $('.submit').disabled=$('#toggle').disabled=false

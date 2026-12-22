@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from . import (
     auth,
@@ -26,6 +27,7 @@ app = FastAPI(
     openapi_url=None if os.getenv("HUB_PRODUCTION") == "1" else "/openapi.json",
 )
 app.middleware("http")(diagnostics.record_errors)
+app.add_exception_handler(HTTPException, diagnostics.http_error)
 for module in (
     auth,
     diagnostics,

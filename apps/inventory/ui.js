@@ -91,10 +91,12 @@ export function notify(message) {
   clearTimeout(timer)
   timer = setTimeout(()=>node.hidden=true,4500)
 }
+// 用户自己就能处理的正常拒绝：只显示原因，不附错误编号，也不记入最近错误。
+const ordinary = new Set(['invalid_login','incorrect_password','account_disabled','username_taken','try_later'])
 /** 表单里的错误：原因下面附一行时间、状态码和编号，可打开详情与反馈。 */
 export function showError(node, e) {
   if (!node) return
-  if (e instanceof Error && !e.silent) formError(node, e)
+  if (e instanceof Error && !e.silent && !ordinary.has(e.code)) formError(node, e)
   else node.textContent = e?.message || String(e || '')
 }
 

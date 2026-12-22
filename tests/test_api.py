@@ -11,6 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from hub import diagnostics
 from hub.auth import attempts
 from hub.db import connect
 from hub.main import app
@@ -663,6 +664,27 @@ def test_api_diagnostics(member, caplog, monkeypatch):
     assert failed.headers["X-Request-ID"] in caplog.text
     assert "RuntimeError" in caplog.text
     assert "private-" not in caplog.text + failed.text + str(record)
+
+
+def test_expected_rejections_are_not_failures(admin, client, caplog):
+    log = "/api/v1/admin/errors"
+    wrong = {"username": "nobody", "password": "wrong-password"}
+    denied = client.post("/api/v1/auth/login", json=wrong)
+    assert denied.status_code == 401
+    body = {"current_password": "wrong-password", "new_password": "another-password"}
+    mistyped = admin.post("/api/v1/auth/password", json=body)
+    assert mistyped.json() == {"detail": "incorrect_password"}
+    missing = admin.get("/api/v1/unlisted")
+    rows = {r["request_id"]: r["expected"] for r in admin.get(log).json()}
+    assert rows[denied.headers["X-Request-ID"]] is True
+    assert rows[mistyped.headers["X-Request-ID"]] is True
+    assert rows[missing.headers["X-Request-ID"]] is False
+    # 大量登录失败不会挤掉需要排查的报错。
+    diagnostics.rejected.extendleft([diagnostics.rejected[0]] * 250)
+    listed = [r["request_id"] for r in admin.get(log).json()]
+    assert missing.headers["X-Request-ID"] in listed
+    line = next(r for r in caplog.records if denied.headers["X-Request-ID"] in r.getMessage())
+    assert line.levelname == "INFO" and line.getMessage().startswith("api_rejected ")
 
 
 def test_priorities_templates_and_trends(admin):

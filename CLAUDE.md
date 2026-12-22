@@ -44,6 +44,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /aims 返回 12 小时内各成员写的炮击距离（米）和方位角（度，正北为 0），含 id、mine、version 和服务器算出的 age 秒数。PUT /aims/me 提交 distance、azimuth、note，每人一条，重写即覆盖；DELETE /aims/me 撤下。网页在「炮击」页和置顶小窗里约 2 秒读取一次。
 - GET/POST /feedback 查看和提交反馈；管理员 PATCH /feedback/{id} 改 status；管理员或作者 DELETE 软删除。
 - POST /presence 为心跳，前台页面约 30 秒一次，返回 75 秒内在线成员。
+- 管理员 GET /admin/errors 返回当前 API 进程的失败记录（request_id、at、method、route、status、expected），最新在前，重启清空。expected 为真是正常拒绝（401、409、429、密码填错、账号停用），网页默认不显示；为假才是需要排查的报错。两类各保留 200 条。
 - 管理员 GET /inventory/archive 返回旧站只读的 logs 和 series。每条曲线的 n 是名称，p 为原始数组，每点依次为毫秒时间戳、历史数量、旧版预留值。不要把旧曲线同新版分组统计直接相加。新操作查各仓 /history。
 
 游戏静态数据位于 packages/game-data，由 scripts/import_game_data.py 从旧工程生成，网页镜像发布到 /game/。网页用 /game/normalize.js 与 /game/aliases.json 归一物品名并查图标，加载失败时照常显示。

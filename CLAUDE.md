@@ -6,7 +6,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 
 开发服务器将 /api 代理到本机 18100 端口。生产使用同源相对路径。静态资源从本站加载，禁止行内脚本和行内样式。以下路径以 /api/v1 为前缀。
 
-1. POST /auth/register 提交 username、password、game_name 及可选 qq（5 至 12 位数字）。新账号角色为 guest（访客）。成功后调用 POST /auth/login。登录返回 token 和 profile（username、role、game_name、member_id、qq）。请求头使用 Authorization Bearer 方案。会话有效期 12 小时。GET /auth/me 可恢复身份。权限取 role。访客只能调用 GET/PATCH /auth/me、POST /auth/logout 和 POST /auth/password，其余接口返回 403 guest_pending；网页对访客只显示等待审核页，并约 30 秒确认一次。POST /auth/logout 使当前令牌失效。
+1. POST /auth/register 提交 username、password、game_name 及可选 qq（5 至 12 位数字）。新账号角色为 guest（访客）。游戏名在未删除的账号间唯一（忽略大小写和首尾空格），注册或改名重复返回 409 game_name_taken。成功后调用 POST /auth/login。登录返回 token 和 profile（username、role、game_name、member_id、qq）。请求头使用 Authorization Bearer 方案。会话有效期 12 小时。GET /auth/me 可恢复身份。权限取 role。访客只能调用 GET/PATCH /auth/me、POST /auth/logout 和 POST /auth/password，其余接口返回 403 guest_pending；网页对访客只显示等待审核页，并约 30 秒确认一次。POST /auth/logout 使当前令牌失效。
 2. GET /inventory/warehouses 返回正常及暂停仓库。管理员可追加 ?include_inactive=true。GET /inventory/warehouses/{wid} 返回分组明细，行可能同名，使用分组及行序渲染。GET /inventory/summary 按原名和分组汇总。
 3. POST /inventory/warehouses 使用 [虚构示例](packages/contracts/examples/warehouse.json)。PUT /inventory/warehouses/{wid}/snapshot 只传 version、observed_at、complete、sections 及可选 confirm_empty。仅支持完整快照，时间必须有时区。不可用上传时间冒充采集时间。
 4. 管理员 POST /inventory/warehouses/{wid}/actions 传 version 和 action。可用 pause、resume、archive、delete、restore。恢复进入 paused，仍参与统计。管理员可用 POST /inventory/warehouses/{wid}/resync 手动更新正常或暂停仓库，保留状态。GET /inventory/warehouses/{wid}/history 返回最近 100 次事件。

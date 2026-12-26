@@ -52,7 +52,7 @@ export const passwordField = (label,name='current_password',isNew=false) => `<la
 const errors = {
   invalid_login:'用户名或密码错误。连续输错 5 次后需等待 15 分钟。',
   invalid_registration:'请检查游戏名称和密码长度。密码上限为 72 字节。',
-  username_taken:'用户名已被使用。', try_later:'操作过于频繁，请稍后重试。',
+  username_taken:'用户名已被使用。',game_name_taken:'这个游戏名已被其他账号使用，请换一个。如果那是你的旧账号，请联系管理员。', try_later:'操作过于频繁，请稍后重试。',
   session_invalid:'登录已失效，请重新登录。', admin_required:'权限不足，此操作仅限管理员。', super_admin_required:'权限不足，此操作仅限超级管理员。', account_missing:'没有找到该账号，请刷新。',
   incorrect_password:'密码不正确，请核对你本人的登录密码。', account_disabled:'账号已停用，请联系管理员。', too_many_devices:'设备数量已达上限（20 个），请先撤销不用的设备。', device_missing:'设备不存在或已撤销。', guest_pending:'账号等待管理员审核，审核通过后才能查看站内数据。', too_many_bot_tokens:'机器人令牌已达上限（10 个），请先撤销不用的令牌。', bot_token_missing:'机器人令牌不存在或已撤销。', invalid_icon:'图标须为 64KB 以内的图片。', device_not_allowed:'设备令牌不能用于此操作。', password_too_long:'新密码不能超过 72 字节。',
   account_conflict:'账号已被他人修改，已重新读取，请核对后再操作。',
@@ -96,7 +96,7 @@ export function notify(message) {
   timer = setTimeout(()=>node.hidden=true,4500)
 }
 // 用户自己就能处理的正常拒绝：只显示原因，不附错误编号，也不记入最近错误。
-const ordinary = new Set(['invalid_login','incorrect_password','account_disabled','username_taken','try_later'])
+const ordinary = new Set(['invalid_login','incorrect_password','account_disabled','username_taken','game_name_taken','try_later'])
 /** 表单里的错误：原因下面附一行时间、状态码和编号，可打开详情与反馈。 */
 export function showError(node, e) {
   if (!node) return

@@ -476,3 +476,21 @@ def test_account_changes_are_queued(admin, remote):  # noqa: F811
     assert len(queued()) == 1
     assert admin.patch(A + "/me", json={"qq": None}).status_code == 200
     assert queued() == []
+
+
+def test_game_names_are_unique(admin):  # noqa: F811
+    def register(username, name):
+        body = {"username": username, "password": "another-pass1", "game_name": name}
+        return admin.post(A + "/register", json=body)
+
+    # 忽略大小写和首尾空格；用户名重复仍单独提示。
+    assert detail(register("second", " tESTER ")) == (409, "game_name_taken")
+    assert detail(register(creds["username"], "Fresh")) == (409, "username_taken")
+    assert register("second", "Second").status_code == 201
+    assert detail(admin.patch(A + "/me", json={"game_name": "second"})) == (409, "game_name_taken")
+    assert admin.get(A + "/me").json()["game_name"] == "Tester"
+    # 改自己名字的大小写不算重名，删除账号后名字释放。
+    assert admin.patch(A + "/me", json={"game_name": "TESTER"}).status_code == 200
+    with connect() as db:
+        db.execute("UPDATE accounts SET disabled_at=now(),deleted_at=now() WHERE username='second'")
+    assert register("third", "Second").status_code == 201

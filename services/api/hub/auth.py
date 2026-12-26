@@ -213,7 +213,10 @@ def apply_profile(db, body: ProfileChange, target: dict, fields: set[str]):
         name = body.game_name.strip()
         if len(name) < 2:
             raise HTTPException(422, "invalid_registration")
-        db.execute("UPDATE accounts SET game_name=%s WHERE id=%s", (name, target["id"]))
+        try:
+            db.execute("UPDATE accounts SET game_name=%s WHERE id=%s", (name, target["id"]))
+        except UniqueViolation:
+            raise HTTPException(409, "game_name_taken") from None
         changed = True
     if "qq" in fields:
         db.execute("UPDATE accounts SET qq=%s WHERE id=%s", (body.qq, target["id"]))
@@ -259,8 +262,9 @@ def register(body: Registration):
             return db.execute(
                 PROFILE + "WHERE a.username=%s AND a.deleted_at IS NULL", (body.username.lower(),)
             ).fetchone()
-    except UniqueViolation:
-        raise HTTPException(409, "username_taken") from None
+    except UniqueViolation as e:
+        same_name = e.diag.constraint_name == "accounts_game_name_live"
+        raise HTTPException(409, "game_name_taken" if same_name else "username_taken") from None
 
 
 @router.post("/login", response_model=LoginResult, dependencies=[Depends(throttle)])

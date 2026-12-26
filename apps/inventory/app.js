@@ -96,7 +96,7 @@ function profile() {
   if(!mayLeave())return
   const me=state.user
   modal('个人账号',`<div class="info">${esc(me.username)} · ${roleName(me.role)}<br>游戏名称　${esc(me.game_name)}<br>成员编号　${esc(memberLabel(me))}<br>QQ 号　　${esc(me.qq||'未填写')}</div>
-    ${guest()?'<p class="sub">账号等待管理员审核。审核通过后可以使用站内功能。</p>':`<div class="menu">${[['guide','操作手册'],['feedback','反馈'],['case','CASE 登录'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>`}
+    ${guest()?'<p class="sub">账号等待管理员审核。审核通过后可以使用站内功能。</p>':`<div class="menu">${[['guide','操作手册'],['feedback','反馈'],['devices','同步工具与设备'],['items','物品自定义']].map(([key,name])=>`<button data-to="${key}">${name}</button>`).join('')}</div>`}
     <div class="footer"><button id="rename">修改资料</button><button id="password">修改密码</button><button id="logout">退出登录</button></div>`)
   dialog.querySelector('.menu')?.addEventListener('click',e=>{
     const to=e.target.dataset.to

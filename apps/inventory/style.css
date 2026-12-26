@@ -324,3 +324,20 @@ input.slider{min-height:0;height:28px;padding:0;border:0;background:none;accent-
   .acct-head{padding:10px 15px}
 }
 .case-body{flex:1}.case-body form{max-width:420px}.case-body h3{margin:14px 0 4px}.case-body details p{margin:4px 0 8px}
+/* 卫星页：登录 CASE 的三步引导和核对。 */
+.guide ol.sat-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:6px 0 18px;padding:0;list-style:none}
+.sat-steps[hidden]{display:none!important}.sat-steps>li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.sat-no{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--on);font-size:14px}
+.case-body .sat-steps h3{margin:0 0 4px;font-size:16px;line-height:28px}.sat-steps p{color:var(--soft)}
+.sat-open,.sat-steps .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:10px;padding:8px 14px}
+.sat-open{border:1px solid var(--edge);background:var(--raise);color:var(--ink);font-weight:650;text-decoration:none}.sat-open:hover{background:var(--on)}
+.sat-code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.sat-confirm{max-width:460px;margin:6px 0 18px}.sat-confirm h3{outline:0;font-size:18px}
+.sat-confirm dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;margin:10px 0;padding:12px 16px;background:var(--deep)}.sat-confirm dt{color:var(--soft)}.sat-confirm dd{margin:0;font-weight:650;overflow-wrap:anywhere}.sat-confirm dd small{margin-left:8px;font-weight:400;color:var(--soft)}
+.guide .sat-warn{color:var(--wip)}.sat-steps[hidden]~.sat-warn{display:none}.sat-help{color:var(--soft)}
+/* 顶栏多了一项，窄窗口收紧间距，给账号名留位置。 */
+@media(min-width:761px) and (max-width:1100px){.top{gap:18px}.top nav{gap:18px}.top .logo{width:auto}.top .logo small{display:none}}
+@media(min-width:761px) and (max-width:940px){.top .profile-role{display:none}}
+@media(max-width:900px){.guide ol.sat-steps{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(max-width:760px){.sat-confirm .footer button{flex:1}.top nav{gap:4px}}
+@media(max-width:380px){.top nav button{font-size:15px}}

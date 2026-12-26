@@ -327,7 +327,7 @@ def test_legacy(client, tmp_path):
                                 "id": "L1",
                                 "region": "r",
                                 "name": "t",
-                                "type": "port",
+                                "type": "储备站",
                                 "tier": "后方",
                                 "note": "old",
                                 "noteAt": 1767225600000,
@@ -365,6 +365,10 @@ def test_legacy(client, tmp_path):
     assert client.get(I + "/archive").json() == {"series": {}, "logs": []}
     [loc] = client.get(I + "/locations").json()
     assert (loc["tier"], loc["note"], loc["note_at"][:10]) == ("后勤", "old", "2026-01-01")
+    assert loc["structure"] == "仓库"
+    text = "r - t - 仓库 - Test - Private - X: 0.3 Y: 0.4\nsample,1\nsample,2"
+    [result] = client.post(I + "/parse/batch", json={"text": text}).json()
+    assert result["warehouse_id"] == "old1" and not result["error"]
     assert client.get(I + "/map-notes").json()[0]["note"] == "map"
     assert [(p["item"], p["level"]) for p in client.get(I + "/priorities").json()] == [("rpg", 3)]
     assert client.get("/api/v1/notice").json()["author"] == "Old"

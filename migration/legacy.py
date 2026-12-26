@@ -117,12 +117,13 @@ def migrate_data(accounts, spaces, commit=False):
                 ),
             )
         for loc in doc["locations"]:
+            structure = "仓库" if loc["type"] == "储备站" else loc["type"]
             db.execute(
                 """INSERT INTO locations(id,region,town,structure,legacy,tier,note,note_at)
                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     loc["id"],
-                    *place(loc["region"], loc["name"], loc["type"]),
+                    *place(loc["region"], loc["name"], structure),
                     Jsonb({k: v for k, v in loc.items() if k != "piles"}),
                     tier(loc.get("tier")),
                     (loc.get("note") or "")[:2000],

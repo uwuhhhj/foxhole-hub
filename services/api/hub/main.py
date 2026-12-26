@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +10,7 @@ from . import (
     auth,
     board,
     bot,
+    case,
     community,
     customize,
     devices,
@@ -21,7 +23,16 @@ from . import (
 )
 from .db import connect
 
+
+@asynccontextmanager
+async def lifespan(app):
+    case.start()
+    yield
+    case.stop()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Foxhole Hub",
     version="1.0.0",
     openapi_url=None if os.getenv("HUB_PRODUCTION") == "1" else "/openapi.json",
@@ -41,6 +52,7 @@ for module in (
     customize,
     maps,
     bot,
+    case,
 ):
     app.include_router(module.router, prefix="/api/v1")
 

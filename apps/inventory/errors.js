@@ -4,7 +4,7 @@ import {esc, state, dialog} from './ui.js'
 
 const KEY='hub-errors', MAX=30, SAME=10000
 const pageNames={tasks:'任务',stock:'库存',needs:'需求',make:'制造',ship:'运输',aim:'炮击',list:'仓库管理',detail:'仓库详情',archive:'操作记录',
-  accounts:'账号管理',errors:'错误日志',feedback:'反馈',guide:'操作手册',items:'物品自定义',devices:'同步工具与设备'}
+  accounts:'账号管理',errors:'错误日志',feedback:'反馈',guide:'操作手册',items:'物品自定义',devices:'同步工具与设备',case:'CASE'}
 const kinds={api:'接口错误',network:'网络错误',timeout:'请求超时',script:'页面脚本错误',refresh:'后台刷新失败'}
 
 let log=[]

@@ -36,6 +36,12 @@ services:
       HUB_BRAND: ${HUB_BRAND:-Foxhole Hub}
       HUB_REGIMENT: ${HUB_REGIMENT:-HQ}
       HUB_PRODUCTION: "1"
+      # CASE 登录和名单同步，默认关闭。取值写在服务器 .env，密钥只填当前环境的那一个。
+      CASE_ENVIRONMENT: ${CASE_ENVIRONMENT:-staging}
+      CASE_GROUP: ${CASE_GROUP:-}
+      CASE_WRITE: ${CASE_WRITE:-false}
+      CASE_TEST_KEY: ${CASE_TEST_KEY:-}
+      CASE_LIVE_KEY: ${CASE_LIVE_KEY:-}
     ports: ["127.0.0.1:18100:8000"]
     networks: [default, database]
     mem_limit: 256m

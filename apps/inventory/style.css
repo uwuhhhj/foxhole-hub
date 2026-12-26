@@ -323,3 +323,4 @@ input.slider{min-height:0;height:28px;padding:0;border:0;background:none;accent-
   .acct-acts>[data-profile],.acct-acts>:not([data-profile])+.acct-main{margin-left:auto}
   .acct-head{padding:10px 15px}
 }
+.case-body{flex:1}.case-body form{max-width:420px}.case-body h3{margin:14px 0 4px}.case-body details p{margin:4px 0 8px}

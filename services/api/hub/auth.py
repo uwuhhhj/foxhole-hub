@@ -3,6 +3,7 @@ import os
 import secrets
 from collections import OrderedDict
 from datetime import datetime
+from queue import SimpleQueue
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
@@ -18,6 +19,8 @@ from .db import connect
 router = APIRouter(prefix="/auth", tags=["auth"])
 attempts = OrderedDict()
 guard = Lock()
+# 资格或游戏名有变化的账号 id，提交事务后放入，由 case.py 的后台线程同步到 CASE。
+roster_changes = SimpleQueue()
 
 
 def throttle(request: Request):
@@ -232,7 +235,10 @@ def update_me(body: ProfileChange, user: Own):
                 "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
                 (user["id"], user["id"], action),
             )
-        return db.execute(PROFILE + "WHERE a.id=%s", (user["id"],)).fetchone()
+        found = db.execute(PROFILE + "WHERE a.id=%s", (user["id"],)).fetchone()
+    if "game_name" in fields:
+        roster_changes.put(user["id"])
+    return found
 
 
 @router.post("/register", status_code=201, response_model=Profile, dependencies=[Depends(throttle)])
@@ -421,6 +427,7 @@ def status(username: str, body: StatusChange, user: User):
             "INSERT INTO account_events(actor,target,action) VALUES(%s,%s,%s)",
             (user["id"], target["id"], "disable" if body.disabled else "enable"),
         )
+    roster_changes.put(target["id"])
 
 
 class AccountDelete(BaseModel):
@@ -473,7 +480,9 @@ def access(username: str, body: AccessChange, user: User):
             "INSERT INTO account_events(actor,target,action,previous_role) VALUES(%s,%s,%s,%s)",
             (user["id"], target["id"], "access:" + body.role, target["role"]),
         )
-        return shown(db.execute(PROFILE + "WHERE a.id=%s", (target["id"],)).fetchone(), user)
+        found = db.execute(PROFILE + "WHERE a.id=%s", (target["id"],)).fetchone()
+    roster_changes.put(target["id"])
+    return shown(found, user)
 
 
 def new_member(db, name: str) -> str:

@@ -57,6 +57,8 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - 管理员 POST /bot/tokens 提交 name，返回只显示一次的 fhb_ 机器人令牌（最多 10 个）；GET /bot/tokens 列出，DELETE /bot/tokens/{id} 撤销。机器人令牌只能调用 GET /bot/logistics，不随账号失效。网页会话也可读取该接口。
 - GET /bot/logistics 返回服务端按 board-data.js 的 recalc 规则算出的 make（缺货待造）和 ship（待运前线，先中转后后勤），含中文名、图标路径 icon（相对站点根）、单位、优先级和 digest（数量变化才变）。改看板算法时同步修改 services/api/hub/bot.py。AstrBot 插件位于 apps/astrbot-plugin，不进网页镜像。
 
+- CASE 见 [docs/case.md](docs/case.md)。GET /case 返回 host 和 login（是否已开启）；POST /case/login/check 提交 code，返回 name、browser、system、country、asked_seconds_ago 供本人核对；核对后 POST /case/login 提交同一 code 确认，身份只取当前会话，成功 204。每个账号 10 分钟内最多填错 10 次，超过返回 429 case_too_many_codes。资格或游戏名变化时把账号 id 放入 auth.py 的 roster_changes（须在事务提交后），后台立即移除失去资格的人并同步。管理员 GET /case/status、GET /case/preview（只读核对）、POST /case/sync、POST /case/init 提交 expected（须等于刚核对的合格人数）。拦截阈值照搬原项目，不要放宽或增加放行开关。环境、组名、写入开关和密钥只从环境变量读取。
+
 置顶小窗由 apps/inventory/pinned.js 用文档画中画打开，mini.js 为需求单与挑选，aim.js 为炮击；小窗的样式也只能来自 style.css 和 board.css。
 
 网页页面为任务、库存、需求、制造、运输，由 apps/inventory/board.js 渲染，数据与算法在 board-data.js，样式在 board.css（根元素类 hub）。其余页面与弹窗使用 style.css，两份样式的类名不要重复。地点标签「前线」归前线仓库，「后勤」「中转」归后勤仓库，其余归其他仓库。

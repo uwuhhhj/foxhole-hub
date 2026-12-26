@@ -554,6 +554,66 @@
         "title": "BotToken",
         "type": "object"
       },
+      "CaseInfo": {
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "login": {
+            "title": "Login",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "host",
+          "login"
+        ],
+        "title": "CaseInfo",
+        "type": "object"
+      },
+      "CaseStatus": {
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "write": {
+            "title": "Write",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "environment",
+          "group",
+          "write",
+          "missing",
+          "last"
+        ],
+        "title": "CaseStatus",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -1587,6 +1647,21 @@
         "title": "Header",
         "type": "object"
       },
+      "Init": {
+        "properties": {
+          "expected": {
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Expected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected"
+        ],
+        "title": "Init",
+        "type": "object"
+      },
       "Layer": {
         "properties": {
           "base": {
@@ -2002,6 +2077,20 @@
         "title": "LocationChange",
         "type": "object"
       },
+      "LoginCode": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "LoginCode",
+        "type": "object"
+      },
       "LoginResult": {
         "properties": {
           "profile": {
@@ -2392,6 +2481,61 @@
           "since"
         ],
         "title": "Online",
+        "type": "object"
+      },
+      "Outcome": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "enum": [
+              "auto",
+              "manual",
+              "init"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "trigger",
+          "code",
+          "reasons",
+          "report"
+        ],
+        "title": "Outcome",
         "type": "object"
       },
       "PasswordChange": {
@@ -2816,6 +2960,61 @@
           "version"
         ],
         "title": "Replace",
+        "type": "object"
+      },
+      "Report": {
+        "properties": {
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "remote": {
+            "title": "Remote",
+            "type": "integer"
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remove",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "update": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Update",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "eligible",
+          "remote",
+          "unchanged",
+          "add",
+          "remove",
+          "update",
+          "warnings"
+        ],
+        "title": "Report",
         "type": "object"
       },
       "Row": {
@@ -3633,6 +3832,58 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Waiting": {
+        "description": "正在等待这个验证码的浏览器，CASE 判断不出的项为 null。name 是将要登录的游戏名称。",
+        "properties": {
+          "asked_seconds_ago": {
+            "title": "Asked Seconds Ago",
+            "type": "integer"
+          },
+          "browser": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System"
+          }
+        },
+        "required": [
+          "name",
+          "asked_seconds_ago"
+        ],
+        "title": "Waiting",
         "type": "object"
       }
     },
@@ -4475,6 +4726,246 @@
         "summary": "Revoke",
         "tags": [
           "bot"
+        ]
+      }
+    },
+    "/api/v1/case": {
+      "get": {
+        "description": "login 为假表示管理员还没开启 CASE 登录。",
+        "operationId": "info_api_v1_case_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Info",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/init": {
+      "post": {
+        "description": "首次导入。只能用于空的合作组，expected 必须等于刚核对的合格人数。",
+        "operationId": "init_api_v1_case_init_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Init"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Init",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/login": {
+      "post": {
+        "description": "本人核对后确认登录。身份只取当前会话，不能替别人登录。",
+        "operationId": "login_api_v1_case_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Login",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/login/check": {
+      "post": {
+        "description": "查看是哪个浏览器在等这个验证码，供本人核对。不会确认登录。",
+        "operationId": "check_api_v1_case_login_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waiting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/preview": {
+      "get": {
+        "description": "只读核对差异，不写入 CASE。",
+        "operationId": "preview_api_v1_case_preview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/status": {
+      "get": {
+        "operationId": "status_api_v1_case_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "case"
+        ]
+      }
+    },
+    "/api/v1/case/sync": {
+      "post": {
+        "operationId": "sync_now_api_v1_case_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Now",
+        "tags": [
+          "case"
         ]
       }
     },

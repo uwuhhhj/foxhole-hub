@@ -74,6 +74,10 @@ const errors = {
   feedback_missing:'反馈已被删除，请刷新。',invalid_item:'请检查物品名称。',
   template_missing:'核对表已被删除，请刷新。',map_missing:'没有找到这张地图。',icon_missing:'图标不存在。',done_needs_claim:'请先领取再标记完成。',blank_task:'请填写任务标题。',
   device_invalid:'设备令牌无效。',bot_token_invalid:'机器人令牌无效。',
+  case_unconfigured:'CASE 还没有配置，请联系管理员。',case_read_only:'CASE 写入未开启，目前只能核对差异。',case_not_ready:'CASE 名单还没有完成首次导入，请联系管理员。',
+  case_unknown_code:'没有找到这个验证码，请在 CASE 网站重新获取。',case_code_used:'验证码已使用，请查看原来的浏览器，或重新获取。',case_code_expired:'验证码已过期，请在 CASE 网站重新获取。',
+  case_too_many_codes:'填错次数过多，请 10 分钟后再试。',case_busy:'正在同步，请稍后再试。',case_changed:'核对期间名单有变化，请重试。',case_guard:'同步已拦下，名单没有写入，请按原因核查。',case_mismatch:'上传后 CASE 名单与本站不一致，请重新核对。',
+  case_bad_roster:'名单数据异常，已停止。',case_bad_key:'CASE 不接受当前密钥，请管理员检查。',case_group_not_approved:'CASE 还没有批准这个合作组。',case_group_mismatch:'密钥对应的合作组与配置不符，已停止。',case_error:'CASE 没有返回可确认的结果。登录时请先查看原浏览器，同步时请重新核对差异。',
   base_only:'只有基础模板可以修改物资优先级。',internal_error:'服务器内部错误（500）。服务器已记录错误编号，请稍后重试或反馈。'
 }
 
@@ -117,10 +121,10 @@ export function signedOut(reason='') {
 }
 
 // 接口地址只按模板记录：已知的路径词原样保留，编号、用户名、物品名等一律换成 :id，不带查询参数。
-const routeWords = new Set(['account-events','accounts','actions','admin','aims','archive','auth','batch','bot','changes','claims','demand','devices',
-  'errors','events','export','feedback','guides','history','inventory','item-custom','item-icons','locations','login','logistics','logout','map-notes',
-  'maps','me','note','notice','order','parse','password','presence','priorities','profile','register','resync','site','snapshot','status','stock',
-  'structures','summary','tasks','templates','tokens','trends','warehouses'])
+const routeWords = new Set(['account-events','accounts','actions','admin','aims','archive','auth','batch','bot','case','changes','claims','demand','devices',
+  'errors','events','export','feedback','guides','history','inventory','item-custom','init','item-icons','locations','login','logistics','logout','map-notes',
+  'maps','me','note','notice','order','parse','password','presence','preview','priorities','profile','register','resync','site','snapshot','status','stock',
+  'structures','summary','sync','tasks','templates','tokens','trends','warehouses'])
 export const routeOf = url => '/' + url.split(/[?#]/)[0].split('/').filter(Boolean).map(s=>routeWords.has(s)?s:':id').join('/')
 const READ_LIMIT = 20000, WRITE_LIMIT = 30000
 const statusText = {

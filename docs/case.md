@@ -4,7 +4,7 @@
 
 ## 登录
 
-1. 成员在 CASE 点「Sign in with your group's website」，得到 8 位验证码，10 分钟内有效。
+1. 成员在 CASE 点「使用军团网站登录」（英文页面为「Sign in with your group's website」），得到 8 位验证码，10 分钟内有效。
 2. 在本站顶部「卫星」页点「粘贴验证码」，也可以手动输入。本站调用 logins/check，显示是哪个浏览器在等待、验证码显示了多久。
 3. 成员核对后点「是我，确认登录」，本站才调用 logins/confirm。这一步防止有人骗成员替别人登录。
 

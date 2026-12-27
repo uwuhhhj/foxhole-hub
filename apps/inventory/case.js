@@ -24,7 +24,7 @@ const codeIn=text=>(text.trim().match(/^[a-z0-9]{4}[\s-]?[a-z0-9]{4}$/i)||text.m
 const step=(n,heading,body)=>`<li><b class="sat-no">${n}</b><div><h3>${heading}</h3>${body}</div></li>`
 
 const loginHtml=host=>`<ol class="sat-steps" id="case-steps">
-  ${step(1,'去 CASE 拿验证码',`<p>点页面上的「Sign in with your group's website」，会显示一个 8 位验证码，复制它。</p>
+  ${step(1,'去 CASE 拿验证码',`<p>点中间的<b>「使用军团网站登录」</b>，不要点小黑盒或 Discord。页面会显示一个 8 位验证码，复制它。</p><p>英文页面上的按钮是「Sign in with your group's website」。</p>
     <a class="sat-open" href="${esc(host)}" target="_blank" rel="noopener">打开 CASE ↗</a>`)}
   ${step(2,'回到这里粘贴',`<form id="case-login"><button class="primary" type="button" id="case-paste">粘贴验证码</button>
       <div class="sat-code"><input name="code" required maxlength="32" aria-label="验证码" placeholder="或手动输入" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">下一步</button></div>

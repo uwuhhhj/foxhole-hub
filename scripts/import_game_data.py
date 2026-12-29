@@ -59,7 +59,7 @@ RECIPE_NAME_FIXES = {
 
 STRUCTURES = {
     "Seaport": "海港",
-    "StorageFacility": "仓库",
+    "StorageFacility": "储备站",
     "TownBase": "城镇中心",
     "GarrisonStation": "要塞",
     "Keep": "城堡",
@@ -75,7 +75,7 @@ STRUCTURES = {
     "FacilityTransfer": "转运设施",
     "FacilityVehicleFactory": "载具工厂",
     "AircraftDepot": "飞机库",
-    "StorageDepot": "仓库",
+    "StorageDepot": "储备站",
     "FortBaseT1": "堡垒基地",
     "FortBaseT2": "堡垒基地",
     "FortBaseT3": "堡垒基地",

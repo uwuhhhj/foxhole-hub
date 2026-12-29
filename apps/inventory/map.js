@@ -2,8 +2,8 @@
 import {api, dialog, modal, esc} from './ui.js'
 import {loadJson} from './game.js'
 
-export const kinds={seaport:'海港',depot:'仓库',refinery:'精炼厂',mpf:'大规模生产工厂',factory:'工厂'}
-const builtAs={海港:'seaport',仓库:'depot'}
+export const kinds={seaport:'海港',depot:'储备站',refinery:'精炼厂',mpf:'大规模生产工厂',factory:'工厂'}
+const builtAs={海港:'seaport',储备站:'depot'}
 // 地区图实际约 2184 × 1890 米，由官方接口的地图范围换算。
 const METERS=[2184,1890]
 const gap=(a,b)=>Math.hypot((a.x-b.x)*METERS[0],(a.y-b.y)*METERS[1])

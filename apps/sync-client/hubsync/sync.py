@@ -4,7 +4,7 @@
 - 只用站点 HTTPS 接口，一次请求只写一个仓库，使用解析返回的版本号。
 - observed_at 取存档记录的采集时间（UTC），没有采集时间的仓库跳过。
 - 公共仓库默认跳过；勾选后仅管理员账号上传。
-- 全零仓库跳过并报告，不自动发送 confirm_empty。
+- 有采集时间的空库存可更新已有仓库，不新建空仓。
 - 仅版本冲突时重新解析一次，目标变化或重试失败则停止该仓写入；401 停止并要求重新授权。
 """
 
@@ -118,11 +118,26 @@ class Syncer:
             if when is None:
                 report.add(label, "skipped", "存档没有采集时间")
                 continue
-            if text.total(sp) == 0:
-                report.add(label, "skipped", "整仓为零或游戏尚未写入数据，未上传")
+            items = sp.get("items")
+            if not isinstance(items, list) or any(
+                not isinstance(row, dict)
+                or type(row.get("quantity")) is not int
+                or row["quantity"] < 0
+                for row in items
+            ):
+                report.add(label, "skipped", "存档物品列表缺失或数量异常，未上传")
                 continue
             key, sig = text.pile_key(sp), text.signature(sp)
-            jobs.append({"sp": sp, "label": label, "key": key, "sig": sig, "when": when})
+            jobs.append(
+                {
+                    "sp": sp,
+                    "label": label,
+                    "key": key,
+                    "sig": sig,
+                    "when": when,
+                    "empty": text.total(sp) == 0,
+                }
+            )
         for i in range(0, len(jobs), BATCH):
             chunk = jobs[i : i + BATCH]
             items = self._parse(chunk)
@@ -167,6 +182,13 @@ class Syncer:
     def _one(self, job, item, report, retried=False):
         label = job["label"]
         if (
+            job["empty"]
+            and not item.get("warehouse_id")
+            and item.get("error") in (None, "admin_required")
+        ):
+            report.add(label, "skipped", "未匹配已有仓库，不新建空仓")
+            return
+        if (
             report.role not in ("admin", "super_admin")
             and not item.get("warehouse_id")
             and item.get("error") in (None, "admin_required")
@@ -182,14 +204,16 @@ class Syncer:
         except ValueError as exc:
             report.add(label, "failed", str(exc))
             return
-        if _zero(sections):
-            report.add(label, "skipped", "整仓为零，未上传；如需清零请在网页确认")
+        if _zero(sections) != job["empty"]:
+            report.add(label, "skipped", "存档与站点预览的空仓状态不一致，请核对物品")
             return
         snap = {
             "observed_at": job["when"].isoformat().replace("+00:00", "Z"),
             "sections": sections,
             "complete": True,
         }
+        if job["empty"]:
+            snap["confirm_empty"] = True
         # 旧版服务器不返回坐标，也不接受该字段。
         if position := (item.get("header") or {}).get("position"):
             snap["position"] = position

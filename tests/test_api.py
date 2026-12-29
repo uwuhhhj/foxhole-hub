@@ -365,10 +365,13 @@ def test_legacy(client, tmp_path):
     assert client.get(I + "/archive").json() == {"series": {}, "logs": []}
     [loc] = client.get(I + "/locations").json()
     assert (loc["tier"], loc["note"], loc["note_at"][:10]) == ("后勤", "old", "2026-01-01")
-    assert loc["structure"] == "仓库"
-    text = "r - t - 仓库 - Test - Private - X: 0.3 Y: 0.4\nsample,1\nsample,2"
-    [result] = client.post(I + "/parse/batch", json={"text": text}).json()
-    assert result["warehouse_id"] == "old1" and not result["error"]
+    assert loc["structure"] == "储备站"
+    # 游戏文本写「储备站」，旧同步工具写「仓库」，都应命中同一个仓库。
+    for kind in ("储备站", "仓库", "Storage Depot"):
+        text = f"r - t - {kind} - Test - Private - X: 0.3 Y: 0.4\nsample,1\nsample,2"
+        [result] = client.post(I + "/parse/batch", json={"text": text}).json()
+        assert result["warehouse_id"] == "old1" and not result["error"]
+        assert result["header"]["structure"] == "储备站"
     assert client.get(I + "/map-notes").json()[0]["note"] == "map"
     assert [(p["item"], p["level"]) for p in client.get(I + "/priorities").json()] == [("rpg", 3)]
     assert client.get("/api/v1/notice").json()["author"] == "Old"
@@ -450,7 +453,7 @@ def test_known_regions_and_legacy_alias(admin):
     assert place("AllodsBight", "Scurvyshire", "Storage Depot") == (
         "Allod's Bight",
         "Scurvyshire",
-        "仓库",
+        "储备站",
     )
     assert place("AllodsBightHex", "MercysWail", "Seaport") == (
         "Allod's Bight",
@@ -525,6 +528,42 @@ def test_import_translations_keep_packaging_and_original_labels():
         {"name": "Booker风暴步枪Model 838（箱装）", "qty": 9},
         {"name": "Booker Storm Rifle Model 838", "qty": 5},
     ]
+
+
+def test_storage_depot_layout(admin):
+    """储备站文本缺少大型载具行，同步工具写过之后仍能粘贴，两种建筑部件不混淆。"""
+    from hub.imports import TEMPLATE, TEMPLATE_GROUPS
+
+    head = "r - t - 储备站 - Depot - Private - X: 0.3 Y: 0.4,2026.01.0{}-00.00.00"
+    parts = {"FortConstructionPart": 5, "FortStructurePart": 7}
+
+    def rows(depot, skip=()):
+        groups = [[] for _ in range(TEMPLATE_GROUPS)]
+        for i, e in enumerate(TEMPLATE):
+            if i in skip or (depot and e["seg"] == 2 and len(groups[1]) >= 108):
+                continue
+            name = "建筑部件" if depot and e["code"] in parts else e["name"]
+            qty = parts.get(e["code"], 0) + (depot and e["code"] in parts)
+            groups[e["seg"] - 1].append(f"{name}{' (箱装)' if e['crated'] else ''},{qty}")
+        return "\n\n".join("\n".join(g) for g in groups)
+
+    def parse(text):
+        [item] = admin.post(I + "/parse/batch", json={"text": text}).json()
+        return item
+
+    first = parse(head.format(1) + "\n" + rows(False))
+    body = {k: first["header"][k] for k in ("region", "town", "structure", "name")}
+    body |= {"access": "Private", "observed_at": "2026-01-01T00:00:00Z", "complete": True}
+    made = admin.post(W, json=body | {"sections": first["preview"]["sections"]})
+    assert made.status_code == 201
+    second = parse(head.format(2) + "\n" + rows(True))
+    assert (second["warehouse_id"], second["error"]) == (made.json()["id"], None)
+    assert second["preview"]["added"] == 0 and second["preview"]["changed"] == 2
+    got = {r["name"]: r["qty"] for r in second["preview"]["sections"][3]["rows"]}
+    assert (got["Construction Parts"], got["Structure Parts"]) == (6, 8)
+    # 建筑部件所在的组不完整时仍要求人工核对。
+    gap = next(i for i, e in enumerate(TEMPLATE) if e["seg"] == 4 and e["code"] not in parts)
+    assert parse(head.format(3) + "\n" + rows(True, {gap}))["error"] == "ambiguous_fort_parts"
 
 
 def test_ambiguous_fort_parts(member):
@@ -1141,7 +1180,7 @@ def test_device_ownership_and_password(admin):
 
 
 def test_sync_client_end_to_end(admin):
-    """桌面客户端用设备令牌走真实接口：新建、快照、未变、全零跳过。"""
+    """桌面客户端用设备令牌走真实接口：新建、快照、未变、已有仓库清零。"""
     from hubsync.api import ApiError, AuthError
     from hubsync.sync import Syncer
 
@@ -1183,7 +1222,7 @@ def test_sync_client_end_to_end(admin):
     second = Syncer(Adapter(), state).run(
         [pile(7, "2026-01-02T00:00:00Z"), pile(0, "2026-01-02T00:00:00Z", "Z")]
     )
-    assert [r.status for r in second.results] == ["skipped", "updated"]
+    assert [r.status for r in second.results] == ["updated", "skipped"]
     detail = admin.get(W + "/" + w["id"]).json()
     assert sum(r["qty"] for s in detail["sections"] for r in s["rows"]) == 7
     assert len(detail["sections"]) == 5
@@ -1216,6 +1255,11 @@ def test_sync_client_end_to_end(admin):
     )
     assert Syncer(Adapter(), state).run([pile(4, "2026-01-04T00:00:00Z")]).count("updated") == 1
     assert counts()["Type F - “Abyss Trawler”"] == counts()["ExampleExtra"] == 0
+    empty = pile(0, "2026-01-05T00:00:00Z")
+    empty["items"] = []
+    assert Syncer(Adapter(), state).run([empty]).count("updated") == 1
+    assert not any(counts().values())
+    assert Syncer(Adapter(), state).run([empty]).count("unchanged") == 1
 
 
 def test_item_custom_and_disable(member):
@@ -1606,3 +1650,46 @@ def test_qq_masked_and_delete_disabled(admin):
     assert g.post(A + "/login", json=fresh).json()["profile"]["game_name"] == "Visitor2"
     assert row()["game_name"] == "Visitor2"
     assert admin.get(A + "/account-events").json()[0]["action"] == "delete"
+
+
+def test_storage_depot_merge(admin):
+    """「仓库」误名造成的重复地点合并到原仓库，较新的库存按粘贴规则写入。"""
+    cfg = Config("alembic.ini")
+    make = lambda name, qty, day, structure="tmp": admin.post(
+        W,
+        json=data
+        | {"structure": structure, "name": name, "tier": "中转"}
+        | {k: v for k, v in snapshot(day=day, qty=qty).items() if k != "version"},
+    ).json()
+    old, stale, lone = make("Depot", 5, 2), make("Stale", 3, 9), make("Lone", 1, 2, "solo")
+    assert admin.put(W + "/" + old["id"] + "/snapshot", json=snapshot(1, 3, 6)).status_code == 200
+    dup, behind = make("depot", 8, 4, "储备站"), make("Stale", 99, 5, "储备站")
+    extra = make("Extra", 7, 4, "储备站")
+    command.downgrade(cfg, "026")
+    with connect() as db:
+        db.execute("UPDATE locations SET structure='仓库' WHERE structure='tmp'")
+        db.execute("UPDATE locations SET structure='仓库',town='other' WHERE structure='solo'")
+    command.upgrade(cfg, "head")
+
+    left = {w["id"]: w for w in admin.get(W).json()}
+    assert set(left) == {old["id"], stale["id"], lone["id"], extra["id"]}
+    assert {w["structure"] for w in left.values()} == {"储备站"}
+    assert {left[i]["location_id"] for i in (old["id"], stale["id"], extra["id"])} == {
+        old["location_id"]
+    }
+    assert len(admin.get(I + "/locations").json()) == 2
+    qty = lambda i: admin.get(W + "/" + i).json()["sections"][0]["rows"][0]["qty"]
+    assert [qty(i) for i in (old["id"], stale["id"], extra["id"])] == [8, 3, 7]
+    assert datetime.fromisoformat(left[old["id"]]["observed_at"]) == datetime(
+        2026, 1, 4, tzinfo=UTC
+    )
+    [last, *_] = admin.get(W + "/" + old["id"] + "/history").json()
+    assert (last["version"], last["action"]) == (left[old["id"]]["version"], "snapshot")
+    assert admin.get(I + "/trends?item=sample").json()["points"][-1][1] == 8 + 3 + 7 + 1
+    assert admin.get(W + "/" + dup["id"]).status_code == 404
+    assert admin.get(W + "/" + behind["id"]).status_code == 404
+    # 新旧两种写法都命中合并后的仓库。
+    for kind in ("储备站", "仓库"):
+        body = f"r - t - {kind} - Depot - Reserve - X: 0.3 Y: 0.4\nsample,1"
+        [item] = admin.post(I + "/parse/batch", json={"text": body}).json()
+        assert item["warehouse_id"] == old["id"] and not item["error"]

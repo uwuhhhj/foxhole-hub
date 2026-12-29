@@ -40,6 +40,8 @@ def town_index():
 
 TOWNS = town_index()
 BUILDINGS = {compact(k): v for k, v in DATA["structures"].items()}
+# 游戏中文界面叫「储备站」。1.2.2 及更早的同步工具把它误写成「仓库」，继续兼容。
+BUILDINGS["仓库"] = BUILDINGS["storagefacility"]
 
 
 def place(region, town, structure):

@@ -178,23 +178,31 @@ def row_key(name):
 
 
 def normalize_fort_parts(groups):
-    """Resolve the two identical Chinese labels only in a fully verified game layout."""
-    if len(groups) < TEMPLATE_GROUPS or sum(map(len, groups[:TEMPLATE_GROUPS])) != len(TEMPLATE):
+    """Resolve the two identical Chinese labels only in a verified game layout.
+
+    储备站放不下大型载具和舰船，复制的文本会缺这些行。其他组允许缺行但顺序须与模板一致，
+    「建筑部件」所在的组必须完整。
+    """
+    if len(groups) < TEMPLATE_GROUPS:
         return
     fixes = []
-    flat = ((j, r) for j, g in enumerate(groups[:TEMPLATE_GROUPS], 1) for r in g)
-    for (j, row), entry in zip(flat, TEMPLATE, strict=True):
-        if j != entry["seg"]:
+    for seg, rows in enumerate(groups[:TEMPLATE_GROUPS], 1):
+        entries = [e for e in TEMPLATE if e["seg"] == seg]
+        parts = {
+            i: e["name"]
+            for i, e in enumerate(entries)
+            if e["code"] in ("FortConstructionPart", "FortStructurePart")
+        }
+        found = {i: name for i, name in parts.items() if rows[i:] and rows[i]["name"] == "建筑部件"}
+        if parts and len(rows) != len(entries):
             return
-        if (
-            entry["code"] in ("FortConstructionPart", "FortStructurePart")
-            and row["name"] == "建筑部件"
-        ):
-            fixes.append((row, entry["name"]))
-        elif row_key(row["name"]) != row_key(
-            entry["name"] + (" (Crate)" if entry["crated"] else "")
+        expected = iter(row_key(e["name"] + (" (Crate)" if e["crated"] else "")) for e in entries)
+        if not all(
+            row_key(found[i] if i in found else row["name"]) in expected
+            for i, row in enumerate(rows)
         ):
             return
+        fixes += [(rows[i], name) for i, name in found.items()]
     if len(fixes) == 2:
         for row, name in fixes:
             row["name"] = name

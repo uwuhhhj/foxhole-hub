@@ -5,6 +5,7 @@ on:
     paths:
       - apps/sync-client/**
       - packages/game-data/sync/**
+      - packages/game-data/regions.json
       - .github/workflows/sync-client.yml
   workflow_dispatch:
 permissions:

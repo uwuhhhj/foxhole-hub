@@ -503,7 +503,7 @@ class App:
                 self.message.set(
                     "等待同步核对站点"
                     if any(text.total(p) for p in chosen)
-                    else "整仓为零，不会自动上传"
+                    else "空仓 · 匹配已有仓库后将同步为零"
                 )
             totals = {}
             for pile in chosen:

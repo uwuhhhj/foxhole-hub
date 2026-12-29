@@ -20,6 +20,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - POST /inventory/parse 仅解析单仓。新仓传 text、access，已有仓增加 warehouse_id、version。header.local_time 为无时区的游戏本地时间，需由用户核对后转为有时区的 observed_at。返回完整 sections 和 supplied、retained、added、changed。展示表头与目标的差异，明确确认后再用原版本号提交创建、快照或重新同步。简表缺行保留，零值显式写入。同名行数量不一致返回 ambiguous_rows。一次不要提交多个仓库。
 - 创建仓库可带 note。PATCH /inventory/warehouses/{wid}/note 只传 note、version。写入会递增仓库版本，保留采集时间。
 - GET /inventory/locations 返回地点、标签 tier、地点备注、version 及仓库计数。管理员 PUT /inventory/locations/{lid} 提交 region、town、structure、tier、version；DELETE /inventory/locations/{lid}?version= 只删除没有任何仓库记录的地点，否则 409 location_in_use。所有成员可 PATCH /inventory/locations/{lid}/note 提交 note、version。地点标签 tier 只能是 前线、中转、后勤、其他 四选一，新建仓库可带 tier，仅在新建地点时生效，默认「其他」；旧的「临时」及自定义标签已由迁移 025 改为「其他」。
+- 设施名以游戏中文界面为准，StorageFacility 是「储备站」，不是「仓库」。粘贴文本、同步工具和地点记录都用这个名称；旧同步工具发来的「仓库」由 regions.py 归一为「储备站」，迁移 027 已合并旧地点。对照表在 scripts/import_game_data.py 的 STRUCTURES。
 - GET /inventory/map-notes 返回地图备注。PUT /inventory/map-notes/{region} 提交 note、version，新建用 version 0，备注留空即删除并返回 null。
 - 管理员 PATCH /inventory/warehouses/{wid} 提交 version、name、access、location_id，修改名称、类型或所属地点，库存不变。
 - GET /inventory/stock 返回正常及暂停仓库的逐行库存，含 warehouse_id、section、row，默认省略零值，?include_zero=true 包含零值。用于全库搜索与导出。
@@ -39,7 +40,7 @@ Claude 负责 apps/web 的视觉与实现。现有库存客户端独立位于 ap
 - GET /tasks 返回管理员任务，POST 提交标题 text、内容 body、level 1 至 3 和可选的并列地图标记 marks（数组，最多 10 个；每个含 hex、points 和可选说明 label（≤30 字），坐标 0 到 1，次序即编号，每个最多 20 个点；旧的单个 mark 已迁移为一项），PUT /tasks/{id} 带 version 修改，DELETE /tasks/{id} 撤下。GET /tasks/claims 返回领取及完成标记，含 done、当前阶段剩余 seconds 和完成标记的保留时长 keeps。所有成员可 POST key、claimed 领取或取消，领取时附 items（物品的全部名称），done=true 直接标记完成。领取 60 分钟没取消自动算完成；完成标记大工厂保留 24 小时、其余 60 分钟，精炼（key 以「精炼厂:」开头，每种材料只有一个）没有完成标记，到时直接结束；相关物品的库存总量变化后作废。完成只在任务页临时减去需求，不改库存和其他页面；管理员可撤销别人的完成。
 - GET /notice 返回公告或 null（网页已不再使用，接口保留），管理员 PUT /notice 提交 text、version，新建用 0，留空撤下。
 - GET /guides/{key} 返回固定说明或 null，key 为 frontline（改装厂）或 source（没有配方的物资从哪里来）。管理员 PUT 提交 text、version 和可选 marks（格式同任务），内容和标记都为空即撤下。显示在任务页对应任务上，领取后也出现在「怎么做」。
-- GET /maps/{hex}/structures 返回地区图上的海港、仓库、工厂、大规模生产工厂和精炼厂，hex 为官方代号（如 TerminusHex），坐标 0 到 1，原点在左上角。数据由服务器从官方 War API 的 Live-1 读取（HUB_WAR_API 可改），缓存 10 分钟，读取失败返回旧数据并标记 stale。底图和图标由 scripts/import_maps.py 写入 packages/game-data/maps，许可 CC BY-NC 4.0，弹窗须保留来源说明。
+- GET /maps/{hex}/structures 返回地区图上的海港、储备站、工厂、大规模生产工厂和精炼厂，hex 为官方代号（如 TerminusHex），坐标 0 到 1，原点在左上角。数据由服务器从官方 War API 的 Live-1 读取（HUB_WAR_API 可改），缓存 10 分钟，读取失败返回旧数据并标记 stale。底图和图标由 scripts/import_maps.py 写入 packages/game-data/maps，许可 CC BY-NC 4.0，弹窗须保留来源说明。
 - 表头坐标经 /inventory/parse 的 header.position 返回，创建、快照和重新同步可带 position（x、y）更新地点位置；仅在表头与目标是同一地点时传。地点改名后坐标清空。
 - GET /aims 返回 12 小时内各成员写的炮击距离（米）和方位角（度，正北为 0），含 id、mine、version 和服务器算出的 age 秒数。PUT /aims/me 提交 distance、azimuth、note，每人一条，重写即覆盖；DELETE /aims/me 撤下。网页在「炮击」页和置顶小窗里约 2 秒读取一次。
 - GET/POST /feedback 查看和提交反馈；管理员 PATCH /feedback/{id} 改 status；管理员或作者 DELETE 软删除。

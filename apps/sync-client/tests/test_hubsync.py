@@ -173,12 +173,10 @@ def test_admin_decides_per_warehouse(role):
 
 
 def test_deleted_after_cached_sync_rechecks_site():
-    assert (
-        text.identity(
-            pile(hex="AllodsBight", type="StorageFacility", coords={"x": 0.3862944, "y": 0.2008284})
-        )["town"]
-        == "Scurvyshire"
-    )
+    depot = pile(hex="AllodsBight", type="StorageFacility", coords={"x": 0.3862944, "y": 0.2008284})
+    ident = text.identity(depot)
+    # 与游戏里复制的表头一致。
+    assert (ident["town"], ident["structure"]) == ("Scurvyshire", "储备站")
     assert text.identity(pile(type="FortBaseT3"))["structure"] == "堡垒基地"
     sp = pile(hex="ClahstraHex")
     assert text.identity(sp)["region"] == "The Clahstra"
@@ -201,6 +199,23 @@ def test_member_cannot_create():
     assert parse_segment(part)[0].observed_at == text.observed_at(pile())
 
 
+def test_empty_snapshot_requires_valid_items_and_time():
+    api = FakeApi(items={"Alpha": {"warehouse_id": "w1", "version": 4, "status": "active"}})
+    missing = pile()
+    del missing["items"]
+    for sp in (
+        missing,
+        pile(items=[{}]),
+        pile(items=[{"quantity": -1}]),
+        pile(items=[], timestamp=None),
+    ):
+        assert Syncer(api, {}).run([sp]).count("skipped") == 1
+    assert not api.calls
+    sp = pile(items=[{"code": "Cloth", "quantity": 0, "crated": False}])
+    assert Syncer(api, {}).run([sp]).count("updated") == 1
+    assert api.calls[-1][2]["confirm_empty"] is True
+
+
 def test_sync_creates_updates_and_skips():
     api = FakeApi("admin", items={"Beta": {"warehouse_id": "w1", "version": 4, "status": "active"}})
     state = {}
@@ -216,10 +231,10 @@ def test_sync_creates_updates_and_skips():
     assert [r.status for r in report.results] == [
         "skipped",
         "skipped",
-        "skipped",
-        "skipped",
         "created",
         "updated",
+        "skipped",
+        "skipped",
     ]
     (_, _, created), (_, path, snap) = [c for c in api.calls if c[2] and "text" not in c[2]]
     assert created["access"] == "Reserve" and created["name"] == "Alpha"
